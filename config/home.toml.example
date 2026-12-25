@@ -85,6 +85,13 @@ geo_enabled = false
 [performance]
 # 局域网明文 DNS 响应不做 EDNS Padding（减少无谓字节）；上游连接仍按需使用。
 edns_padding = false
+# 并发上游响应选择策略：fastest（第一个有效响应）/ balanced（正向立即返回，负向短暂等待正向）
+# / prefer_positive（优先等待正向应答）/ consensus（负向需同类票数）。默认 balanced。
+upstream_selection = "balanced"
+# balanced/prefer_positive/consensus 等待窗口（毫秒，0..=3000，默认 200）
+upstream_selection_wait_ms = 200
+# consensus 模式同一类负向应答需要的票数（1..=4，默认 2）
+upstream_consensus_votes = 2
 
 [fastest_ip]
 # 可选：对上游返回的多个 A/AAAA 候选并发 TCP 建连测速，返回最快 IP（类似 SmartDNS speed-check）。

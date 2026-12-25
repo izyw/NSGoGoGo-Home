@@ -248,6 +248,9 @@ html[data-theme="dark"] .btn-primary{background:linear-gradient(135deg,#3b82f6,#
 .detail-box .ans-row{display:flex;flex-wrap:wrap;gap:8px;font-family:var(--mono);font-size:12px;align-items:baseline}
 .detail-box .ans-row .val{word-break:break-all}
 .detail-meta{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:11.5px;color:var(--muted)}
+.trace-box{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 10px;background:var(--bg);border:1px solid var(--border);border-radius:8px;font-size:11.5px;color:var(--muted)}
+.trace-box b{color:var(--text);font-weight:600}
+.trace-box .trace-title{color:var(--text);font-weight:650}
 /* ---------- Upstreams ---------- */
 .page-actions{display:flex;align-items:center;gap:14px;justify-content:space-between;flex-wrap:wrap}
 .page-actions p{font-size:12.5px;color:var(--muted);max-width:720px}
@@ -1020,6 +1023,7 @@ const I18N = {
     query_meta:"缓冲 {buffer} 条 · 筛选后 {total} 条 · 显示最近 {shown} 条", query_meta_off:"查询日志未启用", query_geo_note:"地理位置查询已关闭", query_empty:"暂无匹配的解析记录，请确认设备已把 DNS 指向本机。",
     query_no_log:"查询日志未启用：请在 config.toml 的 [query_log] 中设置 enabled = true 并重启服务。",
     query_answers:"应答记录", query_no_answers:"无应答记录", query_error:"错误", query_truncated:"应答过多，仅显示前 {n} 条", query_domain:"域名", query_source:"来源", query_latency:"耗时",
+    query_trace:"决策追踪", trace_rule:"规则", trace_group:"分组", trace_upstream:"上游", trace_selection:"选择", trace_hedge:"Hedge", trace_fallback:"Fallback", trace_cache_ms:"缓存耗时", trace_upstream_ms:"上游耗时", trace_total_ms:"总耗时",
     up_intro:"国内域名（内置 10 万+ 后缀表）走「国内上游」，其余域名走「国外上游」；每组可添加多个 DoH / DoH3 / DoT / DoQ 上游，按健康度与延迟自动择优。",
     reset_defaults:"恢复默认预设", add_upstream:"添加上游", up_domestic:"国内上游", up_domestic_sub:"匹配国内域名后缀时使用", up_foreign:"国外上游", up_foreign_sub:"其余域名（默认路由）使用",
     up_hotreload:"保存后约 3 秒内自动热重载，无需重启服务；每个分组至少保留一个上游。",
@@ -1126,6 +1130,7 @@ const I18N = {
     query_meta:"{buffer} buffered · {total} matched · showing latest {shown}", query_meta_off:"Query log disabled", query_geo_note:"Geo lookup disabled", query_empty:"No matching queries yet. Make sure a device uses this box as its DNS server.",
     query_no_log:"Query log is disabled: set enabled = true under [query_log] in config.toml and restart.",
     query_answers:"Answers", query_no_answers:"No answer records", query_error:"Error", query_truncated:"Too many answers; only first {n} shown", query_domain:"Domain", query_source:"Source", query_latency:"Latency",
+    query_trace:"Decision trace", trace_rule:"Rule", trace_group:"Group", trace_upstream:"Upstream", trace_selection:"Selection", trace_hedge:"Hedge", trace_fallback:"Fallback", trace_cache_ms:"Cache", trace_upstream_ms:"Upstream", trace_total_ms:"Total",
     up_intro:"Domestic domains (built-in 100k+ suffix list) use \"Domestic upstreams\"; everything else uses \"Foreign upstreams\". Add multiple DoH / DoH3 / DoT / DoQ servers per group; the fastest healthy one wins.",
     reset_defaults:"Restore defaults", add_upstream:"Add upstream", up_domestic:"Domestic upstreams", up_domestic_sub:"Used for China domain suffixes", up_foreign:"Foreign upstreams", up_foreign_sub:"Used for all other domains (default route)",
     up_hotreload:"Changes apply automatically within ~3 seconds without restarting; keep at least one upstream per group.",
@@ -1665,6 +1670,19 @@ function renderQueries() {
     let detail = '<div class="detail-box">';
     detail += '<div class="detail-meta"><span>' + esc(t("query_domain")) + ': <b class="mono">' + esc(e.qname) + '</b></span><span>' + esc(t("query_source")) + ': ' + sourceBadge(e.source, e.source) + '</span><span>' + esc(t("query_latency")) + ': ' + esc(fmtMs(e.latency_ms)) + '</span><span>RCODE: ' + esc(e.rcode) + '</span></div>';
     if (e.error) detail += '<div class="form-error" style="margin:0">' + esc(t("query_error")) + ': ' + esc(e.error) + '</div>';
+    if (e.trace) {
+      const tr = e.trace, parts = [];
+      if (tr.rule) parts.push(esc(t("trace_rule")) + ': <b class="mono">' + esc(tr.rule) + '</b>');
+      if (tr.group) parts.push(esc(t("trace_group")) + ': <b>' + esc(tr.group) + '</b>');
+      if (tr.upstream) parts.push(esc(t("trace_upstream")) + ': <b class="mono">' + esc(tr.upstream) + '</b>');
+      if (tr.selection) parts.push(esc(t("trace_selection")) + ': <b class="mono">' + esc(tr.selection) + '</b>');
+      parts.push(esc(t("trace_hedge")) + ': <b>' + t(tr.hedge ? "lan_ecs_on" : "lan_ecs_off") + '</b>');
+      parts.push(esc(t("trace_fallback")) + ': <b>' + t(tr.fallback ? "lan_ecs_on" : "lan_ecs_off") + '</b>');
+      if (tr.cache_ms != null) parts.push(esc(t("trace_cache_ms")) + ': <b>' + esc(fmtMs(tr.cache_ms)) + '</b>');
+      if (tr.upstream_ms != null) parts.push(esc(t("trace_upstream_ms")) + ': <b>' + esc(fmtMs(tr.upstream_ms)) + '</b>');
+      if (tr.total_ms != null) parts.push(esc(t("trace_total_ms")) + ': <b>' + esc(fmtMs(tr.total_ms)) + '</b>');
+      detail += '<div class="trace-box"><span class="trace-title">' + esc(t("query_trace")) + '</span>' + parts.map(x => '<span>' + x + '</span>').join('') + '</div>';
+    }
     detail += '<div><b style="font-size:12px">' + esc(t("query_answers")) + '</b></div>';
     if (e.answers && e.answers.length) {
       for (const a of e.answers) {

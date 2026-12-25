@@ -480,6 +480,32 @@ impl Default for CacheConfig {
     }
 }
 
+/// 并发上游响应的选择策略（对应 OxiDNS 的 forward 语义选择思路）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum UpstreamSelection {
+    /// 第一个有效响应立即获胜（原行为）。
+    Fastest,
+    /// 正向应答立即返回；负向应答最多等待 `upstream_selection_wait_ms` 看是否有正向应答。
+    #[default]
+    Balanced,
+    /// 优先等待正向应答；负向应答最多等待 `upstream_selection_wait_ms`。
+    PreferPositive,
+    /// 负向应答需要同一类别达到票数门槛；正向应答立即返回。
+    Consensus,
+}
+
+impl UpstreamSelection {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Fastest => "fastest",
+            Self::Balanced => "balanced",
+            Self::PreferPositive => "prefer_positive",
+            Self::Consensus => "consensus",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct PerformanceConfig {
     /// 启动时预热各上游连接。
@@ -519,6 +545,15 @@ pub struct PerformanceConfig {
     /// 同一分组每批并发询问的上游数量上限（默认 2；批内失败后继续下一批）
     #[serde(default = "default_upstream_max_parallel")]
     pub upstream_max_parallel: usize,
+    /// 并发上游响应选择策略（默认 balanced）
+    #[serde(default)]
+    pub upstream_selection: UpstreamSelection,
+    /// balanced/prefer_positive/consensus 等待正向应答或负向票数的上限（毫秒，0..=3000，默认 200）
+    #[serde(default = "default_upstream_selection_wait_ms")]
+    pub upstream_selection_wait_ms: u64,
+    /// consensus 模式下同一类负向应答需要的票数（1..=4，默认 2）
+    #[serde(default = "default_upstream_consensus_votes")]
+    pub upstream_consensus_votes: u8,
     /// 加密 DNS 传输的 EDNS(0) Padding（RFC 7830/8467，默认开启）。
     #[serde(default = "default_true")]
     pub edns_padding: bool,
@@ -544,6 +579,9 @@ impl Default for PerformanceConfig {
             circuit_breaker_cooldown_secs: default_breaker_cooldown_secs(),
             upstream_keepalive_secs: default_upstream_keepalive_secs(),
             upstream_max_parallel: default_upstream_max_parallel(),
+            upstream_selection: UpstreamSelection::default(),
+            upstream_selection_wait_ms: default_upstream_selection_wait_ms(),
+            upstream_consensus_votes: default_upstream_consensus_votes(),
             edns_padding: true,
             edns_padding_block_size: default_edns_padding_block(),
         }
@@ -1014,6 +1052,12 @@ fn default_stale_verify_timeout_ms() -> u64 {
     200
 }
 fn default_upstream_max_parallel() -> usize {
+    2
+}
+fn default_upstream_selection_wait_ms() -> u64 {
+    200
+}
+fn default_upstream_consensus_votes() -> u8 {
     2
 }
 fn default_prefetch_min_hits() -> u32 {
@@ -1557,6 +1601,14 @@ impl Config {
         {
             bail!("performance.upstream_max_parallel 必须在 1..=8");
         }
+        if self.performance.upstream_selection_wait_ms > 3_000 {
+            bail!("performance.upstream_selection_wait_ms 必须在 0..=3000");
+        }
+        if self.performance.upstream_consensus_votes == 0
+            || self.performance.upstream_consensus_votes > 4
+        {
+            bail!("performance.upstream_consensus_votes 必须在 1..=4");
+        }
         self.validate_tunnel()?;
         if !self.server.doh_path.starts_with('/') {
             bail!("server.doh_path 必须以 / 开头");
@@ -1813,6 +1865,9 @@ mod tests {
         assert_eq!(cache.stale_verify_timeout_ms, 200);
         let perf = PerformanceConfig::default();
         assert_eq!(perf.upstream_max_parallel, 2);
+        assert_eq!(perf.upstream_selection, UpstreamSelection::Balanced);
+        assert_eq!(perf.upstream_selection_wait_ms, 200);
+        assert_eq!(perf.upstream_consensus_votes, 2);
         let health = HealthConfig::default();
         assert!(health.admin_enabled);
         assert!(health.admin_token.is_none());

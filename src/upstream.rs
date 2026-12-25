@@ -18,9 +18,10 @@ use tokio::sync::Mutex as TokioMutex;
 use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
 
-use crate::config::{GroupsConfig, PerformanceConfig, UpstreamConfig};
+use crate::config::{GroupsConfig, PerformanceConfig, UpstreamConfig, UpstreamSelection};
 use crate::ecs::EcsSettings;
 use crate::metrics::{LatencyHistogram, LatencySnapshot};
+use crate::querytrace::UpstreamDecision;
 use crate::quic::QuicTransport;
 use crate::tunnel::TUNNEL_EDNS_CODE;
 
@@ -38,6 +39,9 @@ pub struct UpstreamPool {
     all_groups_use_ecs: bool,
     ecs: EcsSettings,
     max_parallel: usize,
+    selection: UpstreamSelection,
+    selection_wait: Duration,
+    consensus_votes: usize,
 }
 
 pub struct Upstream {
@@ -95,6 +99,12 @@ enum Transport {
     Doq {
         quic: QuicTransport,
         pool: TokioMutex<Option<quinn::Connection>>,
+    },
+    #[cfg(test)]
+    Mock {
+        delay: Duration,
+        code: ResponseCode,
+        answers: Vec<hickory_server::proto::rr::RData>,
     },
 }
 
@@ -157,6 +167,9 @@ impl UpstreamPool {
             all_groups_use_ecs,
             ecs,
             max_parallel: performance.upstream_max_parallel.clamp(1, 8),
+            selection: performance.upstream_selection,
+            selection_wait: Duration::from_millis(performance.upstream_selection_wait_ms.min(3_000)),
+            consensus_votes: usize::from(performance.upstream_consensus_votes.clamp(1, 4)),
         })
     }
 
@@ -240,7 +253,7 @@ impl UpstreamPool {
         }
     }
 
-    /// 并发询问同一组可用上游，第一个可用的响应获胜；全部熔断时立即失败以便快速回退。
+    /// 并发询问同一组可用上游，按配置的并发响应选择策略返回获胜应答。
     #[allow(dead_code)]
     pub async fn query_group(
         &self,
@@ -250,6 +263,7 @@ impl UpstreamPool {
     ) -> Result<Message> {
         self.query_group_inner(group, original, src, false, None)
             .await
+            .0
     }
 
     /// 按指定 ECS 设置（View 覆盖）查询分组；None 时使用启动时全局 ECS。
@@ -260,6 +274,17 @@ impl UpstreamPool {
         src: IpAddr,
         ecs: &EcsSettings,
     ) -> Result<Message> {
+        self.query_group_with_ecs_traced(group, original, src, ecs).await.0
+    }
+
+    /// 带决策追踪的分组查询：返回选择结果的同时返回获胜分组/上游/选择模式。
+    pub async fn query_group_with_ecs_traced(
+        &self,
+        group: &str,
+        original: &Message,
+        src: IpAddr,
+        ecs: &EcsSettings,
+    ) -> (Result<Message>, UpstreamDecision) {
         self.query_group_inner(group, original, src, false, Some(ecs))
             .await
     }
@@ -273,6 +298,7 @@ impl UpstreamPool {
     ) -> Result<Message> {
         self.query_group_inner(group, original, src, true, None)
             .await
+            .0
     }
 
     async fn query_group_inner(
@@ -282,19 +308,34 @@ impl UpstreamPool {
         src: IpAddr,
         preserve_ecs: bool,
         ecs_override: Option<&EcsSettings>,
-    ) -> Result<Message> {
-        let list = self
-            .groups
-            .get(group)
-            .filter(|g| !g.is_empty())
-            .ok_or_else(|| anyhow!("上游分组 {group} 为空"))?;
+    ) -> (Result<Message>, UpstreamDecision) {
+        let mode = self.selection;
+        let err_decision = |sel: String| UpstreamDecision {
+            group: Some(group.to_string()),
+            upstream: None,
+            selection: sel,
+            hedge: false,
+            fallback: false,
+        };
+        let list = match self.groups.get(group).filter(|g| !g.is_empty()) {
+            Some(list) => list,
+            None => {
+                return (
+                    Err(anyhow!("上游分组 {group} 为空")),
+                    err_decision(format!("{}:error", mode.as_str())),
+                );
+            }
+        };
         let mut available: Vec<_> = list
             .iter()
             .filter(|upstream| upstream.is_available())
             .cloned()
             .collect();
         if available.is_empty() {
-            bail!("上游分组 {group} 全部处于熔断状态");
+            return (
+                Err(anyhow!("上游分组 {group} 全部处于熔断状态")),
+                err_decision(format!("{}:error", mode.as_str())),
+            );
         }
         available.sort_by_key(|upstream| upstream.selection_rank());
         // 先询问健康且未节流的候选；仅当这一批全部失败时才尝试节流中的候选。
@@ -311,31 +352,137 @@ impl UpstreamPool {
 
         let mut last_err: Option<anyhow::Error> = None;
         for batch in batches {
+            let batch_len = batch.len();
             let mut set = tokio::task::JoinSet::new();
             for upstream in batch {
                 let query = original.clone();
                 let ecs = ecs_override.cloned().unwrap_or_else(|| self.ecs.clone());
+                let name = upstream.name.clone();
                 set.spawn(async move {
-                    if preserve_ecs {
+                    let result = if preserve_ecs {
                         upstream.query_preserving_ecs(&query, src, &ecs).await
                     } else {
                         upstream.query(&query, src, &ecs).await
-                    }
+                    };
+                    (name, result)
                 });
             }
-            while let Some(result) = set.join_next().await {
-                match result {
-                    Ok(Ok(message)) => return Ok(message),
-                    Ok(Err(err)) => {
-                        last_err = Some(err);
+            let mut first_negative: Option<(String, Message)> = None;
+            let mut class_candidates: HashMap<ResponseClass, (usize, String, Message)> =
+                HashMap::new();
+            let mut deadline: Option<tokio::time::Instant> = None;
+            let quorum = self.consensus_votes.min(batch_len.max(1)).max(1);
+            while !set.is_empty() {
+                let sleep = async {
+                    match deadline {
+                        Some(at) => tokio::time::sleep_until(at).await,
+                        None => std::future::pending::<()>().await,
                     }
-                    Err(err) => {
-                        last_err = Some(anyhow!("上游任务异常: {err}"));
+                };
+                tokio::select! {
+                    joined = set.join_next() => {
+                        match joined {
+                            Some(Ok((name, Ok(message)))) => {
+                                let class = classify_response(original, &message);
+                                if class == ResponseClass::Positive || mode == UpstreamSelection::Fastest {
+                                    set.abort_all();
+                                    let selection = match mode {
+                                        UpstreamSelection::Fastest => "fastest".to_string(),
+                                        UpstreamSelection::Balanced => "balanced:positive".to_string(),
+                                        UpstreamSelection::PreferPositive => "prefer_positive:positive".to_string(),
+                                        UpstreamSelection::Consensus => "consensus:positive".to_string(),
+                                    };
+                                    return (
+                                        Ok(message),
+                                        UpstreamDecision {
+                                            group: Some(group.to_string()),
+                                            upstream: Some(name),
+                                            selection,
+                                            hedge: false,
+                                            fallback: false,
+                                        },
+                                    );
+                                }
+                                if first_negative.is_none() {
+                                    first_negative = Some((name.clone(), message.clone()));
+                                }
+                                if mode == UpstreamSelection::Consensus {
+                                    let entry = class_candidates
+                                        .entry(class)
+                                        .or_insert((0, name.clone(), message.clone()));
+                                    entry.0 += 1;
+                                    if entry.0 >= quorum {
+                                        let picked = entry.2.clone();
+                                        set.abort_all();
+                                        return (
+                                            Ok(picked),
+                                            UpstreamDecision {
+                                                group: Some(group.to_string()),
+                                                upstream: Some(entry.1.clone()),
+                                                selection: "consensus:negative_quorum".to_string(),
+                                                hedge: false,
+                                                fallback: false,
+                                            },
+                                        );
+                                    }
+                                }
+                                if deadline.is_none() && mode != UpstreamSelection::Fastest {
+                                    deadline = Some(tokio::time::Instant::now() + self.selection_wait);
+                                }
+                            }
+                            Some(Ok((_name, Err(err)))) => last_err = Some(err),
+                            Some(Err(err)) => last_err = Some(anyhow!("上游任务异常: {err}")),
+                            None => break,
+                        }
+                    }
+                    _ = sleep, if deadline.is_some() => {
+                        if let Some((name, message)) = first_negative.take() {
+                            set.abort_all();
+                            let selection = match mode {
+                                UpstreamSelection::Balanced => "balanced:negative_wait",
+                                UpstreamSelection::PreferPositive => "prefer_positive:negative_wait",
+                                UpstreamSelection::Consensus => "consensus:negative_fallback",
+                                UpstreamSelection::Fastest => "fastest",
+                            }.to_string();
+                            return (
+                                Ok(message),
+                                UpstreamDecision {
+                                    group: Some(group.to_string()),
+                                    upstream: Some(name),
+                                    selection,
+                                    hedge: false,
+                                    fallback: false,
+                                },
+                            );
+                        }
+                        deadline = None;
                     }
                 }
             }
+            if let Some((name, message)) = first_negative {
+                let selection = match mode {
+                    UpstreamSelection::Balanced => "balanced:negative",
+                    UpstreamSelection::PreferPositive => "prefer_positive:negative",
+                    UpstreamSelection::Consensus => "consensus:negative_fallback",
+                    UpstreamSelection::Fastest => "fastest",
+                }
+                .to_string();
+                return (
+                    Ok(message),
+                    UpstreamDecision {
+                        group: Some(group.to_string()),
+                        upstream: Some(name),
+                        selection,
+                        hedge: false,
+                        fallback: false,
+                    },
+                );
+            }
         }
-        Err(last_err.unwrap_or_else(|| anyhow!("上游分组 {group} 没有可用节点")))
+        (
+            Err(last_err.unwrap_or_else(|| anyhow!("上游分组 {group} 没有可用节点"))),
+            err_decision(format!("{}:error", mode.as_str())),
+        )
     }
 
     /// 后台刷新用的“单上游优先”：按延迟/成功情况排序后顺序尝试，避免每次刷新整组并发。
@@ -784,6 +931,28 @@ impl Upstream {
                     .await
                     .with_context(|| format!("上游 {} DoQ 查询失败", self.name))?
             }
+            #[cfg(test)]
+            Transport::Mock {
+                delay,
+                code,
+                answers,
+            } => {
+                tokio::time::sleep(*delay).await;
+                let mut response = query.clone();
+                response.metadata.message_type = MessageType::Response;
+                response.metadata.response_code = *code;
+                response.answers.clear();
+                if let Some(q) = query.queries.first() {
+                    for data in answers {
+                        response.add_answer(hickory_server::proto::rr::Record::from_rdata(
+                            q.name().clone(),
+                            60,
+                            data.clone(),
+                        ));
+                    }
+                }
+                response
+            }
         };
         validate_response(&query, &response)
             .with_context(|| format!("上游 {} 返回了不可用响应", self.name))?;
@@ -1094,6 +1263,40 @@ impl Upstream {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum ResponseClass {
+    Positive,
+    NxDomain,
+    NoData,
+    Incomplete,
+    Other,
+}
+
+/// 区分正向应答、NXDOMAIN、NODATA、只有 CNAME 的不完整应答和其它响应码。
+fn classify_response(original: &Message, response: &Message) -> ResponseClass {
+    match response.metadata.response_code {
+        ResponseCode::NoError => {}
+        ResponseCode::NXDomain => return ResponseClass::NxDomain,
+        _ => return ResponseClass::Other,
+    }
+    if response.answers.is_empty() {
+        return ResponseClass::NoData;
+    }
+    let qtype = original.queries.first().map(|q| q.query_type());
+    if qtype == Some(RecordType::CNAME) {
+        return ResponseClass::Positive;
+    }
+    if response
+        .answers
+        .iter()
+        .any(|record| record.record_type() != RecordType::CNAME)
+    {
+        ResponseClass::Positive
+    } else {
+        ResponseClass::Incomplete
+    }
+}
+
 pub(crate) fn validate_response(query: &Message, response: &Message) -> Result<()> {
     if response.metadata.message_type != MessageType::Response {
         bail!("响应类型不是 Response");
@@ -1130,7 +1333,8 @@ pub(crate) fn validate_response(query: &Message, response: &Message) -> Result<(
 mod tests {
     use super::*;
     use hickory_server::proto::op::{Edns, Message, OpCode, Query};
-    use hickory_server::proto::rr::{Name, RecordType};
+    use hickory_server::proto::rr::{RData, Record, Name, RecordType};
+    use hickory_server::proto::rr::rdata::{A, CNAME};
     use std::str::FromStr;
 
     #[test]
@@ -1262,4 +1466,257 @@ mod tests {
         }
         assert_eq!(out.edns.as_ref().unwrap().max_payload(), 1232);
     }
+    #[test]
+    fn response_classification_distinguishes_positive_negative_and_incomplete() {
+        let mut query = Message::new(7, MessageType::Query, OpCode::Query);
+        query.queries.push(Query::query(
+            Name::from_str("example.com.").unwrap(),
+            RecordType::A,
+        ));
+        let mut positive = Message::new(7, MessageType::Response, OpCode::Query);
+        positive.metadata.response_code = ResponseCode::NoError;
+        positive.add_answer(Record::from_rdata(
+            Name::from_str("example.com.").unwrap(),
+            60,
+            RData::A(A("192.0.2.1".parse().unwrap())),
+        ));
+        assert_eq!(classify_response(&query, &positive), ResponseClass::Positive);
+
+        let mut cname_only = Message::new(7, MessageType::Response, OpCode::Query);
+        cname_only.metadata.response_code = ResponseCode::NoError;
+        cname_only.add_answer(Record::from_rdata(
+            Name::from_str("example.com.").unwrap(),
+            60,
+            RData::CNAME(CNAME(Name::from_str("target.example.").unwrap())),
+        ));
+        assert_eq!(classify_response(&query, &cname_only), ResponseClass::Incomplete);
+
+        let mut nx = Message::new(7, MessageType::Response, OpCode::Query);
+        nx.metadata.response_code = ResponseCode::NXDomain;
+        assert_eq!(classify_response(&query, &nx), ResponseClass::NxDomain);
+
+        let mut nodata = Message::new(7, MessageType::Response, OpCode::Query);
+        nodata.metadata.response_code = ResponseCode::NoError;
+        assert_eq!(classify_response(&query, &nodata), ResponseClass::NoData);
+    }
+
+    #[test]
+    fn selection_config_is_clamped_in_pool() {
+        let perf = PerformanceConfig {
+            upstream_selection: UpstreamSelection::Consensus,
+            upstream_selection_wait_ms: 9999,
+            upstream_consensus_votes: 9,
+            ..PerformanceConfig::default()
+        };
+        let ecs = EcsSettings::from_config(&crate::config::EcsConfig::default()).unwrap();
+        let pool = UpstreamPool::new(&[], &GroupsConfig::default(), ecs, &perf).unwrap();
+        assert_eq!(pool.selection, UpstreamSelection::Consensus);
+        assert_eq!(pool.selection_wait, Duration::from_millis(3000));
+        assert_eq!(pool.consensus_votes, 4);
+    }
+
+    fn mock_upstream(
+        name: &str,
+        delay_ms: u64,
+        code: ResponseCode,
+        answers: Vec<hickory_server::proto::rr::RData>,
+    ) -> Arc<Upstream> {
+        Arc::new(Upstream {
+            name: name.to_string(),
+            protocol: "mock".into(),
+            url: None,
+            host: None,
+            bootstrap_text: "127.0.0.1:53".into(),
+            transport: Transport::Mock {
+                delay: Duration::from_millis(delay_ms),
+                code,
+                answers,
+            },
+            bootstrap: "127.0.0.1:53".parse().unwrap(),
+            timeout: Duration::from_secs(2),
+            ecs: false,
+            latency: LatencyHistogram::default(),
+            successes: AtomicU64::new(0),
+            failures: AtomicU64::new(0),
+            hedge_losses: AtomicU64::new(0),
+            breaker: Mutex::new(Breaker::default()),
+            breaker_failures: 3,
+            breaker_cooldown: Duration::from_secs(30),
+            ewma_rtt_us: AtomicU64::new(0),
+            ewma_health: AtomicU64::new(1_000_000),
+            padding_block: 0,
+        })
+    }
+
+    fn mock_pool(
+        selection: UpstreamSelection,
+        wait_ms: u64,
+        votes: u8,
+        ups: Vec<Arc<Upstream>>,
+    ) -> UpstreamPool {
+        let ecs = EcsSettings::from_config(&crate::config::EcsConfig::default()).unwrap();
+        let mut upstreams = HashMap::new();
+        let mut group = Vec::new();
+        for up in ups {
+            upstreams.insert(up.name.clone(), up.clone());
+            group.push(up);
+        }
+        let groups = HashMap::from([("domestic".to_string(), group)]);
+        UpstreamPool {
+            upstreams,
+            groups,
+            all_groups_use_ecs: false,
+            ecs,
+            max_parallel: 2,
+            selection,
+            selection_wait: Duration::from_millis(wait_ms),
+            consensus_votes: usize::from(votes),
+        }
+    }
+
+    fn query_a() -> Message {
+        let mut q = Message::new(9, MessageType::Query, OpCode::Query);
+        q.queries.push(Query::query(
+            Name::from_str("example.com.").unwrap(),
+            RecordType::A,
+        ));
+        q
+    }
+
+    fn a_answer(ip: &str) -> Vec<hickory_server::proto::rr::RData> {
+        vec![RData::A(A(ip.parse().unwrap()))]
+    }
+
+    #[tokio::test]
+    async fn balanced_prefers_positive_and_bounds_negative_wait() {
+        let q = query_a();
+        let src: IpAddr = "127.0.0.1".parse().unwrap();
+        let ecs = EcsSettings::from_config(&crate::config::EcsConfig::default()).unwrap();
+
+        let pool = mock_pool(
+            UpstreamSelection::Balanced,
+            200,
+            2,
+            vec![
+                mock_upstream("neg-fast", 5, ResponseCode::NXDomain, vec![]),
+                mock_upstream(
+                    "pos-slow",
+                    40,
+                    ResponseCode::NoError,
+                    a_answer("192.0.2.10"),
+                ),
+            ],
+        );
+        let (res, dec) = pool
+            .query_group_with_ecs_traced("domestic", &q, src, &ecs)
+            .await;
+        assert!(res.is_ok());
+        assert_eq!(dec.upstream.as_deref(), Some("pos-slow"));
+        assert_eq!(dec.selection, "balanced:positive");
+
+        let pool = mock_pool(
+            UpstreamSelection::Balanced,
+            30,
+            2,
+            vec![
+                mock_upstream("neg-fast", 5, ResponseCode::NXDomain, vec![]),
+                mock_upstream("pos-late", 120, ResponseCode::NoError, a_answer("192.0.2.11")),
+            ],
+        );
+        let started = Instant::now();
+        let (res, dec) = pool
+            .query_group_with_ecs_traced("domestic", &q, src, &ecs)
+            .await;
+        assert_eq!(res.unwrap().metadata.response_code, ResponseCode::NXDomain);
+        assert_eq!(dec.upstream.as_deref(), Some("neg-fast"));
+        assert_eq!(dec.selection, "balanced:negative_wait");
+        assert!(started.elapsed() < Duration::from_millis(100));
+    }
+
+    #[tokio::test]
+    async fn prefer_positive_and_fastest_differ_on_negative_race() {
+        let q = query_a();
+        let src: IpAddr = "127.0.0.1".parse().unwrap();
+        let ecs = EcsSettings::from_config(&crate::config::EcsConfig::default()).unwrap();
+        let ups = || {
+            vec![
+                mock_upstream("neg", 5, ResponseCode::NXDomain, vec![]),
+                mock_upstream("pos", 60, ResponseCode::NoError, a_answer("192.0.2.20")),
+            ]
+        };
+        let pool = mock_pool(UpstreamSelection::PreferPositive, 150, 2, ups());
+        let (res, dec) = pool
+            .query_group_with_ecs_traced("domestic", &q, src, &ecs)
+            .await;
+        assert_eq!(res.unwrap().metadata.response_code, ResponseCode::NoError);
+        assert_eq!(dec.upstream.as_deref(), Some("pos"));
+        assert_eq!(dec.selection, "prefer_positive:positive");
+
+        let pool = mock_pool(UpstreamSelection::Fastest, 150, 2, ups());
+        let (res, dec) = pool
+            .query_group_with_ecs_traced("domestic", &q, src, &ecs)
+            .await;
+        assert_eq!(res.unwrap().metadata.response_code, ResponseCode::NXDomain);
+        assert_eq!(dec.upstream.as_deref(), Some("neg"));
+        assert_eq!(dec.selection, "fastest");
+    }
+
+    #[tokio::test]
+    async fn consensus_requires_same_negative_class_quorum() {
+        let q = query_a();
+        let src: IpAddr = "127.0.0.1".parse().unwrap();
+        let ecs = EcsSettings::from_config(&crate::config::EcsConfig::default()).unwrap();
+
+        let pool = mock_pool(
+            UpstreamSelection::Consensus,
+            150,
+            2,
+            vec![
+                mock_upstream("n1", 5, ResponseCode::NXDomain, vec![]),
+                mock_upstream("n2", 20, ResponseCode::NXDomain, vec![]),
+            ],
+        );
+        let (res, dec) = pool
+            .query_group_with_ecs_traced("domestic", &q, src, &ecs)
+            .await;
+        assert_eq!(res.unwrap().metadata.response_code, ResponseCode::NXDomain);
+        assert_eq!(dec.selection, "consensus:negative_quorum");
+
+        let pool = mock_pool(
+            UpstreamSelection::Consensus,
+            150,
+            2,
+            vec![
+                mock_upstream("nx", 5, ResponseCode::NXDomain, vec![]),
+                mock_upstream(
+                    "positive",
+                    80,
+                    ResponseCode::NoError,
+                    a_answer("192.0.2.30"),
+                ),
+            ],
+        );
+        let (res, dec) = pool
+            .query_group_with_ecs_traced("domestic", &q, src, &ecs)
+            .await;
+        assert_eq!(res.unwrap().metadata.response_code, ResponseCode::NoError);
+        assert_eq!(dec.upstream.as_deref(), Some("positive"));
+        assert_eq!(dec.selection, "consensus:positive");
+
+        let pool = mock_pool(
+            UpstreamSelection::Consensus,
+            30,
+            2,
+            vec![
+                mock_upstream("nx", 5, ResponseCode::NXDomain, vec![]),
+                mock_upstream("nodata", 100, ResponseCode::NoError, vec![]),
+            ],
+        );
+        let (res, dec) = pool
+            .query_group_with_ecs_traced("domestic", &q, src, &ecs)
+            .await;
+        assert_eq!(res.unwrap().metadata.response_code, ResponseCode::NXDomain);
+        assert_eq!(dec.selection, "consensus:negative_fallback");
+    }
+
 }

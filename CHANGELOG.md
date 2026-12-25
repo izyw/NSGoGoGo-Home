@@ -1,5 +1,18 @@
 # NSGoGoGo Home 更新日志
 
+## 0.2.4 - 2026-12-26
+
+- **并发上游响应语义选择（借鉴 OxiDNS forward 思路）**：在 `[performance]` 新增 `upstream_selection`（`fastest` / `balanced` / `prefer_positive` / `consensus`，默认 `balanced`）、`upstream_selection_wait_ms`（默认 200ms，范围 0–3000）与 `upstream_consensus_votes`（默认 2，范围 1–4）。
+  - `fastest`：保留原行为，第一个有效响应获胜。
+  - `balanced`：正向应答立即返回；NXDOMAIN/NODATA/CNAME 不完整等负向候选最多等待窗口，若同时有正向应答则采用正向。
+  - `prefer_positive`：更耐心等待正向应答，窗口结束才回负向候选。
+  - `consensus`：正向立即返回；负向应答需同一类别（NXDOMAIN/NODATA/不完整/其它）达到票数门槛，否则窗口结束回退已收到的最早负向候选，避免单个异常上游误报 NXDOMAIN。
+  - 响应分类会区分正向、NXDOMAIN、NODATA、仅 CNAME 的不完整应答和其它 RCODE；选择同时作用于分组内并发与跨组 hedge/fallback，并在隧道回退路径中保留决策信息。
+- **查询日志决策追踪**：`QueryEntry` 新增可选 `trace` 字段，记录 `rule`（domestic_suffix / override_* / default_* / fallback_domestic / hosts / cache 等）、`group`、`upstream`、`selection`（如 `balanced:positive`、`balanced:negative_wait`、`consensus:negative_quorum`、`hedge:secondary:*`）、`hedge`、`fallback`、`cache_ms`、`upstream_ms`、`total_ms`。
+  - 面板查询日志展开详情新增“决策追踪”区块，中英文 i18n 同步；CSV 导出追加 `rule,group,upstream,selection,hedge,fallback,cache_ms,upstream_ms,total_ms` 9 列。
+  - 快路径缓存命中记录 `trace.rule=cache / selection=cache_hit`；单飞等待命中记录 `singleflight_cache`；过期缓存/服务失败回退/隧道回退等也标注对应选择结果。
+- **测试与验证**：`cargo test --locked` **109 passed**（新增响应分类、配置默认值、路由规则追踪、查询日志 trace、以及 balanced/prefer_positive/consensus/fastest 的 mock 竞速单测）；clippy `-D warnings` 零警告。真实进程 E2E：`example.com` 记录 `rule=default_foreign / group=foreign / upstream=google / selection=primary:balanced:positive / upstream_ms≈4.9`；`www.baidu.com` 记录 `rule=domestic_suffix / group=domestic / upstream=alidns / selection=balanced:positive`；命中缓存记录 `rule=cache / selection=cache_hit`。
+
 ## 0.2.3 - 2026-12-25
 
 - **修复 Windows 网页端口每次启动自动 +1**：面板监听改用地址复用（`SO_REUSEADDR`），端口探测先检测活跃监听者并允许复用 TIME_WAIT 端口；点击“应用”时先停止旧服务再探测，输入当前端口不再被自己的监听误判占用而顺延；Wine 实测重复应用 3000 与重启进程后 `panel_port` 始终为 3000。

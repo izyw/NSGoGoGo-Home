@@ -3,7 +3,7 @@ use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use anyhow::{Result, anyhow, bail};
+use anyhow::{Result, anyhow};
 use arc_swap::ArcSwap;
 use hickory_server::proto::op::{Message, MessageType, ResponseCode};
 use hickory_server::proto::rr::rdata::opt::EdnsCode;
@@ -18,6 +18,7 @@ use crate::fastpath::{build_fast_reply_into, build_fast_reply_into_limit, parse_
 use crate::hosts::LocalHosts;
 use crate::metrics::Metrics;
 use crate::querylog::{QueryLog, now_ms};
+use crate::querytrace::{QueryTrace, UpstreamDecision};
 use crate::router::{Route, Router};
 use crate::tunnel::{TUNNEL_EDNS_CODE, Tunnel};
 use crate::upstream::UpstreamPool;
@@ -35,6 +36,8 @@ enum RefreshReason {
 struct QueryPlan {
     view: Option<ViewDef>,
     route: Route,
+    /// 命中的分流规则（用于查询决策追踪）
+    rule: String,
     primary_group: String,
     secondary_group: String,
     fallback: bool,
@@ -50,6 +53,35 @@ struct QueryPlan {
 impl QueryPlan {
     fn view_id(&self) -> u32 {
         self.view.as_ref().map(|v| v.cache_tag).unwrap_or(0)
+    }
+}
+
+
+fn elapsed_ms(d: Duration) -> f64 {
+    (d.as_secs_f64() * 1000.0 * 100.0).round() / 100.0
+}
+
+fn local_trace(rule: &str, selection: &str, elapsed: Duration) -> QueryTrace {
+    QueryTrace {
+        rule: Some(rule.to_string()),
+        selection: Some(selection.to_string()),
+        cache_ms: Some(elapsed_ms(elapsed)),
+        total_ms: Some(elapsed_ms(elapsed)),
+        ..Default::default()
+    }
+}
+
+fn cache_trace(plan: Option<&QueryPlan>, selection: &str, elapsed: Duration) -> QueryTrace {
+    QueryTrace {
+        rule: Some(
+            plan.map(|p| p.rule.clone())
+                .unwrap_or_else(|| "cache".to_string()),
+        ),
+        group: plan.map(|p| p.primary_group.clone()),
+        selection: Some(selection.to_string()),
+        cache_ms: Some(elapsed_ms(elapsed)),
+        total_ms: Some(elapsed_ms(elapsed)),
+        ..Default::default()
     }
 }
 
@@ -166,9 +198,10 @@ impl Resolver {
 
     /// 计算单次请求的 View 路由组与 ECS 生效策略。
     fn plan_for(&self, qname: &str, view: Option<&ViewDef>) -> QueryPlan {
-        let (route, fallback) = {
+        let (route, rule, fallback) = {
             let router = self.router.load();
-            (router.route_for(qname), router.fallback())
+            let (route, rule) = router.route_with_rule(qname);
+            (route, rule, router.fallback())
         };
         let global_ecs = (*self.ecs.load_full()).clone();
         let effective_ecs = match view.and_then(|v| v.ecs) {
@@ -205,6 +238,10 @@ impl Resolver {
         QueryPlan {
             view: view.cloned(),
             route,
+            rule: match view {
+                Some(_) => format!("view:{rule}"),
+                None => rule.to_string(),
+            },
             primary_group,
             secondary_group,
             fallback,
@@ -400,18 +437,19 @@ impl Resolver {
             0
         };
         let started = Instant::now();
-        let outcome = self.resolve_tracked_inner(request, src, view).await;
+        let (result, cache_hit, trace) = self.resolve_tracked_inner(request, src, view).await;
         if let Some(query_log) = &self.query_log {
-            query_log.record(
+            query_log.record_traced(
                 request,
-                &outcome.0,
-                outcome.1,
+                &result,
+                cache_hit,
                 src,
                 ts_ms,
                 started.elapsed(),
+                trace,
             );
         }
-        outcome
+        (result, cache_hit)
     }
 
     /// 记录在到达 Resolver 前被 ACL/限速/格式校验拒绝的请求（面板解析记录完整性）。
@@ -426,20 +464,32 @@ impl Resolver {
         request: &Message,
         src: IpAddr,
         view: Option<ViewDef>,
-    ) -> (Result<Message>, bool) {
+    ) -> (Result<Message>, bool, QueryTrace) {
         let started = Instant::now();
         let Some(query) = request.queries.first() else {
-            return (Err(anyhow!("请求缺少问题段")), false);
+            return (
+                Err(anyhow!("请求缺少问题段")),
+                false,
+                local_trace("invalid", "error", started.elapsed()),
+            );
         };
         if query.query_type() == RecordType::ANY {
-            return (Err(anyhow!("ANY 查询已禁用")), false);
+            return (
+                Err(anyhow!("ANY 查询已禁用")),
+                false,
+                local_trace("invalid", "error", started.elapsed()),
+            );
         }
 
         // 0. 本地 hosts 静态记录：直接返回，不查缓存/上游。
         if let Some(response) = self.hosts.load().resolve(request) {
             self.metrics.inc_local_hosts_hits();
             self.metrics.observe_local_hosts_latency(started.elapsed());
-            return (Ok(response), true);
+            return (
+                Ok(response),
+                true,
+                local_trace("hosts", "local_hosts", started.elapsed()),
+            );
         }
 
         // 缓存键快速路径：无 View、无隧道，且全局 ECS 关闭或所有分组都实际发送 ECS 时，
@@ -469,7 +519,13 @@ impl Resolver {
         };
         let cache_key = match key_opt {
             Some(key) => key,
-            None => return (Err(anyhow!("无法生成缓存键")), false),
+            None => {
+                return (
+                    Err(anyhow!("无法生成缓存键")),
+                    false,
+                    local_trace("cache_key", "error", started.elapsed()),
+                );
+            }
         };
         let perf = self.performance.load_full();
 
@@ -497,7 +553,8 @@ impl Resolver {
             }
             restore_client_header(&mut cached, request);
             self.metrics.observe_cache_hit_latency(started.elapsed());
-            return (Ok(cached), true);
+            let trace = cache_trace(lazy_plan.as_ref(), "cache_hit", started.elapsed());
+            return (Ok(cached), true, trace);
         }
 
         // 2. 过期但仍在 stale 窗口：
@@ -526,7 +583,12 @@ impl Resolver {
                     self.metrics.inc_stale_verify_revalidated();
                     restore_client_header(&mut fresh, request);
                     self.metrics.observe_cache_miss_latency(started.elapsed());
-                    return (Ok(fresh), false);
+                    let trace = cache_trace(
+                        lazy_plan.as_ref(),
+                        "stale_verify_refresh",
+                        started.elapsed(),
+                    );
+                    return (Ok(fresh), false, trace);
                 }
                 let now = Instant::now();
                 if now >= deadline {
@@ -539,7 +601,8 @@ impl Resolver {
             self.metrics.inc_stale_verify_timeouts();
             restore_client_header(&mut stale, request);
             self.metrics.observe_cache_hit_latency(started.elapsed());
-            return (Ok(stale), true);
+            let trace = cache_trace(lazy_plan.as_ref(), "stale_verify_fallback", started.elapsed());
+            return (Ok(stale), true, trace);
         }
         if matches!(self.stale_policy, StalePolicy::Immediate)
             && let Some((stale_key, mut stale)) = stale_candidate.clone()
@@ -558,7 +621,8 @@ impl Resolver {
                 RefreshReason::Stale,
             );
             self.metrics.observe_cache_hit_latency(started.elapsed());
-            return (Ok(stale), true);
+            let trace = cache_trace(lazy_plan.as_ref(), "stale_immediate", started.elapsed());
+            return (Ok(stale), true, trace);
         }
         if matches!(self.stale_policy, StalePolicy::Failure)
             && self.cache.failure_active(&cache_key)
@@ -568,12 +632,19 @@ impl Resolver {
                 self.metrics.inc_stale_fallback_hits();
                 restore_client_header(&mut stale, request);
                 self.metrics.observe_cache_hit_latency(started.elapsed());
-                return (Ok(stale), true);
+                let trace =
+                    cache_trace(lazy_plan.as_ref(), "stale_failure_fallback", started.elapsed());
+                return (Ok(stale), true, trace);
             }
             self.metrics.inc_cache_misses();
             self.metrics.inc_servfail_cache_hits();
             self.metrics.observe_cache_miss_latency(started.elapsed());
-            return (Err(anyhow!("上游最近失败（短缓存），暂不重试")), true);
+            let trace = cache_trace(lazy_plan.as_ref(), "servfail_cache", started.elapsed());
+            return (
+                Err(anyhow!("上游最近失败（短缓存），暂不重试")),
+                true,
+                trace,
+            );
         }
 
         // 3. 真正未命中：合并同一个 key 的并发请求后询问上游。
@@ -581,9 +652,12 @@ impl Resolver {
         let plan = lazy_plan
             .get_or_insert_with(|| self.plan_for_request(request, view.as_ref()))
             .clone();
-        let result = self.resolve_miss(cache_key, &plan, request, src).await;
+        let cache_done = Instant::now();
+        let (result, mut trace) = self.resolve_miss(cache_key, &plan, request, src).await;
+        trace.cache_ms = Some(elapsed_ms(cache_done.duration_since(started)));
+        trace.total_ms = Some(elapsed_ms(started.elapsed()));
         self.metrics.observe_cache_miss_latency(started.elapsed());
-        (result, false)
+        (result, false, trace)
     }
 
     fn should_prefetch(
@@ -615,7 +689,8 @@ impl Resolver {
         plan: &QueryPlan,
         request: &Message,
         src: IpAddr,
-    ) -> Result<Message> {
+    ) -> (Result<Message>, QueryTrace) {
+        let upstream_started = Instant::now();
         let (lock, is_leader) = {
             let mut inflight = self
                 .inflight
@@ -642,10 +717,32 @@ impl Resolver {
             restore_client_header(&mut cached, request);
             drop(guard);
             self.remove_inflight(&cache_key, &lock);
-            return Ok(cached);
+            let trace = QueryTrace {
+                rule: Some(plan.rule.clone()),
+                group: Some(plan.primary_group.clone()),
+                selection: Some("singleflight_cache".to_string()),
+                upstream_ms: Some(elapsed_ms(upstream_started.elapsed())),
+                ..Default::default()
+            };
+            return (Ok(cached), trace);
         }
 
-        let outcome = match self.query_upstreams(plan, request, src).await {
+        let (query_result, decision) = self.query_upstreams_traced(plan, request, src).await;
+        let upstream_ms = elapsed_ms(upstream_started.elapsed());
+        let mut trace = QueryTrace {
+            rule: Some(plan.rule.clone()),
+            group: decision
+                .group
+                .clone()
+                .or_else(|| Some(plan.primary_group.clone())),
+            upstream: decision.upstream.clone(),
+            selection: Some(decision.selection.clone()),
+            hedge: decision.hedge,
+            fallback: decision.fallback,
+            upstream_ms: Some(upstream_ms),
+            ..Default::default()
+        };
+        let outcome = match query_result {
             Ok(mut response) => {
                 finalize_response(&mut response, request);
                 self.apply_fastest_ip(&mut response).await;
@@ -662,6 +759,7 @@ impl Resolver {
                     self.metrics.inc_stale_fallback_hits();
                     tracing::warn!(%err, "upstream failed; serving stale cached answer");
                     restore_client_header(&mut stale, request);
+                    trace.selection = Some("stale_fallback_after_error".to_string());
                     Ok(stale)
                 } else {
                     Err(err)
@@ -671,7 +769,7 @@ impl Resolver {
 
         drop(guard);
         self.remove_inflight(&cache_key, &lock);
-        outcome
+        (outcome, trace)
     }
 
     fn remove_inflight(&self, cache_key: &CacheKey, lock: &Arc<TokioMutex<()>>) {
@@ -692,6 +790,15 @@ impl Resolver {
         request: &Message,
         src: IpAddr,
     ) -> Result<Message> {
+        self.query_upstreams_traced(plan, request, src).await.0
+    }
+
+    async fn query_upstreams_traced(
+        &self,
+        plan: &QueryPlan,
+        request: &Message,
+        src: IpAddr,
+    ) -> (Result<Message>, UpstreamDecision) {
         let pool = self.pool.load_full();
         let perf = self.performance.load_full();
         let qname = request
@@ -713,10 +820,12 @@ impl Resolver {
                 .await;
         }
 
-        let primary = pool
-            .query_group_with_ecs(primary_group, request, src, &plan.effective_ecs)
-            .await
-            .map_err(|primary_err| {
+        let (primary_res, primary_dec) = pool
+            .query_group_with_ecs_traced(primary_group, request, src, &plan.effective_ecs)
+            .await;
+        let primary = match primary_res {
+            Ok(message) => return (Ok(message), primary_dec),
+            Err(primary_err) => {
                 tracing::debug!(
                     qname_hash = %crate::privacy::qname_for_log(&qname),
                     group = primary_group,
@@ -724,33 +833,34 @@ impl Resolver {
                     "primary upstream group failed"
                 );
                 primary_err
-            });
+            }
+        };
 
-        match primary {
-            Ok(message) => Ok(message),
-            Err(_) if secondary_available => {
-                match pool
-                    .query_group_with_ecs(secondary_group, request, src, &plan.effective_ecs)
-                    .await
-                {
-                    Ok(msg) => Ok(msg),
-                    Err(secondary_err) => {
-                        tracing::warn!(
-                            qname_hash = %crate::privacy::qname_for_log(&qname),
-                            group = primary_group,
-                            fallback_group = secondary_group,
-                            error = %secondary_err,
-                            "fallback upstream group also failed"
-                        );
-                        self.metrics.inc_upstream_failures();
-                        bail!("所有上游均失败: {secondary_err}");
-                    }
+        if secondary_available {
+            let (secondary_res, mut secondary_dec) = pool
+                .query_group_with_ecs_traced(secondary_group, request, src, &plan.effective_ecs)
+                .await;
+            secondary_dec.fallback = true;
+            match secondary_res {
+                Ok(msg) => (Ok(msg), secondary_dec),
+                Err(secondary_err) => {
+                    tracing::warn!(
+                        qname_hash = %crate::privacy::qname_for_log(&qname),
+                        group = primary_group,
+                        fallback_group = secondary_group,
+                        error = %secondary_err,
+                        "fallback upstream group also failed"
+                    );
+                    self.metrics.inc_upstream_failures();
+                    (
+                        Err(anyhow!("所有上游均失败: {secondary_err}")),
+                        secondary_dec,
+                    )
                 }
             }
-            Err(err) => {
-                self.metrics.inc_upstream_failures();
-                bail!("主上游失败: {err}");
-            }
+        } else {
+            self.metrics.inc_upstream_failures();
+            (Err(anyhow!("主上游失败: {primary}")), primary_dec)
         }
     }
 
@@ -761,16 +871,29 @@ impl Resolver {
         qname: &str,
         request: &Message,
         src: IpAddr,
-    ) -> Result<Message> {
-        let tunnel = self
-            .tunnel
-            .as_ref()
-            .ok_or_else(|| anyhow!("隧道未初始化"))?;
-        let pool = self.pool.load_full();
+    ) -> (Result<Message>, UpstreamDecision) {
         let primary_group = plan.primary_group.as_str();
         let secondary_group = plan.secondary_group.as_str();
+        let Some(tunnel) = self.tunnel.as_ref() else {
+            return (
+                Err(anyhow!("隧道未初始化")),
+                UpstreamDecision {
+                    group: Some(primary_group.to_string()),
+                    selection: "tunnel:unavailable".to_string(),
+                    ..Default::default()
+                },
+            );
+        };
+        let pool = self.pool.load_full();
         match tunnel.query(primary_group, request, src).await {
-            Ok(message) => Ok(message),
+            Ok(message) => (
+                Ok(message),
+                UpstreamDecision {
+                    group: Some(primary_group.to_string()),
+                    selection: "tunnel".to_string(),
+                    ..Default::default()
+                },
+            ),
             Err(primary_err) => {
                 tracing::warn!(
                     qname_hash = %crate::privacy::qname_for_log(qname),
@@ -780,19 +903,38 @@ impl Resolver {
                 );
                 let secondary_forwarded = tunnel.forwards_group(secondary_group);
                 if plan.fallback && !secondary_forwarded && pool.group_exists(secondary_group) {
-                    match pool
-                        .query_group_with_ecs(secondary_group, request, src, &plan.effective_ecs)
-                        .await
-                    {
-                        Ok(msg) => return Ok(msg),
+                    let (secondary_res, mut dec) = pool
+                        .query_group_with_ecs_traced(
+                            secondary_group,
+                            request,
+                            src,
+                            &plan.effective_ecs,
+                        )
+                        .await;
+                    dec.fallback = true;
+                    dec.selection = format!("tunnel_fallback:{}", dec.selection);
+                    match secondary_res {
+                        Ok(msg) => return (Ok(msg), dec),
                         Err(secondary_err) => {
                             self.metrics.inc_upstream_failures();
-                            bail!("隧道主路径失败: {primary_err}; 备用分组也失败: {secondary_err}");
+                            return (
+                                Err(anyhow!(
+                                    "隧道主路径失败: {primary_err}; 备用分组也失败: {secondary_err}"
+                                )),
+                                dec,
+                            );
                         }
                     }
                 }
                 self.metrics.inc_upstream_failures();
-                bail!("隧道主路径失败: {primary_err}");
+                (
+                    Err(anyhow!("隧道主路径失败: {primary_err}")),
+                    UpstreamDecision {
+                        group: Some(primary_group.to_string()),
+                        selection: "tunnel:error".to_string(),
+                        ..Default::default()
+                    },
+                )
             }
         }
     }
@@ -815,7 +957,7 @@ impl Resolver {
             .map(|q| q.name().to_string())
             .unwrap_or_default();
         if plan.primary_forwarded {
-            return self.query_tunnel_primary(plan, &qname, request, src).await;
+            return self.query_tunnel_primary(plan, &qname, request, src).await.0;
         }
         let primary_group = plan.primary_group.as_str();
         let secondary_group = plan.secondary_group.as_str();
@@ -855,11 +997,12 @@ impl Resolver {
         request: &Message,
         src: IpAddr,
         hedge_delay_ms: u64,
-    ) -> Result<Message> {
+    ) -> (Result<Message>, UpstreamDecision) {
         let pool = self.pool.load_full();
         let primary_group = plan.primary_group.as_str();
         let secondary_group = plan.secondary_group.as_str();
-        let mut set: tokio::task::JoinSet<(bool, Result<Message>)> = tokio::task::JoinSet::new();
+        let mut set: tokio::task::JoinSet<(bool, Result<Message>, UpstreamDecision)> =
+            tokio::task::JoinSet::new();
         spawn_group_task(
             &mut set,
             pool.as_ref(),
@@ -883,18 +1026,28 @@ impl Resolver {
             tokio::select! {
                 joined = set.join_next(), if !set.is_empty() => {
                     match joined {
-                        Some(Ok((true, Ok(message)))) => {
+                        Some(Ok((true, Ok(message), mut decision))) => {
                             set.abort_all();
-                            return Ok(message);
+                            decision.hedge = secondary_started;
+                            decision.fallback = false;
+                            decision.selection = if secondary_started {
+                                format!("hedge:primary:{}", decision.selection)
+                            } else {
+                                format!("primary:{}", decision.selection)
+                            };
+                            return (Ok(message), decision);
                         }
-                        Some(Ok((false, Ok(message)))) => {
+                        Some(Ok((false, Ok(message), mut decision))) => {
                             if !primary_done {
                                 pool.penalize_group_on_hedge_loss(primary_group);
                             }
                             set.abort_all();
-                            return Ok(message);
+                            decision.hedge = true;
+                            decision.fallback = true;
+                            decision.selection = format!("hedge:secondary:{}", decision.selection);
+                            return (Ok(message), decision);
                         }
-                        Some(Ok((true, Err(err)))) => {
+                        Some(Ok((true, Err(err), _))) => {
                             primary_done = true;
                             primary_err = Some(err);
                             if !secondary_started {
@@ -910,7 +1063,7 @@ impl Resolver {
                                 secondary_started = true;
                             }
                         }
-                        Some(Ok((false, Err(err)))) => {
+                        Some(Ok((false, Err(err), _))) => {
                             secondary_err = Some(err);
                         }
                         Some(Err(join_err)) => {
@@ -946,7 +1099,16 @@ impl Resolver {
             "hedged upstream groups also failed"
         );
         self.metrics.inc_upstream_failures();
-        bail!("所有上游均失败: {err}")
+        (
+            Err(anyhow!("所有上游均失败: {err}")),
+            UpstreamDecision {
+                group: Some(primary_group.to_string()),
+                selection: "hedge:error".to_string(),
+                hedge: true,
+                fallback: false,
+                ..Default::default()
+            },
+        )
     }
 
     /// 最快 IP 测速选路：对上游应答中的多个同类型 A/AAAA 候选并发 TCP 连接探测，
@@ -1123,7 +1285,7 @@ fn apply_fastest_to_answers(answers: &mut Vec<Record>, qtype: RecordType, chosen
 }
 
 fn spawn_group_task(
-    set: &mut tokio::task::JoinSet<(bool, Result<Message>)>,
+    set: &mut tokio::task::JoinSet<(bool, Result<Message>, UpstreamDecision)>,
     pool: &UpstreamPool,
     group: &str,
     request: &Message,
@@ -1135,10 +1297,10 @@ fn spawn_group_task(
     let group = group.to_string();
     let request = request.clone();
     set.spawn(async move {
-        (
-            primary,
-            pool.query_group_with_ecs(&group, &request, src, &ecs).await,
-        )
+        let (result, decision) = pool
+            .query_group_with_ecs_traced(&group, &request, src, &ecs)
+            .await;
+        (primary, result, decision)
     });
 }
 

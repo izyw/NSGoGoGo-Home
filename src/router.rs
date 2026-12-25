@@ -85,23 +85,37 @@ impl Router {
     }
 
     pub fn route_for(&self, name: &str) -> Route {
+        self.route_with_rule(name).0
+    }
+
+    /// 返回路由结果以及命中的规则类型，用于查询决策追踪。
+    /// 规则名：override_foreign / override_domestic / domestic_suffix /
+    /// default_domestic / default_foreign / fallback_domestic。
+    pub fn route_with_rule(&self, name: &str) -> (Route, &'static str) {
         let normalized = normalize_domain(name);
         if normalized.is_empty() {
-            return self.default_route;
+            return (self.default_route, self.default_rule());
         }
         if suffix_matches(&self.override_foreign, &normalized) {
-            return Route::Foreign;
+            return (Route::Foreign, "override_foreign");
         }
         if suffix_matches(&self.override_domestic, &normalized) {
-            return Route::Domestic;
+            return (Route::Domestic, "override_domestic");
         }
         if suffix_matches(&self.domestic, &normalized) {
-            return Route::Domestic;
+            return (Route::Domestic, "domestic_suffix");
         }
         if self.default_route == Route::Foreign && !self.foreign_available && self.fallback {
-            return Route::Domestic;
+            return (Route::Domestic, "fallback_domestic");
         }
-        self.default_route
+        (self.default_route, self.default_rule())
+    }
+
+    fn default_rule(&self) -> &'static str {
+        match self.default_route {
+            Route::Domestic => "default_domestic",
+            Route::Foreign => "default_foreign",
+        }
     }
 
     #[allow(dead_code)]
@@ -249,4 +263,30 @@ mod tests {
         );
         assert_eq!(parse_rule_line("# comment"), None);
     }
+    #[test]
+    fn route_with_rule_reports_matched_rule() {
+        let overrides = RouterOverrides {
+            domestic: vec!["example.com".into()],
+            foreign: vec!["www.baidu.com".into()],
+        };
+        let r = Router::load(&[], "foreign", true, true, &overrides).unwrap();
+        assert_eq!(
+            r.route_with_rule("www.example.com"),
+            (Route::Domestic, "override_domestic")
+        );
+        assert_eq!(
+            r.route_with_rule("www.baidu.com"),
+            (Route::Foreign, "override_foreign")
+        );
+        assert_eq!(
+            r.route_with_rule("www.google.com"),
+            (Route::Foreign, "default_foreign")
+        );
+        let fallback = Router::load(&[], "foreign", true, false, &RouterOverrides::default()).unwrap();
+        assert_eq!(
+            fallback.route_with_rule("www.google.com"),
+            (Route::Domestic, "fallback_domestic")
+        );
+    }
+
 }

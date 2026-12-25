@@ -26,6 +26,7 @@ mod metrics;
 mod panel;
 mod privacy;
 mod querylog;
+mod querytrace;
 mod quic;
 mod resolver;
 mod router;

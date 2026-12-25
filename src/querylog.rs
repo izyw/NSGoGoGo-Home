@@ -27,6 +27,7 @@ use tracing::{debug, warn};
 use crate::config::QueryLogConfig;
 use crate::fastpath::WireTemplate;
 use crate::health::unix_now;
+use crate::querytrace::QueryTrace;
 
 const MAX_ANSWERS_PER_ENTRY: usize = 32;
 const MAX_VALUE_CHARS: usize = 180;
@@ -64,6 +65,9 @@ pub struct QueryEntry {
     pub answers: Vec<QueryAnswer>,
     #[serde(skip_serializing_if = "is_false")]
     pub answers_truncated: bool,
+    /// 路由/分组/上游/并发选择/阶段耗时等决策追踪。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trace: Option<QueryTrace>,
 }
 
 fn is_false(v: &bool) -> bool {
@@ -306,6 +310,7 @@ enum LogEvent {
         src: IpAddr,
         ts_ms: u64,
         latency: Duration,
+        trace: Option<Box<QueryTrace>>,
     },
     /// 缓存命中快路径：热路径只传递共享 wire 模板，后台线程按需解码并格式化日志。
     FastHit {
@@ -370,6 +375,7 @@ impl QueryLog {
                         src,
                         ts_ms,
                         latency,
+                        trace,
                     } => {
                         let entry = build_query_entry(
                             &worker_next_id,
@@ -385,6 +391,7 @@ impl QueryLog {
                             src,
                             ts_ms,
                             latency,
+                            trace.map(|t| *t),
                         );
                         push_entry_shared(&worker_entries, max_entries, entry);
                     }
@@ -429,6 +436,7 @@ impl QueryLog {
                             error: Some(truncate_chars(&reason, MAX_ERROR_CHARS)),
                             answers: Vec::new(),
                             answers_truncated: false,
+                            trace: None,
                         };
                         push_entry_shared(&worker_entries, max_entries, entry);
                     }
@@ -544,6 +552,7 @@ impl QueryLog {
     }
 
     /// 热路径：只克隆查询名/应答并投递到后台线程，不做字符串格式化或全局锁等待。
+    #[allow(dead_code)]
     pub fn record(
         &self,
         request: &Message,
@@ -552,6 +561,35 @@ impl QueryLog {
         src: IpAddr,
         ts_ms: u64,
         latency: Duration,
+    ) {
+        self.record_with_trace(request, result, cache_hit, src, ts_ms, latency, None);
+    }
+
+    /// 带决策追踪的查询日志记录（Resolver 的 resolve_tracked 使用）。
+    #[allow(clippy::too_many_arguments)]
+    pub fn record_traced(
+        &self,
+        request: &Message,
+        result: &Result<Message>,
+        cache_hit: bool,
+        src: IpAddr,
+        ts_ms: u64,
+        latency: Duration,
+        trace: QueryTrace,
+    ) {
+        self.record_with_trace(request, result, cache_hit, src, ts_ms, latency, Some(trace));
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn record_with_trace(
+        &self,
+        request: &Message,
+        result: &Result<Message>,
+        cache_hit: bool,
+        src: IpAddr,
+        ts_ms: u64,
+        latency: Duration,
+        trace: Option<QueryTrace>,
     ) {
         let Some(query) = request.queries.first() else {
             return;
@@ -579,6 +617,7 @@ impl QueryLog {
             src,
             ts_ms,
             latency,
+            trace: trace.map(Box::new),
         });
     }
 
@@ -742,6 +781,7 @@ fn build_query_entry(
     src: IpAddr,
     ts_ms: u64,
     latency: Duration,
+    trace: Option<QueryTrace>,
 ) -> QueryEntry {
     let qname = normalize_name(&qname.to_string());
     let qtype = qtype.to_string();
@@ -776,6 +816,7 @@ fn build_query_entry(
         error,
         answers,
         answers_truncated,
+        trace,
     };
     if geo_enabled {
         for answer in &entry.answers {
@@ -825,6 +866,13 @@ fn build_fast_hit_entry(
         error: None,
         answers,
         answers_truncated,
+        trace: Some(QueryTrace {
+            rule: Some("cache".to_string()),
+            selection: Some("cache_hit".to_string()),
+            cache_ms: Some((latency.as_secs_f64() * 1000.0 * 100.0).round() / 100.0),
+            total_ms: Some((latency.as_secs_f64() * 1000.0 * 100.0).round() / 100.0),
+            ..Default::default()
+        }),
     };
     if geo_enabled {
         for answer in &entry.answers {
@@ -1231,4 +1279,45 @@ mod tests {
         assert_eq!(truncate_chars("abcdef", 4), "abc…");
         assert_eq!(truncate_chars("abc", 4), "abc");
     }
+    #[test]
+    fn records_decision_trace_fields() {
+        let log = QueryLog::new(&config(false));
+        let req = request("trace.example.", RecordType::A);
+        let mut resp = response_for(&req, ResponseCode::NoError);
+        resp.add_answer(Record::from_rdata(
+            Name::from_str("trace.example.").unwrap(),
+            90,
+            RData::A(A(Ipv4Addr::new(198, 51, 100, 7))),
+        ));
+        log.record_traced(
+            &req,
+            &Ok(resp),
+            false,
+            client(),
+            99,
+            Duration::from_millis(12),
+            QueryTrace {
+                rule: Some("domestic_suffix".into()),
+                group: Some("domestic".into()),
+                upstream: Some("alidns".into()),
+                selection: Some("balanced:positive".into()),
+                hedge: false,
+                fallback: true,
+                cache_ms: Some(0.1),
+                upstream_ms: Some(11.5),
+                total_ms: Some(12.0),
+            },
+        );
+        let data = log.entries_json(5);
+        let trace = &data["entries"][0]["trace"];
+        assert_eq!(trace["rule"], "domestic_suffix");
+        assert_eq!(trace["group"], "domestic");
+        assert_eq!(trace["upstream"], "alidns");
+        assert_eq!(trace["selection"], "balanced:positive");
+        assert_eq!(trace["fallback"], true);
+        assert!(trace.get("hedge").is_none());
+        assert_eq!(trace["upstream_ms"], 11.5);
+        assert_eq!(trace["total_ms"], 12.0);
+    }
+
 }

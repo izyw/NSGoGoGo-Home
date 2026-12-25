@@ -1122,8 +1122,9 @@ fn csv_escape(value: &str) -> String {
 }
 
 fn handle_queries_export(state: &HomePanelState) -> HttpResponse {
-    let mut out =
-        String::from("timestamp_ms,client_ip,qname,qtype,rcode,latency_ms,source,answers,error\n");
+    let mut out = String::from(
+        "timestamp_ms,client_ip,qname,qtype,rcode,latency_ms,source,answers,error,rule,group,upstream,selection,hedge,fallback,cache_ms,upstream_ms,total_ms\n",
+    );
     if let Some(log) = &state.query_log {
         let (_, _, entries) = log.entries_owned(log.max_entries());
         for entry in entries {
@@ -1138,8 +1139,10 @@ fn handle_queries_export(state: &HomePanelState) -> HttpResponse {
                 })
                 .collect::<Vec<_>>()
                 .join("; ");
+            let trace = entry.trace.as_ref();
+            let trace_opt = |v: Option<&str>| csv_escape(v.unwrap_or(""));
             out.push_str(&format!(
-                "{},{},{},{},{},{:.2},{},{},{}\n",
+                "{},{},{},{},{},{:.2},{},{},{},{},{},{},{},{},{},{},{},{}\n",
                 entry.ts_ms,
                 csv_escape(&entry.client_ip),
                 csv_escape(&entry.qname),
@@ -1149,6 +1152,15 @@ fn handle_queries_export(state: &HomePanelState) -> HttpResponse {
                 csv_escape(entry.source),
                 csv_escape(&answers),
                 csv_escape(entry.error.as_deref().unwrap_or("")),
+                trace_opt(trace.and_then(|t| t.rule.as_deref())),
+                trace_opt(trace.and_then(|t| t.group.as_deref())),
+                trace_opt(trace.and_then(|t| t.upstream.as_deref())),
+                trace_opt(trace.and_then(|t| t.selection.as_deref())),
+                trace.is_some_and(|t| t.hedge),
+                trace.is_some_and(|t| t.fallback),
+                trace.and_then(|t| t.cache_ms).map(|v| format!("{v:.2}")).unwrap_or_default(),
+                trace.and_then(|t| t.upstream_ms).map(|v| format!("{v:.2}")).unwrap_or_default(),
+                trace.and_then(|t| t.total_ms).map(|v| format!("{v:.2}")).unwrap_or_default(),
             ));
         }
     }
