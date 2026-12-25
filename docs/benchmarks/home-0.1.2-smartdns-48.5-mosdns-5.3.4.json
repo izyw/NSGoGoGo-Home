@@ -1,0 +1,164 @@
+{
+  "SmartDNS Release48.5": {
+    "port": 15359,
+    "pid": 2808325,
+    "fresh_min_ttl": 600,
+    "rss_warm": {
+      "VmHWM": "6916 kB",
+      "VmRSS": "6744 kB",
+      "Threads": "6"
+    },
+    "seq_cached": {
+      "n": 3000,
+      "mean_ms": 0.0511,
+      "p50_ms": 0.0482,
+      "p95_ms": 0.0668,
+      "p99_ms": 0.105,
+      "max_ms": 0.2695
+    },
+    "udp_cached": {
+      "sent": 671732,
+      "completed": 670068,
+      "lost": 1664,
+      "rcodes": "NOERROR 670068 (100.00%)",
+      "qps": 83738.779517,
+      "avg_ms": 1.971,
+      "min_ms": 0.018000000000000002,
+      "max_ms": 9.151,
+      "wall_s": 12.58,
+      "server_cpu_s": 8.0
+    },
+    "tcp_cached": {
+      "sent": 448216,
+      "completed": 448216,
+      "lost": 0,
+      "rcodes": "NOERROR 448216 (100.00%)",
+      "qps": 74672.200409,
+      "avg_ms": 2.663,
+      "min_ms": 0.027,
+      "max_ms": 8.382000000000001,
+      "wall_s": 6.02
+    },
+    "cold_seq": {
+      "n": 50,
+      "mean_ms": 10.18,
+      "p50_ms": 9.77,
+      "p95_ms": 13.49,
+      "p99_ms": 15.29,
+      "max_ms": 15.29
+    },
+    "rss_after": {
+      "VmHWM": "6916 kB",
+      "VmRSS": "6832 kB",
+      "Threads": "6"
+    }
+  },
+  "MosDNS v5.3.4": {
+    "port": 15360,
+    "pid": 2808354,
+    "fresh_min_ttl": 71,
+    "rss_warm": {
+      "VmHWM": "22920 kB",
+      "VmRSS": "22920 kB",
+      "Threads": "9"
+    },
+    "seq_cached": {
+      "n": 3000,
+      "mean_ms": 0.0814,
+      "p50_ms": 0.0682,
+      "p95_ms": 0.1386,
+      "p99_ms": 0.1814,
+      "max_ms": 0.7202
+    },
+    "udp_cached": {
+      "sent": 835110,
+      "completed": 833322,
+      "lost": 1788,
+      "rcodes": "NOERROR 833322 (100.00%)",
+      "qps": 104152.361145,
+      "avg_ms": 0.914,
+      "min_ms": 0.015000000000000001,
+      "max_ms": 12.331,
+      "wall_s": 11.21,
+      "server_cpu_s": 16.0
+    },
+    "tcp_cached": {
+      "sent": 731054,
+      "completed": 731054,
+      "lost": 0,
+      "rcodes": "NOERROR 731054 (100.00%)",
+      "qps": 121828.932151,
+      "avg_ms": 1.443,
+      "min_ms": 0.019,
+      "max_ms": 12.928,
+      "wall_s": 6.01
+    },
+    "cold_seq": {
+      "n": 50,
+      "mean_ms": 10.15,
+      "p50_ms": 9.67,
+      "p95_ms": 12.99,
+      "p99_ms": 31.02,
+      "max_ms": 31.02
+    },
+    "rss_after": {
+      "VmHWM": "27596 kB",
+      "VmRSS": "26936 kB",
+      "Threads": "14"
+    }
+  },
+  "NSGoGoGo Home 0.1.2": {
+    "port": 15358,
+    "pid": 2809576,
+    "fresh_min_ttl": 72,
+    "rss_warm": {
+      "VmHWM": "30652 kB",
+      "VmRSS": "30652 kB",
+      "Threads": "5"
+    },
+    "seq_cached": {
+      "n": 3000,
+      "mean_ms": 0.0638,
+      "p50_ms": 0.0591,
+      "p95_ms": 0.0902,
+      "p99_ms": 0.1555,
+      "max_ms": 0.5543
+    },
+    "udp_cached": {
+      "sent": 688503,
+      "completed": 686839,
+      "lost": 1664,
+      "rcodes": "NOERROR 686839 (100.00%)",
+      "qps": 85802.171016,
+      "avg_ms": 1.7930000000000001,
+      "min_ms": 0.031,
+      "max_ms": 9.180000000000001,
+      "wall_s": 12.32,
+      "server_cpu_s": 16.19
+    },
+    "tcp_cached": {
+      "sent": 878516,
+      "completed": 878516,
+      "lost": 0,
+      "rcodes": "NOERROR 878516 (100.00%)",
+      "qps": 145271.975273,
+      "avg_ms": 1.211,
+      "min_ms": 0.028,
+      "max_ms": 49.364,
+      "wall_s": 6.06
+    },
+    "cold_seq": {
+      "n": 50,
+      "mean_ms": 7.85,
+      "p50_ms": 7.83,
+      "p95_ms": 9.16,
+      "p99_ms": 9.21,
+      "max_ms": 9.21
+    },
+    "rss_after": {
+      "VmHWM": "36628 kB",
+      "VmRSS": "35028 kB",
+      "Threads": "5"
+    }
+  }
+}

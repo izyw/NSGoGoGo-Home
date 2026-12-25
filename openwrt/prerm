@@ -1,0 +1,19 @@
+#!/bin/sh
+# opkg prerm / postrm：卸载（非升级）时恢复 dnsmasq 原配置并停止服务。
+[ -n "${IPKG_INSTROOT:-}" ] && exit 0
+
+case "${1:-remove}" in
+	remove|failed-upgrade)
+		if [ -x /etc/init.d/nsgogogo-home ]; then
+			/etc/init.d/nsgogogo-home stop 2>/dev/null || true
+			/etc/init.d/nsgogogo-home disable 2>/dev/null || true
+		fi
+		if [ -x /usr/bin/nsgogogo-home-setup ]; then
+			/usr/bin/nsgogogo-home-setup revert || true
+		fi
+		;;
+	upgrade)
+		# 升级前保持 dnsmasq 指向本程序，避免升级过程中断网；postinst 会再次应用。
+		;;
+esac
+exit 0

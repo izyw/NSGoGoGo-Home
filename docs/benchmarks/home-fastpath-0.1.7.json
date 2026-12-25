@@ -1,0 +1,30 @@
+{
+  "final_default": {
+    "udp": {
+      "qps": 218420.42,
+      "avg_ms": 4.021,
+      "lost": 0,
+      "rcodes": "NOERROR 1748120 (100.00%)"
+    },
+    "tcp": {
+      "qps": 158685.3,
+      "avg_ms": 1.031,
+      "lost": 0,
+      "rcodes": "NOERROR 959014 (100.00%)"
+    }
+  },
+  "final_min": {
+    "udp": {
+      "qps": 216196.69,
+      "avg_ms": 3.97,
+      "lost": 0,
+      "rcodes": "NOERROR 1730704 (100.00%)"
+    },
+    "tcp": {
+      "qps": 173452.95,
+      "avg_ms": 0.933,
+      "lost": 0,
+      "rcodes": "NOERROR 1048840 (100.00%)"
+    }
+  }
+}

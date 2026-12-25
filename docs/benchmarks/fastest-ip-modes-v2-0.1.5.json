@@ -1,0 +1,1841 @@
+{
+  "meta": {
+    "binary": "0.1.5",
+    "upstream": "https://223.5.5.5/dns-query",
+    "reps": 5,
+    "domains": [
+      "baidu.com",
+      "www.bilibili.com",
+      "www.jd.com",
+      "www.taobao.com",
+      "www.163.com",
+      "www.cloudflare.com",
+      "speed.cloudflare.com"
+    ],
+    "cold_cache_max_entries": 2
+  },
+  "summary": {
+    "only": {
+      "overall_cold_median_ms": 0.1,
+      "overall_cold_p95_ms": 17.5,
+      "overall_first_ip_ttfb_median_ms": 52.2,
+      "overall_best_returned_ttfb_median_ms": 52.2,
+      "domains": {
+        "baidu.com": {
+          "cold_median_ms": 0.2,
+          "cold_p95_ms": 182.8,
+          "response_ip_counts": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "median_returned_ips": 1,
+          "last_ips": [
+            "111.63.65.247"
+          ],
+          "first_ip_ttfb_median_ms": 716.5,
+          "best_returned_ttfb_median_ms": 716.5,
+          "first_ip_within_5pct_of_best_ratio": 1.0,
+          "unique_returned_ips": [
+            "111.63.65.247"
+          ]
+        },
+        "www.bilibili.com": {
+          "cold_median_ms": 0.1,
+          "cold_p95_ms": 37.6,
+          "response_ip_counts": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "median_returned_ips": 1,
+          "last_ips": [
+            "164.52.44.50"
+          ],
+          "first_ip_ttfb_median_ms": 267.0,
+          "best_returned_ttfb_median_ms": 267.0,
+          "first_ip_within_5pct_of_best_ratio": 1.0,
+          "unique_returned_ips": [
+            "164.52.44.50"
+          ]
+        },
+        "www.jd.com": {
+          "cold_median_ms": 0.1,
+          "cold_p95_ms": 6.0,
+          "response_ip_counts": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "median_returned_ips": 1,
+          "last_ips": [
+            "157.185.144.44"
+          ],
+          "first_ip_ttfb_median_ms": 26.7,
+          "best_returned_ttfb_median_ms": 26.7,
+          "first_ip_within_5pct_of_best_ratio": 1.0,
+          "unique_returned_ips": [
+            "157.185.144.44"
+          ]
+        },
+        "www.taobao.com": {
+          "cold_median_ms": 0.1,
+          "cold_p95_ms": 6.1,
+          "response_ip_counts": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "median_returned_ips": 1,
+          "last_ips": [
+            "155.102.209.237"
+          ],
+          "first_ip_ttfb_median_ms": 32.8,
+          "best_returned_ttfb_median_ms": 32.8,
+          "first_ip_within_5pct_of_best_ratio": 1.0,
+          "unique_returned_ips": [
+            "155.102.209.237"
+          ]
+        },
+        "www.163.com": {
+          "cold_median_ms": 0.1,
+          "cold_p95_ms": 6.5,
+          "response_ip_counts": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "median_returned_ips": 1,
+          "last_ips": [
+            "155.102.209.208"
+          ],
+          "first_ip_ttfb_median_ms": 30.4,
+          "best_returned_ttfb_median_ms": 30.4,
+          "first_ip_within_5pct_of_best_ratio": 1.0,
+          "unique_returned_ips": [
+            "155.102.209.208"
+          ]
+        },
+        "www.cloudflare.com": {
+          "cold_median_ms": 0.1,
+          "cold_p95_ms": 17.5,
+          "response_ip_counts": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "median_returned_ips": 1,
+          "last_ips": [
+            "104.16.123.96"
+          ],
+          "first_ip_ttfb_median_ms": 52.2,
+          "best_returned_ttfb_median_ms": 52.2,
+          "first_ip_within_5pct_of_best_ratio": 1.0,
+          "unique_returned_ips": [
+            "104.16.123.96"
+          ]
+        },
+        "speed.cloudflare.com": {
+          "cold_median_ms": 0.1,
+          "cold_p95_ms": 6.0,
+          "response_ip_counts": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "median_returned_ips": 1,
+          "last_ips": [
+            "162.159.140.220"
+          ],
+          "first_ip_ttfb_median_ms": 64.0,
+          "best_returned_ttfb_median_ms": 64.0,
+          "first_ip_within_5pct_of_best_ratio": 1.0,
+          "unique_returned_ips": [
+            "162.159.140.220"
+          ]
+        }
+      }
+    },
+    "top2": {
+      "overall_cold_median_ms": 0.1,
+      "overall_cold_p95_ms": 18.6,
+      "overall_first_ip_ttfb_median_ms": 52.2,
+      "overall_best_returned_ttfb_median_ms": 52.2,
+      "domains": {
+        "baidu.com": {
+          "cold_median_ms": 0.1,
+          "cold_p95_ms": 180.5,
+          "response_ip_counts": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "median_returned_ips": 2,
+          "last_ips": [
+            "111.63.65.103",
+            "111.63.65.247"
+          ],
+          "first_ip_ttfb_median_ms": 712.1,
+          "best_returned_ttfb_median_ms": 712.1,
+          "first_ip_within_5pct_of_best_ratio": 1.0,
+          "unique_returned_ips": [
+            "111.63.65.103",
+            "111.63.65.247"
+          ]
+        },
+        "www.bilibili.com": {
+          "cold_median_ms": 0.1,
+          "cold_p95_ms": 37.1,
+          "response_ip_counts": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "median_returned_ips": 2,
+          "last_ips": [
+            "164.52.44.50",
+            "164.52.47.54"
+          ],
+          "first_ip_ttfb_median_ms": 267.0,
+          "best_returned_ttfb_median_ms": 265.5,
+          "first_ip_within_5pct_of_best_ratio": 1.0,
+          "unique_returned_ips": [
+            "164.52.44.50",
+            "164.52.47.54"
+          ]
+        },
+        "www.jd.com": {
+          "cold_median_ms": 0.1,
+          "cold_p95_ms": 4.9,
+          "response_ip_counts": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "median_returned_ips": 2,
+          "last_ips": [
+            "157.185.144.44",
+            "14.0.46.6"
+          ],
+          "first_ip_ttfb_median_ms": 26.7,
+          "best_returned_ttfb_median_ms": 26.6,
+          "first_ip_within_5pct_of_best_ratio": 1.0,
+          "unique_returned_ips": [
+            "14.0.46.6",
+            "157.185.144.44"
+          ]
+        },
+        "www.taobao.com": {
+          "cold_median_ms": 0.1,
+          "cold_p95_ms": 5.3,
+          "response_ip_counts": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "median_returned_ips": 2,
+          "last_ips": [
+            "155.102.209.238",
+            "155.102.209.237"
+          ],
+          "first_ip_ttfb_median_ms": 30.8,
+          "best_returned_ttfb_median_ms": 30.8,
+          "first_ip_within_5pct_of_best_ratio": 1.0,
+          "unique_returned_ips": [
+            "155.102.209.237",
+            "155.102.209.238"
+          ]
+        },
+        "www.163.com": {
+          "cold_median_ms": 0.1,
+          "cold_p95_ms": 5.3,
+          "response_ip_counts": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "median_returned_ips": 2,
+          "last_ips": [
+            "155.102.209.201",
+            "155.102.209.202"
+          ],
+          "first_ip_ttfb_median_ms": 30.1,
+          "best_returned_ttfb_median_ms": 30.1,
+          "first_ip_within_5pct_of_best_ratio": 1.0,
+          "unique_returned_ips": [
+            "155.102.209.201",
+            "155.102.209.202"
+          ]
+        },
+        "www.cloudflare.com": {
+          "cold_median_ms": 0.1,
+          "cold_p95_ms": 18.6,
+          "response_ip_counts": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "median_returned_ips": 2,
+          "last_ips": [
+            "104.16.123.96",
+            "104.16.124.96"
+          ],
+          "first_ip_ttfb_median_ms": 52.2,
+          "best_returned_ttfb_median_ms": 52.2,
+          "first_ip_within_5pct_of_best_ratio": 1.0,
+          "unique_returned_ips": [
+            "104.16.123.96",
+            "104.16.124.96"
+          ]
+        },
+        "speed.cloudflare.com": {
+          "cold_median_ms": 0.1,
+          "cold_p95_ms": 5.3,
+          "response_ip_counts": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "median_returned_ips": 2,
+          "last_ips": [
+            "162.159.140.220",
+            "172.66.0.218"
+          ],
+          "first_ip_ttfb_median_ms": 64.0,
+          "best_returned_ttfb_median_ms": 64.0,
+          "first_ip_within_5pct_of_best_ratio": 1.0,
+          "unique_returned_ips": [
+            "162.159.140.220",
+            "172.66.0.218"
+          ]
+        }
+      }
+    },
+    "reorder": {
+      "overall_cold_median_ms": 0.1,
+      "overall_cold_p95_ms": 18.0,
+      "overall_first_ip_ttfb_median_ms": 64.0,
+      "overall_best_returned_ttfb_median_ms": 52.2,
+      "domains": {
+        "baidu.com": {
+          "cold_median_ms": 0.1,
+          "cold_p95_ms": 182.6,
+          "response_ip_counts": [
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "median_returned_ips": 4,
+          "last_ips": [
+            "111.63.65.247",
+            "124.237.177.164",
+            "111.63.65.103",
+            "110.242.74.102"
+          ],
+          "first_ip_ttfb_median_ms": 716.5,
+          "best_returned_ttfb_median_ms": 708.0,
+          "first_ip_within_5pct_of_best_ratio": 1.0,
+          "unique_returned_ips": [
+            "110.242.74.102",
+            "111.63.65.103",
+            "111.63.65.247",
+            "124.237.177.164"
+          ]
+        },
+        "www.bilibili.com": {
+          "cold_median_ms": 0.1,
+          "cold_p95_ms": 36.4,
+          "response_ip_counts": [
+            7,
+            7,
+            7,
+            7,
+            7
+          ],
+          "median_returned_ips": 7,
+          "last_ips": [
+            "164.52.47.54",
+            "164.52.44.50",
+            "103.151.151.134",
+            "103.151.151.133",
+            "103.151.151.6",
+            "103.151.151.5",
+            "103.151.151.4"
+          ],
+          "first_ip_ttfb_median_ms": 265.5,
+          "best_returned_ttfb_median_ms": 250.1,
+          "first_ip_within_5pct_of_best_ratio": 0.0,
+          "unique_returned_ips": [
+            "103.151.151.133",
+            "103.151.151.134",
+            "103.151.151.4",
+            "103.151.151.5",
+            "103.151.151.6",
+            "164.52.44.50",
+            "164.52.47.54"
+          ]
+        },
+        "www.jd.com": {
+          "cold_median_ms": 0.1,
+          "cold_p95_ms": 5.5,
+          "response_ip_counts": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "median_returned_ips": 3,
+          "last_ips": [
+            "14.0.46.23",
+            "14.0.46.6",
+            "157.185.144.44"
+          ],
+          "first_ip_ttfb_median_ms": 27.2,
+          "best_returned_ttfb_median_ms": 26.6,
+          "first_ip_within_5pct_of_best_ratio": 1.0,
+          "unique_returned_ips": [
+            "14.0.46.23",
+            "14.0.46.6",
+            "157.185.144.44"
+          ]
+        },
+        "www.taobao.com": {
+          "cold_median_ms": 0.1,
+          "cold_p95_ms": 5.5,
+          "response_ip_counts": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "median_returned_ips": 2,
+          "last_ips": [
+            "155.102.209.237",
+            "155.102.209.238"
+          ],
+          "first_ip_ttfb_median_ms": 32.8,
+          "best_returned_ttfb_median_ms": 30.8,
+          "first_ip_within_5pct_of_best_ratio": 0.0,
+          "unique_returned_ips": [
+            "155.102.209.237",
+            "155.102.209.238"
+          ]
+        },
+        "www.163.com": {
+          "cold_median_ms": 0.1,
+          "cold_p95_ms": 5.5,
+          "response_ip_counts": [
+            8,
+            8,
+            8,
+            8,
+            8
+          ],
+          "median_returned_ips": 8,
+          "last_ips": [
+            "155.102.209.205",
+            "155.102.209.201",
+            "155.102.209.202",
+            "155.102.209.204",
+            "155.102.209.206",
+            "155.102.209.207",
+            "155.102.209.208",
+            "155.102.209.203"
+          ],
+          "first_ip_ttfb_median_ms": 79.2,
+          "best_returned_ttfb_median_ms": 30.1,
+          "first_ip_within_5pct_of_best_ratio": 0.0,
+          "unique_returned_ips": [
+            "155.102.209.201",
+            "155.102.209.202",
+            "155.102.209.203",
+            "155.102.209.204",
+            "155.102.209.205",
+            "155.102.209.206",
+            "155.102.209.207",
+            "155.102.209.208"
+          ]
+        },
+        "www.cloudflare.com": {
+          "cold_median_ms": 0.1,
+          "cold_p95_ms": 18.0,
+          "response_ip_counts": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "median_returned_ips": 2,
+          "last_ips": [
+            "104.16.124.96",
+            "104.16.123.96"
+          ],
+          "first_ip_ttfb_median_ms": 55.8,
+          "best_returned_ttfb_median_ms": 52.2,
+          "first_ip_within_5pct_of_best_ratio": 0.0,
+          "unique_returned_ips": [
+            "104.16.123.96",
+            "104.16.124.96"
+          ]
+        },
+        "speed.cloudflare.com": {
+          "cold_median_ms": 0.1,
+          "cold_p95_ms": 6.2,
+          "response_ip_counts": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "median_returned_ips": 2,
+          "last_ips": [
+            "162.159.140.220",
+            "172.66.0.218"
+          ],
+          "first_ip_ttfb_median_ms": 64.0,
+          "best_returned_ttfb_median_ms": 64.0,
+          "first_ip_within_5pct_of_best_ratio": 1.0,
+          "unique_returned_ips": [
+            "162.159.140.220",
+            "172.66.0.218"
+          ]
+        }
+      }
+    }
+  },
+  "outcomes": {
+    "only": {
+      "baidu.com": [
+        {
+          "status": "NOERROR",
+          "ips": [
+            "111.63.65.247"
+          ],
+          "cold_ms": 182.8
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "111.63.65.247"
+          ],
+          "cold_ms": 0.2
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "111.63.65.247"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "111.63.65.247"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "111.63.65.247"
+          ],
+          "cold_ms": 0.3
+        }
+      ],
+      "www.bilibili.com": [
+        {
+          "status": "NOERROR",
+          "ips": [
+            "164.52.44.50"
+          ],
+          "cold_ms": 37.6
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "164.52.44.50"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "164.52.44.50"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "164.52.44.50"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "164.52.44.50"
+          ],
+          "cold_ms": 0.1
+        }
+      ],
+      "www.jd.com": [
+        {
+          "status": "NOERROR",
+          "ips": [
+            "157.185.144.44"
+          ],
+          "cold_ms": 6.0
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "157.185.144.44"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "157.185.144.44"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "157.185.144.44"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "157.185.144.44"
+          ],
+          "cold_ms": 0.1
+        }
+      ],
+      "www.taobao.com": [
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.237"
+          ],
+          "cold_ms": 6.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.237"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.237"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.237"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.237"
+          ],
+          "cold_ms": 0.1
+        }
+      ],
+      "www.163.com": [
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.208"
+          ],
+          "cold_ms": 6.5
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.208"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.208"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.208"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.208"
+          ],
+          "cold_ms": 0.1
+        }
+      ],
+      "www.cloudflare.com": [
+        {
+          "status": "NOERROR",
+          "ips": [
+            "104.16.123.96"
+          ],
+          "cold_ms": 17.5
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "104.16.123.96"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "104.16.123.96"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "104.16.123.96"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "104.16.123.96"
+          ],
+          "cold_ms": 0.1
+        }
+      ],
+      "speed.cloudflare.com": [
+        {
+          "status": "NOERROR",
+          "ips": [
+            "162.159.140.220"
+          ],
+          "cold_ms": 6.0
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "162.159.140.220"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "162.159.140.220"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "162.159.140.220"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "162.159.140.220"
+          ],
+          "cold_ms": 0.1
+        }
+      ]
+    },
+    "top2": {
+      "baidu.com": [
+        {
+          "status": "NOERROR",
+          "ips": [
+            "111.63.65.103",
+            "111.63.65.247"
+          ],
+          "cold_ms": 180.5
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "111.63.65.103",
+            "111.63.65.247"
+          ],
+          "cold_ms": 0.2
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "111.63.65.103",
+            "111.63.65.247"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "111.63.65.103",
+            "111.63.65.247"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "111.63.65.103",
+            "111.63.65.247"
+          ],
+          "cold_ms": 0.1
+        }
+      ],
+      "www.bilibili.com": [
+        {
+          "status": "NOERROR",
+          "ips": [
+            "164.52.44.50",
+            "164.52.47.54"
+          ],
+          "cold_ms": 37.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "164.52.44.50",
+            "164.52.47.54"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "164.52.44.50",
+            "164.52.47.54"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "164.52.44.50",
+            "164.52.47.54"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "164.52.44.50",
+            "164.52.47.54"
+          ],
+          "cold_ms": 0.1
+        }
+      ],
+      "www.jd.com": [
+        {
+          "status": "NOERROR",
+          "ips": [
+            "157.185.144.44",
+            "14.0.46.6"
+          ],
+          "cold_ms": 4.9
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "157.185.144.44",
+            "14.0.46.6"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "157.185.144.44",
+            "14.0.46.6"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "157.185.144.44",
+            "14.0.46.6"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "157.185.144.44",
+            "14.0.46.6"
+          ],
+          "cold_ms": 0.1
+        }
+      ],
+      "www.taobao.com": [
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.238",
+            "155.102.209.237"
+          ],
+          "cold_ms": 5.3
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.238",
+            "155.102.209.237"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.238",
+            "155.102.209.237"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.238",
+            "155.102.209.237"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.238",
+            "155.102.209.237"
+          ],
+          "cold_ms": 0.1
+        }
+      ],
+      "www.163.com": [
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.201",
+            "155.102.209.202"
+          ],
+          "cold_ms": 5.3
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.201",
+            "155.102.209.202"
+          ],
+          "cold_ms": 0.2
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.201",
+            "155.102.209.202"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.201",
+            "155.102.209.202"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.201",
+            "155.102.209.202"
+          ],
+          "cold_ms": 0.1
+        }
+      ],
+      "www.cloudflare.com": [
+        {
+          "status": "NOERROR",
+          "ips": [
+            "104.16.123.96",
+            "104.16.124.96"
+          ],
+          "cold_ms": 18.6
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "104.16.123.96",
+            "104.16.124.96"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "104.16.123.96",
+            "104.16.124.96"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "104.16.123.96",
+            "104.16.124.96"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "104.16.123.96",
+            "104.16.124.96"
+          ],
+          "cold_ms": 0.1
+        }
+      ],
+      "speed.cloudflare.com": [
+        {
+          "status": "NOERROR",
+          "ips": [
+            "162.159.140.220",
+            "172.66.0.218"
+          ],
+          "cold_ms": 5.3
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "162.159.140.220",
+            "172.66.0.218"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "162.159.140.220",
+            "172.66.0.218"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "162.159.140.220",
+            "172.66.0.218"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "162.159.140.220",
+            "172.66.0.218"
+          ],
+          "cold_ms": 0.1
+        }
+      ]
+    },
+    "reorder": {
+      "baidu.com": [
+        {
+          "status": "NOERROR",
+          "ips": [
+            "111.63.65.247",
+            "124.237.177.164",
+            "111.63.65.103",
+            "110.242.74.102"
+          ],
+          "cold_ms": 182.6
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "111.63.65.247",
+            "124.237.177.164",
+            "111.63.65.103",
+            "110.242.74.102"
+          ],
+          "cold_ms": 0.2
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "111.63.65.247",
+            "124.237.177.164",
+            "111.63.65.103",
+            "110.242.74.102"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "111.63.65.247",
+            "124.237.177.164",
+            "111.63.65.103",
+            "110.242.74.102"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "111.63.65.247",
+            "124.237.177.164",
+            "111.63.65.103",
+            "110.242.74.102"
+          ],
+          "cold_ms": 0.1
+        }
+      ],
+      "www.bilibili.com": [
+        {
+          "status": "NOERROR",
+          "ips": [
+            "164.52.47.54",
+            "164.52.44.50",
+            "103.151.151.134",
+            "103.151.151.133",
+            "103.151.151.6",
+            "103.151.151.5",
+            "103.151.151.4"
+          ],
+          "cold_ms": 36.4
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "164.52.47.54",
+            "164.52.44.50",
+            "103.151.151.134",
+            "103.151.151.133",
+            "103.151.151.6",
+            "103.151.151.5",
+            "103.151.151.4"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "164.52.47.54",
+            "164.52.44.50",
+            "103.151.151.134",
+            "103.151.151.133",
+            "103.151.151.6",
+            "103.151.151.5",
+            "103.151.151.4"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "164.52.47.54",
+            "164.52.44.50",
+            "103.151.151.134",
+            "103.151.151.133",
+            "103.151.151.6",
+            "103.151.151.5",
+            "103.151.151.4"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "164.52.47.54",
+            "164.52.44.50",
+            "103.151.151.134",
+            "103.151.151.133",
+            "103.151.151.6",
+            "103.151.151.5",
+            "103.151.151.4"
+          ],
+          "cold_ms": 0.1
+        }
+      ],
+      "www.jd.com": [
+        {
+          "status": "NOERROR",
+          "ips": [
+            "14.0.46.23",
+            "14.0.46.6",
+            "157.185.144.44"
+          ],
+          "cold_ms": 5.5
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "14.0.46.23",
+            "14.0.46.6",
+            "157.185.144.44"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "14.0.46.23",
+            "14.0.46.6",
+            "157.185.144.44"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "14.0.46.23",
+            "14.0.46.6",
+            "157.185.144.44"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "14.0.46.23",
+            "14.0.46.6",
+            "157.185.144.44"
+          ],
+          "cold_ms": 0.2
+        }
+      ],
+      "www.taobao.com": [
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.237",
+            "155.102.209.238"
+          ],
+          "cold_ms": 5.5
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.237",
+            "155.102.209.238"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.237",
+            "155.102.209.238"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.237",
+            "155.102.209.238"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.237",
+            "155.102.209.238"
+          ],
+          "cold_ms": 0.1
+        }
+      ],
+      "www.163.com": [
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.205",
+            "155.102.209.201",
+            "155.102.209.202",
+            "155.102.209.204",
+            "155.102.209.206",
+            "155.102.209.207",
+            "155.102.209.208",
+            "155.102.209.203"
+          ],
+          "cold_ms": 5.5
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.205",
+            "155.102.209.201",
+            "155.102.209.202",
+            "155.102.209.204",
+            "155.102.209.206",
+            "155.102.209.207",
+            "155.102.209.208",
+            "155.102.209.203"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.205",
+            "155.102.209.201",
+            "155.102.209.202",
+            "155.102.209.204",
+            "155.102.209.206",
+            "155.102.209.207",
+            "155.102.209.208",
+            "155.102.209.203"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.205",
+            "155.102.209.201",
+            "155.102.209.202",
+            "155.102.209.204",
+            "155.102.209.206",
+            "155.102.209.207",
+            "155.102.209.208",
+            "155.102.209.203"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "155.102.209.205",
+            "155.102.209.201",
+            "155.102.209.202",
+            "155.102.209.204",
+            "155.102.209.206",
+            "155.102.209.207",
+            "155.102.209.208",
+            "155.102.209.203"
+          ],
+          "cold_ms": 0.1
+        }
+      ],
+      "www.cloudflare.com": [
+        {
+          "status": "NOERROR",
+          "ips": [
+            "104.16.124.96",
+            "104.16.123.96"
+          ],
+          "cold_ms": 18.0
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "104.16.124.96",
+            "104.16.123.96"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "104.16.124.96",
+            "104.16.123.96"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "104.16.124.96",
+            "104.16.123.96"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "104.16.124.96",
+            "104.16.123.96"
+          ],
+          "cold_ms": 0.1
+        }
+      ],
+      "speed.cloudflare.com": [
+        {
+          "status": "NOERROR",
+          "ips": [
+            "162.159.140.220",
+            "172.66.0.218"
+          ],
+          "cold_ms": 6.2
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "162.159.140.220",
+            "172.66.0.218"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "162.159.140.220",
+            "172.66.0.218"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "162.159.140.220",
+            "172.66.0.218"
+          ],
+          "cold_ms": 0.1
+        },
+        {
+          "status": "NOERROR",
+          "ips": [
+            "162.159.140.220",
+            "172.66.0.218"
+          ],
+          "cold_ms": 0.1
+        }
+      ]
+    }
+  },
+  "http_by_ip": {
+    "baidu.com": {
+      "111.63.65.247": {
+        "n": 3,
+        "code": 301,
+        "connect_ms": 173.6,
+        "tls_ms": 527.6,
+        "ttfb_ms": 716.5,
+        "total_ms": 716.6,
+        "speed_MBps": 0.0,
+        "size_kb": 0.1
+      },
+      "111.63.65.103": {
+        "n": 3,
+        "code": 301,
+        "connect_ms": 175.0,
+        "tls_ms": 533.5,
+        "ttfb_ms": 712.1,
+        "total_ms": 712.2,
+        "speed_MBps": 0.0,
+        "size_kb": 0.1
+      },
+      "124.237.177.164": {
+        "n": 3,
+        "code": 301,
+        "connect_ms": 192.2,
+        "tls_ms": 583.5,
+        "ttfb_ms": 771.4,
+        "total_ms": 771.4,
+        "speed_MBps": 0.0,
+        "size_kb": 0.1
+      },
+      "110.242.74.102": {
+        "n": 3,
+        "code": 301,
+        "connect_ms": 181.2,
+        "tls_ms": 536.1,
+        "ttfb_ms": 708.0,
+        "total_ms": 708.0,
+        "speed_MBps": 0.0,
+        "size_kb": 0.1
+      }
+    },
+    "www.bilibili.com": {
+      "164.52.44.50": {
+        "n": 3,
+        "code": 302,
+        "connect_ms": 32.8,
+        "tls_ms": 71.0,
+        "ttfb_ms": 267.0,
+        "total_ms": 267.2,
+        "speed_MBps": 0.0,
+        "size_kb": 0.6
+      },
+      "164.52.47.54": {
+        "n": 3,
+        "code": 302,
+        "connect_ms": 33.2,
+        "tls_ms": 71.7,
+        "ttfb_ms": 265.5,
+        "total_ms": 265.8,
+        "speed_MBps": 0.0,
+        "size_kb": 0.6
+      },
+      "103.151.151.134": {
+        "n": 3,
+        "code": 302,
+        "connect_ms": 51.9,
+        "tls_ms": 108.9,
+        "ttfb_ms": 250.1,
+        "total_ms": 250.5,
+        "speed_MBps": 0.0,
+        "size_kb": 0.6
+      },
+      "103.151.151.133": {
+        "n": 3,
+        "code": 302,
+        "connect_ms": 51.9,
+        "tls_ms": 108.9,
+        "ttfb_ms": 251.9,
+        "total_ms": 252.4,
+        "speed_MBps": 0.0,
+        "size_kb": 0.6
+      },
+      "103.151.151.6": {
+        "n": 3,
+        "code": 302,
+        "connect_ms": 52.7,
+        "tls_ms": 110.6,
+        "ttfb_ms": 262.9,
+        "total_ms": 263.0,
+        "speed_MBps": 0.0,
+        "size_kb": 0.6
+      },
+      "103.151.151.5": {
+        "n": 3,
+        "code": 302,
+        "connect_ms": 49.4,
+        "tls_ms": 103.9,
+        "ttfb_ms": 256.0,
+        "total_ms": 256.2,
+        "speed_MBps": 0.0,
+        "size_kb": 0.6
+      },
+      "103.151.151.4": {
+        "n": 3,
+        "code": 302,
+        "connect_ms": 49.8,
+        "tls_ms": 105.6,
+        "ttfb_ms": 254.7,
+        "total_ms": 254.8,
+        "speed_MBps": 0.0,
+        "size_kb": 0.6
+      }
+    },
+    "www.jd.com": {
+      "157.185.144.44": {
+        "n": 3,
+        "code": 301,
+        "connect_ms": 1.3,
+        "tls_ms": 25.1,
+        "ttfb_ms": 26.7,
+        "total_ms": 26.8,
+        "speed_MBps": 0.0,
+        "size_kb": 0.2
+      },
+      "14.0.46.6": {
+        "n": 3,
+        "code": 301,
+        "connect_ms": 1.3,
+        "tls_ms": 25.1,
+        "ttfb_ms": 26.6,
+        "total_ms": 26.7,
+        "speed_MBps": 0.0,
+        "size_kb": 0.2
+      },
+      "14.0.46.23": {
+        "n": 3,
+        "code": 301,
+        "connect_ms": 1.3,
+        "tls_ms": 25.5,
+        "ttfb_ms": 27.2,
+        "total_ms": 27.3,
+        "speed_MBps": 0.0,
+        "size_kb": 0.2
+      }
+    },
+    "www.taobao.com": {
+      "155.102.209.237": {
+        "n": 3,
+        "code": 200,
+        "connect_ms": 1.6,
+        "tls_ms": 26.5,
+        "ttfb_ms": 32.8,
+        "total_ms": 37.1,
+        "speed_MBps": 2.4,
+        "size_kb": 91.1
+      },
+      "155.102.209.238": {
+        "n": 3,
+        "code": 200,
+        "connect_ms": 1.7,
+        "tls_ms": 25.9,
+        "ttfb_ms": 30.8,
+        "total_ms": 37.2,
+        "speed_MBps": 2.4,
+        "size_kb": 91.1
+      }
+    },
+    "www.163.com": {
+      "155.102.209.208": {
+        "n": 3,
+        "code": 200,
+        "connect_ms": 1.7,
+        "tls_ms": 25.4,
+        "ttfb_ms": 30.4,
+        "total_ms": 33.3,
+        "speed_MBps": 1.6,
+        "size_kb": 54.7
+      },
+      "155.102.209.201": {
+        "n": 3,
+        "code": 200,
+        "connect_ms": 1.7,
+        "tls_ms": 25.8,
+        "ttfb_ms": 30.1,
+        "total_ms": 33.1,
+        "speed_MBps": 1.6,
+        "size_kb": 54.7
+      },
+      "155.102.209.202": {
+        "n": 3,
+        "code": 200,
+        "connect_ms": 1.7,
+        "tls_ms": 25.8,
+        "ttfb_ms": 34.0,
+        "total_ms": 35.7,
+        "speed_MBps": 1.5,
+        "size_kb": 54.7
+      },
+      "155.102.209.205": {
+        "n": 3,
+        "code": 200,
+        "connect_ms": 1.7,
+        "tls_ms": 27.4,
+        "ttfb_ms": 79.2,
+        "total_ms": 81.0,
+        "speed_MBps": 0.7,
+        "size_kb": 54.7
+      },
+      "155.102.209.204": {
+        "n": 3,
+        "code": 200,
+        "connect_ms": 1.7,
+        "tls_ms": 25.6,
+        "ttfb_ms": 30.7,
+        "total_ms": 33.6,
+        "speed_MBps": 1.6,
+        "size_kb": 54.7
+      },
+      "155.102.209.206": {
+        "n": 3,
+        "code": 200,
+        "connect_ms": 1.7,
+        "tls_ms": 26.0,
+        "ttfb_ms": 31.3,
+        "total_ms": 34.4,
+        "speed_MBps": 1.6,
+        "size_kb": 54.7
+      },
+      "155.102.209.207": {
+        "n": 3,
+        "code": 200,
+        "connect_ms": 1.6,
+        "tls_ms": 25.6,
+        "ttfb_ms": 32.5,
+        "total_ms": 34.1,
+        "speed_MBps": 1.6,
+        "size_kb": 54.7
+      },
+      "155.102.209.203": {
+        "n": 3,
+        "code": 200,
+        "connect_ms": 1.7,
+        "tls_ms": 25.7,
+        "ttfb_ms": 34.9,
+        "total_ms": 36.6,
+        "speed_MBps": 1.5,
+        "size_kb": 54.7
+      }
+    },
+    "www.cloudflare.com": {
+      "104.16.123.96": {
+        "n": 3,
+        "code": 200,
+        "connect_ms": 2.0,
+        "tls_ms": 27.5,
+        "ttfb_ms": 52.2,
+        "total_ms": 85.1,
+        "speed_MBps": 15.4,
+        "size_kb": 1342.0
+      },
+      "104.16.124.96": {
+        "n": 3,
+        "code": 200,
+        "connect_ms": 1.8,
+        "tls_ms": 27.5,
+        "ttfb_ms": 55.8,
+        "total_ms": 76.6,
+        "speed_MBps": 17.1,
+        "size_kb": 1342.0
+      }
+    },
+    "speed.cloudflare.com": {
+      "162.159.140.220": {
+        "n": 2,
+        "code": 200,
+        "connect_ms": 1.9,
+        "tls_ms": 27.7,
+        "ttfb_ms": 64.0,
+        "total_ms": 92.7,
+        "speed_MBps": 10.3,
+        "size_kb": 976.6
+      },
+      "172.66.0.218": {
+        "n": 2,
+        "code": 200,
+        "connect_ms": 1.9,
+        "tls_ms": 28.5,
+        "ttfb_ms": 67.0,
+        "total_ms": 77.0,
+        "speed_MBps": 12.6,
+        "size_kb": 976.6
+      }
+    }
+  },
+  "failover": {
+    "only": {
+      "returned_ips": [
+        "164.52.44.50"
+      ],
+      "block_1": {
+        "success": false,
+        "used_index": null,
+        "used_ip": null,
+        "ms": 350.5,
+        "blocked": [
+          "164.52.44.50"
+        ]
+      },
+      "block_2": {
+        "success": false,
+        "used_index": null,
+        "used_ip": null,
+        "ms": 350.5,
+        "blocked": [
+          "164.52.44.50"
+        ]
+      }
+    },
+    "top2": {
+      "returned_ips": [
+        "164.52.44.50",
+        "164.52.47.54"
+      ],
+      "block_1": {
+        "success": true,
+        "used_index": 1,
+        "used_ip": "164.52.47.54",
+        "ms": 383.1,
+        "blocked": [
+          "164.52.44.50"
+        ]
+      },
+      "block_2": {
+        "success": false,
+        "used_index": null,
+        "used_ip": null,
+        "ms": 701.0,
+        "blocked": [
+          "164.52.44.50",
+          "164.52.47.54"
+        ]
+      }
+    },
+    "reorder": {
+      "returned_ips": [
+        "164.52.47.54",
+        "164.52.44.50",
+        "103.151.151.134",
+        "103.151.151.133",
+        "103.151.151.6",
+        "103.151.151.5",
+        "103.151.151.4"
+      ],
+      "block_1": {
+        "success": true,
+        "used_index": 1,
+        "used_ip": "164.52.44.50",
+        "ms": 383.4,
+        "blocked": [
+          "164.52.47.54"
+        ]
+      },
+      "block_2": {
+        "success": true,
+        "used_index": 2,
+        "used_ip": "103.151.151.134",
+        "ms": 751.1,
+        "blocked": [
+          "164.52.47.54",
+          "164.52.44.50"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,213 @@
+{
+  "meta": {
+    "binary": "/root/.hermes/profiles/nsgogogo/cache/scratch/perf-smartdns-mosdns/home016/NSGoGoGo-Home",
+    "queries": 19,
+    "domains": [
+      "baidu.com",
+      "taobao.com",
+      "aliyun.com",
+      "cloudflare.com",
+      "apple.com",
+      "microsoft.com",
+      "amazon.com",
+      "bing.com",
+      "yahoo.com",
+      "stackoverflow.com",
+      "twitch.tv",
+      "pinterest.com",
+      "telegram.org",
+      "mozilla.org",
+      "python.org",
+      "imdb.com",
+      "quad9.net",
+      "dns.google",
+      "yandex.com"
+    ],
+    "bench": "dnsperf cache-hit: UDP -c50 -T2 -q1000 -l8; TCP -c20 -T2 -q200 -l6",
+    "upstream": "Cloudflare 1.1.1.1 (Home DoH / Unbound DoT / dnsmasq->Unbound)",
+    "configs": {
+      "home": "0.1.6 默认配置：ECS开启、查询日志开启、统计/审计、4 UDP workers + TCP、缓存 10万条/64MB、上游 1.1.1.1 DoH",
+      "home_minimal": "0.1.6 精简配置：关闭 ECS 与查询日志、prewarm=false；其余同默认",
+      "unbound_1thread": "Unbound 1.26.3，num-threads=1，cache-min-ttl=3600，msg/rrset cache 64m/128m，上游 1.1.1.1 DoT",
+      "unbound_4threads": "Unbound 1.26.3，num-threads=4，so-reuseport=yes，cache-min-ttl=3600，msg/rrset cache 64m/128m，上游 1.1.1.1 DoT",
+      "dnsmasq": "dnsmasq 2.91（Debian 编译无 DoT，上游指向本地 Unbound 仅用于预热回源），cache-size=100000，min-cache-ttl=3600，单线程",
+      "home_no_querylog": "0.1.6：仅关闭 query_log，ECS 与 prewarm 仍与默认一致"
+    },
+    "note": "预热后 19 个 TTL≥120s 域名在缓存命中状态压测；UDP dnsperf -c50 -T2 -q1000 -l8，TCP -c20 -T2 -q200 -l6；同一 4 vCPU ARM64 容器回环。",
+    "attribution": "默认 140,188/138,807 → 关日志 165,825/169,300 → 关日志+ECS/prewarm 168,077/174,732（UDP/TCP QPS）：日志整包 clone 是主要热路径开销（+25.6k/+30.5k），ECS/prewarm 约 +2.3k/+5.4k"
+  },
+  "home": {
+    "udp": {
+      "raw": "DNS Performance Testing Tool\nVersion 2.14.0\n\n[Status] Command line: dnsperf -m udp -s 127.0.0.1 -p 15358 -d /root/.hermes/profiles/nsgogogo/cache/scratch/perf-smartdns-mosdns/queries-stable.txt -c 50 -T 2 -q 1000 -l 8\n[Status] Sending queries (to 127.0.0.1:15358)\n[Status] Started at: Thu Dec 24 06:02:18 2026\n[Status] Stopping after 8.000000 seconds\n[Status] Testing complete (time limit)\n\nStatistics:\n\n  Queries sent:         1122431\n  Queries completed:    1122431 (100.00%)\n  Queries lost:         0 (0.00%)\n\n  Response codes:       NOERROR 1122431 (100.00%)\n  Average packet size:  request 28, response 88\n  Run time (s):         8.006626\n  Queries per second:   140187.764484\n\n  Average Latency (s):  0.006448 (min 0.000023, max 0.036395)\n  Latency StdDev (s):   0.004117",
+      "sent": 1122431,
+      "completed": 1122431,
+      "lost": 0,
+      "qps": 140187.76,
+      "avg_latency_ms": 6.448,
+      "rcodes": "NOERROR 1122431 (100.00%)",
+      "req_bytes": 28,
+      "resp_bytes": 88,
+      "server_cpu_s": 22.1,
+      "wall_s": 8.02,
+      "server_rss_before_kb": 34788,
+      "server_rss_after_kb": 40744,
+      "server_hwm_kb": 42752,
+      "threads": 6
+    },
+    "tcp": {
+      "raw": "DNS Performance Testing Tool\nVersion 2.14.0\n\n[Status] Command line: dnsperf -m tcp -s 127.0.0.1 -p 15358 -d /root/.hermes/profiles/nsgogogo/cache/scratch/perf-smartdns-mosdns/queries-stable.txt -c 20 -T 2 -q 200 -l 6\n[Status] Sending queries (to 127.0.0.1:15358)\n[Status] Started at: Thu Dec 24 06:02:26 2026\n[Status] Stopping after 6.000000 seconds\n[Status] Testing complete (time limit)\n\nStatistics:\n\n  Queries sent:         839206\n  Queries completed:    839206 (100.00%)\n  Queries lost:         0 (0.00%)\n\n  Response codes:       NOERROR 839206 (100.00%)\n  Average packet size:  request 28, response 88\n  Run time (s):         6.045860\n  Queries per second:   138806.720632\n\n  Average Latency (s):  0.001278 (min 0.000025, max 0.046274)\n  Latency StdDev (s):   0.000968\n\nConnection Statistics:\n\n  Connection attempts:  20 (20 successful, 100.00%)\n\n  Average Latency (s):  0.002101 (min 0.000471, max 0.002933)\n  Latency StdDev (s):   0.000708",
+      "sent": 839206,
+      "completed": 839206,
+      "lost": 0,
+      "qps": 138806.72,
+      "avg_latency_ms": 1.278,
+      "rcodes": "NOERROR 839206 (100.00%)",
+      "req_bytes": 28,
+      "resp_bytes": 88,
+      "server_cpu_s": 15.83,
+      "wall_s": 6.06,
+      "server_rss_before_kb": 40744,
+      "server_rss_after_kb": 38868,
+      "server_hwm_kb": 42752,
+      "threads": 6
+    }
+  },
+  "unbound_1thread": {
+    "udp": {
+      "raw": ": msg id 64498\n[Timeout] Query timed out: msg id 64499\n[Timeout] Query timed out: msg id 25709\n[Timeout] Query timed out: msg id 25710\n[Timeout] Query timed out: msg id 25711\n[Timeout] Query timed out: msg id 26039\n[Timeout] Query timed out: msg id 65034\n[Timeout] Query timed out: msg id 27890\n[Timeout] Query timed out: msg id 1303\n[Timeout] Query timed out: msg id 27891\n[Timeout] Query timed out: msg id 28494\n[Timeout] Query timed out: msg id 28495\n[Timeout] Query timed out: msg id 28496\n[Timeout] Query timed out: msg id 34030\n[Timeout] Query timed out: msg id 34031\n[Timeout] Query timed out: msg id 34032\n[Timeout] Query timed out: msg id 19972\n[Timeout] Query timed out: msg id 20284\n[Timeout] Query timed out: msg id 3888\n[Timeout] Query timed out: msg id 8668\n[Status] Testing complete (time limit)\n\nStatistics:\n\n  Queries sent:         1398941\n  Queries completed:    1397276 (99.88%)\n  Queries lost:         1665 (0.12%)\n\n  Response codes:       NOERROR 1397276 (100.00%)\n  Average packet size:  request 28, response 77\n  Run time (s):         8.000826\n  Queries per second:   174641.468268\n\n  Average Latency (s):  0.000901 (min 0.000014, max 0.007421)\n  Latency StdDev (s):   0.000246",
+      "sent": 1398941,
+      "completed": 1397276,
+      "lost": 1665,
+      "qps": 174641.47,
+      "avg_latency_ms": 0.901,
+      "rcodes": "NOERROR 1397276 (100.00%)",
+      "req_bytes": 28,
+      "resp_bytes": 77,
+      "server_cpu_s": 7.92,
+      "wall_s": 12.7,
+      "server_rss_before_kb": 18916,
+      "server_rss_after_kb": 18916,
+      "server_hwm_kb": 18916,
+      "threads": 1
+    },
+    "tcp": {
+      "raw": ": msg id 83\n[Timeout] Query timed out: msg id 84\n[Timeout] Query timed out: msg id 85\n[Timeout] Query timed out: msg id 86\n[Timeout] Query timed out: msg id 87\n[Timeout] Query timed out: msg id 88\n[Timeout] Query timed out: msg id 89\n[Timeout] Query timed out: msg id 90\n[Timeout] Query timed out: msg id 91\n[Timeout] Query timed out: msg id 92\n[Timeout] Query timed out: msg id 93\n[Timeout] Query timed out: msg id 94\n[Timeout] Query timed out: msg id 95\n[Timeout] Query timed out: msg id 96\n[Timeout] Query timed out: msg id 97\n[Timeout] Query timed out: msg id 98\n[Timeout] Query timed out: msg id 99\n[Status] Testing complete (time limit)\n\nStatistics:\n\n  Queries sent:         476484\n  Queries completed:    476384 (99.98%)\n  Queries lost:         100 (0.02%)\n\n  Response codes:       NOERROR 476384 (100.00%)\n  Average packet size:  request 28, response 77\n  Run time (s):         6.502586\n  Queries per second:   73260.699666\n\n  Average Latency (s):  0.001376 (min 0.000031, max 1.475593)\n  Latency StdDev (s):   0.018119\n\nConnection Statistics:\n\n  Connection attempts:  20 (20 successful, 100.00%)\n\n  Average Latency (s):  0.002817 (min 0.000373, max 0.005712)\n  Latency StdDev (s):   0.001209",
+      "sent": 476484,
+      "completed": 476384,
+      "lost": 100,
+      "qps": 73260.7,
+      "avg_latency_ms": 1.376,
+      "rcodes": "NOERROR 476384 (100.00%)",
+      "req_bytes": 28,
+      "resp_bytes": 77,
+      "server_cpu_s": 5.86,
+      "wall_s": 6.52,
+      "server_rss_before_kb": 18916,
+      "server_rss_after_kb": 18916,
+      "server_hwm_kb": 18916,
+      "threads": 1
+    }
+  },
+  "unbound_4threads": {
+    "udp": {
+      "raw": "sg id 54195\n[Timeout] Query timed out: msg id 21292\n[Timeout] Query timed out: msg id 21111\n[Timeout] Query timed out: msg id 20665\n[Timeout] Query timed out: msg id 20909\n[Timeout] Query timed out: msg id 21052\n[Timeout] Query timed out: msg id 21165\n[Timeout] Query timed out: msg id 20916\n[Timeout] Query timed out: msg id 21178\n[Timeout] Query timed out: msg id 20965\n[Timeout] Query timed out: msg id 20938\n[Timeout] Query timed out: msg id 53823\n[Timeout] Query timed out: msg id 54110\n[Timeout] Query timed out: msg id 21160\n[Timeout] Query timed out: msg id 53922\n[Timeout] Query timed out: msg id 53736\n[Timeout] Query timed out: msg id 62443\n[Timeout] Query timed out: msg id 62610\n[Timeout] Query timed out: msg id 62657\n[Timeout] Query timed out: msg id 33047\n[Status] Testing complete (time limit)\n\nStatistics:\n\n  Queries sent:         1713092\n  Queries completed:    1711440 (99.90%)\n  Queries lost:         1652 (0.10%)\n\n  Response codes:       NOERROR 1711440 (100.00%)\n  Average packet size:  request 28, response 77\n  Run time (s):         8.006234\n  Queries per second:   213763.424851\n\n  Average Latency (s):  0.000503 (min 0.000008, max 0.014016)\n  Latency StdDev (s):   0.000699",
+      "sent": 1713092,
+      "completed": 1711440,
+      "lost": 1652,
+      "qps": 213763.42,
+      "avg_latency_ms": 0.503,
+      "rcodes": "NOERROR 1711440 (100.00%)",
+      "req_bytes": 28,
+      "resp_bytes": 77,
+      "server_cpu_s": 14.44,
+      "wall_s": 10.6,
+      "server_rss_before_kb": 32264,
+      "server_rss_after_kb": 32264,
+      "server_hwm_kb": 32264,
+      "threads": 4
+    },
+    "tcp": {
+      "raw": "DNS Performance Testing Tool\nVersion 2.14.0\n\n[Status] Command line: dnsperf -m tcp -s 127.0.0.1 -p 15383 -d /root/.hermes/profiles/nsgogogo/cache/scratch/perf-smartdns-mosdns/queries-stable.txt -c 20 -T 2 -q 200 -l 6\n[Status] Sending queries (to 127.0.0.1:15383)\n[Status] Started at: Thu Dec 24 06:03:06 2026\n[Status] Stopping after 6.000000 seconds\n[Status] Testing complete (time limit)\n\nStatistics:\n\n  Queries sent:         1026238\n  Queries completed:    1026238 (100.00%)\n  Queries lost:         0 (0.00%)\n\n  Response codes:       NOERROR 1026238 (100.00%)\n  Average packet size:  request 28, response 77\n  Run time (s):         6.045721\n  Queries per second:   169746.172541\n\n  Average Latency (s):  0.000810 (min 0.000023, max 0.046813)\n  Latency StdDev (s):   0.000922\n\nConnection Statistics:\n\n  Connection attempts:  20 (20 successful, 100.00%)\n\n  Average Latency (s):  0.002084 (min 0.000436, max 0.002965)\n  Latency StdDev (s):   0.000735",
+      "sent": 1026238,
+      "completed": 1026238,
+      "lost": 0,
+      "qps": 169746.17,
+      "avg_latency_ms": 0.81,
+      "rcodes": "NOERROR 1026238 (100.00%)",
+      "req_bytes": 28,
+      "resp_bytes": 77,
+      "server_cpu_s": 12.12,
+      "wall_s": 6.06,
+      "server_rss_before_kb": 32264,
+      "server_rss_after_kb": 32264,
+      "server_hwm_kb": 32264,
+      "threads": 4
+    }
+  },
+  "dnsmasq": {
+    "udp": {
+      "raw": ": msg id 19827\n[Timeout] Query timed out: msg id 59428\n[Timeout] Query timed out: msg id 59429\n[Timeout] Query timed out: msg id 59430\n[Timeout] Query timed out: msg id 59431\n[Timeout] Query timed out: msg id 59432\n[Timeout] Query timed out: msg id 59433\n[Timeout] Query timed out: msg id 59434\n[Timeout] Query timed out: msg id 59435\n[Timeout] Query timed out: msg id 59436\n[Timeout] Query timed out: msg id 59437\n[Timeout] Query timed out: msg id 59438\n[Timeout] Query timed out: msg id 59439\n[Timeout] Query timed out: msg id 59440\n[Timeout] Query timed out: msg id 59441\n[Timeout] Query timed out: msg id 60536\n[Timeout] Query timed out: msg id 20399\n[Timeout] Query timed out: msg id 21066\n[Timeout] Query timed out: msg id 56249\n[Timeout] Query timed out: msg id 25102\n[Status] Testing complete (time limit)\n\nStatistics:\n\n  Queries sent:         854257\n  Queries completed:    852591 (99.80%)\n  Queries lost:         1666 (0.20%)\n\n  Response codes:       NOERROR 852591 (100.00%)\n  Average packet size:  request 28, response 77\n  Run time (s):         8.001361\n  Queries per second:   106555.747204\n\n  Average Latency (s):  0.001513 (min 0.000018, max 0.008513)\n  Latency StdDev (s):   0.000275",
+      "sent": 854257,
+      "completed": 852591,
+      "lost": 1666,
+      "qps": 106555.75,
+      "avg_latency_ms": 1.513,
+      "rcodes": "NOERROR 852591 (100.00%)",
+      "req_bytes": 28,
+      "resp_bytes": 77,
+      "server_cpu_s": 7.96,
+      "wall_s": 12.69,
+      "server_rss_before_kb": 15236,
+      "server_rss_after_kb": 15236,
+      "server_hwm_kb": 15236,
+      "threads": 1
+    },
+    "tcp": {
+      "raw": "833\n[Timeout] Query timed out: msg id 59844\n[Timeout] Query timed out: msg id 39752\n[Timeout] Query timed out: msg id 60642\n[Timeout] Query timed out: msg id 40744\n[Timeout] Query timed out: msg id 62695\n[Timeout] Query timed out: msg id 43699\n[Timeout] Query timed out: msg id 43707\n[Timeout] Query timed out: msg id 45619\n[Timeout] Query timed out: msg id 1196\n[Timeout] Query timed out: msg id 46672\n[Timeout] Query timed out: msg id 46706\n[Timeout] Query timed out: msg id 46716\n[Timeout] Query timed out: msg id 2214\n[Timeout] Query timed out: msg id 3146\n[Timeout] Query timed out: msg id 4240\n[Status] Testing complete (time limit)\n\nStatistics:\n\n  Queries sent:         249417\n  Queries completed:    249042 (99.85%)\n  Queries lost:         375 (0.15%)\n\n  Response codes:       NOERROR 249042 (100.00%)\n  Average packet size:  request 28, response 77\n  Run time (s):         6.038073\n  Queries per second:   41245.278088\n\n  Average Latency (s):  0.000236 (min 0.000018, max 0.051534)\n  Latency StdDev (s):   0.001635\n\nConnection Statistics:\n\n  Connection attempts:  2511 (2511 successful, 100.00%)\n\n  Average Latency (s):  0.000081 (min 0.000013, max 0.003931)\n  Latency StdDev (s):   0.000263",
+      "sent": 249417,
+      "completed": 249042,
+      "lost": 375,
+      "qps": 41245.28,
+      "avg_latency_ms": 0.236,
+      "rcodes": "NOERROR 249042 (100.00%)",
+      "req_bytes": 28,
+      "resp_bytes": 77,
+      "server_cpu_s": 0.93,
+      "wall_s": 11.01,
+      "server_rss_before_kb": 15236,
+      "server_rss_after_kb": 15236,
+      "server_hwm_kb": 15236,
+      "threads": 1
+    }
+  },
+  "home_minimal": {
+    "udp": {
+      "qps": 168077.44,
+      "avg_latency_ms": 5.091,
+      "lost": 0,
+      "rcodes": "NOERROR 1345253 (100.00%)",
+      "resp_bytes": 88
+    },
+    "tcp": {
+      "qps": 174731.81,
+      "avg_latency_ms": 0.941,
+      "lost": 0,
+      "rcodes": "NOERROR 1055644 (100.00%)",
+      "resp_bytes": 88
+    }
+  },
+  "home_no_querylog": {
+    "udp": {
+      "qps": 165825.29,
+      "avg_latency_ms": 5.226,
+      "lost": 0,
+      "rcodes": "NOERROR 1327552 (100.00%)"
+    },
+    "tcp": {
+      "qps": 169300.23,
+      "avg_latency_ms": 0.971,
+      "lost": 0,
+      "rcodes": "NOERROR 1023716 (100.00%)"
+    }
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "queries": {
+    "cold": {
+      "rcode": 0,
+      "an": 4,
+      "ar": 1,
+      "ms": 3.49
+    },
+    "hot": {
+      "rcode": 0,
+      "an": 4,
+      "ar": 1,
+      "ms": 0.54
+    },
+    "no_ecs": {
+      "rcode": 5,
+      "an": 0,
+      "ar": 0,
+      "ms": 0.13
+    },
+    "partial_ecs": {
+      "rcode": 5,
+      "an": 0,
+      "ar": 1,
+      "ms": 0.11
+    }
+  },
+  "entries": [
+    {
+      "client_ip": "127.0.0.1",
+      "qname": "baidu.com",
+      "source": "refused",
+      "rcode": "REFUSED",
+      "answers": []
+    },
+    {
+      "client_ip": "127.0.0.1",
+      "qname": "baidu.com",
+      "source": "refused",
+      "rcode": "REFUSED",
+      "answers": []
+    },
+    {
+      "client_ip": "10.0.0.88",
+      "qname": "baidu.com",
+      "source": "cache",
+      "rcode": "NOERROR",
+      "answers": [
+        [
+          "A",
+          "110.242.74.102",
+          425
+        ],
+        [
+          "A",
+          "111.63.65.103",
+          425
+        ],
+        [
+          "A",
+          "124.237.177.164",
+          425
+        ]
+      ]
+    },
+    {
+      "client_ip": "10.0.0.88",
+      "qname": "baidu.com",
+      "source": "upstream",
+      "rcode": "NOERROR",
+      "answers": [
+        [
+          "A",
+          "110.242.74.102",
+          425
+        ],
+        [
+          "A",
+          "111.63.65.103",
+          425
+        ],
+        [
+          "A",
+          "124.237.177.164",
+          425
+        ]
+      ]
+    }
+  ]
+}

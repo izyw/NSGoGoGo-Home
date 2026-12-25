@@ -1,0 +1,270 @@
+{
+  "home_tcp": {
+    "q20": [
+      {
+        "qps": 94861.0,
+        "avg_ms": 0.1,
+        "max_ms": 12.531,
+        "lost": 0,
+        "completed": 569179,
+        "resp_bytes": 77,
+        "server_cpu_s": 11.1,
+        "client_cpu_s": 8.43,
+        "wall_s": 6.01,
+        "rss_kb": 57384,
+        "hwm_kb": 57384,
+        "threads": 10
+      },
+      {
+        "qps": 93178.3,
+        "avg_ms": 0.101,
+        "max_ms": 6.952,
+        "lost": 0,
+        "completed": 559082,
+        "resp_bytes": 77,
+        "server_cpu_s": 10.81,
+        "client_cpu_s": 8.25,
+        "wall_s": 6.01,
+        "rss_kb": 58920,
+        "hwm_kb": 59448,
+        "threads": 10
+      },
+      {
+        "qps": 92812.0,
+        "avg_ms": 0.099,
+        "max_ms": 6.288,
+        "lost": 0,
+        "completed": 556879,
+        "resp_bytes": 77,
+        "server_cpu_s": 10.82,
+        "client_cpu_s": 8.26,
+        "wall_s": 6.01,
+        "rss_kb": 58920,
+        "hwm_kb": 59448,
+        "threads": 10
+      }
+    ],
+    "q200": [
+      {
+        "qps": 195352.2,
+        "avg_ms": 0.362,
+        "max_ms": 9.956,
+        "lost": 0,
+        "completed": 1172690,
+        "resp_bytes": 77,
+        "server_cpu_s": 13.36,
+        "client_cpu_s": 7.76,
+        "wall_s": 6.02,
+        "rss_kb": 58920,
+        "hwm_kb": 59448,
+        "threads": 10
+      },
+      {
+        "qps": 194999.9,
+        "avg_ms": 0.37,
+        "max_ms": 16.167,
+        "lost": 0,
+        "completed": 1170089,
+        "resp_bytes": 77,
+        "server_cpu_s": 13.27,
+        "client_cpu_s": 7.74,
+        "wall_s": 6.01,
+        "rss_kb": 63068,
+        "hwm_kb": 63068,
+        "threads": 10
+      },
+      {
+        "qps": 201662.0,
+        "avg_ms": 0.368,
+        "max_ms": 13.814,
+        "lost": 0,
+        "completed": 1209995,
+        "resp_bytes": 77,
+        "server_cpu_s": 13.3,
+        "client_cpu_s": 7.63,
+        "wall_s": 6.01,
+        "rss_kb": 58544,
+        "hwm_kb": 63048,
+        "threads": 10
+      }
+    ],
+    "q1000": [
+      {
+        "qps": 235951.6,
+        "avg_ms": 1.188,
+        "max_ms": 23.659,
+        "lost": 0,
+        "completed": 1416202,
+        "resp_bytes": 77,
+        "server_cpu_s": 13.24,
+        "client_cpu_s": 7.35,
+        "wall_s": 6.02,
+        "rss_kb": 58544,
+        "hwm_kb": 63048,
+        "threads": 10
+      },
+      {
+        "qps": 239323.7,
+        "avg_ms": 1.054,
+        "max_ms": 32.787,
+        "lost": 0,
+        "completed": 1436167,
+        "resp_bytes": 77,
+        "server_cpu_s": 13.8,
+        "client_cpu_s": 7.67,
+        "wall_s": 6.01,
+        "rss_kb": 60868,
+        "hwm_kb": 63048,
+        "threads": 10
+      },
+      {
+        "qps": 238550.7,
+        "avg_ms": 0.976,
+        "max_ms": 25.601,
+        "lost": 0,
+        "completed": 1431626,
+        "resp_bytes": 77,
+        "server_cpu_s": 13.82,
+        "client_cpu_s": 7.86,
+        "wall_s": 6.02,
+        "rss_kb": 58848,
+        "hwm_kb": 63048,
+        "threads": 10
+      }
+    ]
+  },
+  "unbound4_tcp": {
+    "q20": [
+      {
+        "qps": 75893.7,
+        "avg_ms": 0.191,
+        "max_ms": 46.193,
+        "lost": 0,
+        "completed": 458727,
+        "resp_bytes": 77,
+        "server_cpu_s": 8.58,
+        "client_cpu_s": 8.12,
+        "wall_s": 6.06,
+        "rss_kb": 32260,
+        "hwm_kb": 32260,
+        "threads": 4
+      },
+      {
+        "qps": 72578.1,
+        "avg_ms": 0.202,
+        "max_ms": 47.143,
+        "lost": 0,
+        "completed": 438537,
+        "resp_bytes": 77,
+        "server_cpu_s": 8.2,
+        "client_cpu_s": 7.89,
+        "wall_s": 6.06,
+        "rss_kb": 32260,
+        "hwm_kb": 32260,
+        "threads": 4
+      },
+      {
+        "qps": 73518.3,
+        "avg_ms": 0.198,
+        "max_ms": 47.784,
+        "lost": 0,
+        "completed": 444513,
+        "resp_bytes": 77,
+        "server_cpu_s": 8.15,
+        "client_cpu_s": 7.91,
+        "wall_s": 6.06,
+        "rss_kb": 32260,
+        "hwm_kb": 32260,
+        "threads": 4
+      }
+    ],
+    "q200": [
+      {
+        "qps": 153759.1,
+        "avg_ms": 0.939,
+        "max_ms": 48.867,
+        "lost": 0,
+        "completed": 929749,
+        "resp_bytes": 77,
+        "server_cpu_s": 11.06,
+        "client_cpu_s": 8.01,
+        "wall_s": 6.06,
+        "rss_kb": 32260,
+        "hwm_kb": 32260,
+        "threads": 4
+      },
+      {
+        "qps": 158702.3,
+        "avg_ms": 0.873,
+        "max_ms": 48.571,
+        "lost": 0,
+        "completed": 959557,
+        "resp_bytes": 77,
+        "server_cpu_s": 11.55,
+        "client_cpu_s": 8.07,
+        "wall_s": 6.06,
+        "rss_kb": 32260,
+        "hwm_kb": 32260,
+        "threads": 4
+      },
+      {
+        "qps": 156071.4,
+        "avg_ms": 0.857,
+        "max_ms": 46.991,
+        "lost": 0,
+        "completed": 943685,
+        "resp_bytes": 77,
+        "server_cpu_s": 11.39,
+        "client_cpu_s": 8.13,
+        "wall_s": 6.06,
+        "rss_kb": 32260,
+        "hwm_kb": 32260,
+        "threads": 4
+      }
+    ],
+    "q1000": [
+      {
+        "qps": 227805.6,
+        "avg_ms": 3.414,
+        "max_ms": 56.296,
+        "lost": 0,
+        "completed": 1379254,
+        "resp_bytes": 77,
+        "server_cpu_s": 13.78,
+        "client_cpu_s": 7.3,
+        "wall_s": 6.07,
+        "rss_kb": 32260,
+        "hwm_kb": 32260,
+        "threads": 4
+      },
+      {
+        "qps": 197683.8,
+        "avg_ms": 4.024,
+        "max_ms": 50.177,
+        "lost": 0,
+        "completed": 1195874,
+        "resp_bytes": 77,
+        "server_cpu_s": 12.76,
+        "client_cpu_s": 7.51,
+        "wall_s": 6.06,
+        "rss_kb": 32260,
+        "hwm_kb": 32260,
+        "threads": 4
+      },
+      {
+        "qps": 218414.7,
+        "avg_ms": 3.629,
+        "max_ms": 49.981,
+        "lost": 0,
+        "completed": 1321395,
+        "resp_bytes": 77,
+        "server_cpu_s": 13.33,
+        "client_cpu_s": 7.29,
+        "wall_s": 6.06,
+        "rss_kb": 32260,
+        "hwm_kb": 32260,
+        "threads": 4
+      }
+    ]
+  }
+}

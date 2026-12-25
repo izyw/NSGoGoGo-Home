@@ -1,0 +1,24 @@
+[Unit]
+Description=NSGoGoGo Home - LAN encrypted DNS gateway (DoH/DoH3/DoT/DoQ upstream)
+Documentation=file:///etc/nsgogogo-home/config.toml
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/NSGoGoGo-Home --config /etc/nsgogogo-home/config.toml
+Restart=always
+RestartSec=2
+# 绑定 53 端口所需的最小能力；不整体授予 root 能力集
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/nsgogogo-home /usr/local/bin
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

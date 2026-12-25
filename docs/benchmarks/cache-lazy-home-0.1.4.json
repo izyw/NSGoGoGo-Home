@@ -1,0 +1,33 @@
+{
+  "default_stale_upstream_down": {
+    "first": {
+      "status": "NOERROR",
+      "answers": 2,
+      "min_ttl": 147,
+      "ms": 21.03
+    },
+    "expired": {
+      "status": "NOERROR",
+      "answers": 2,
+      "min_ttl": 30,
+      "ms": 0.5
+    }
+  },
+  "sigterm_persist": {
+    "first": {
+      "status": "NOERROR",
+      "answers": 2,
+      "min_ttl": 277,
+      "ms": 47.45
+    },
+    "exit_code": 0,
+    "snapshot_exists": true,
+    "snapshot_bytes": 105,
+    "after_restart_upstream_down": {
+      "status": "NOERROR",
+      "answers": 2,
+      "min_ttl": 277,
+      "ms": 0.26
+    }
+  }
+}

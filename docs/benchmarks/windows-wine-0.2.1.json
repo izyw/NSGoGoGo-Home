@@ -1,0 +1,148 @@
+{
+  "date": "2026-12-25",
+  "environment": "Wine 10 (amd64) + qemu-x86_64 binfmt + Xvfb on Debian 13 arm64 (Debian container 4 vCPU)",
+  "artifact": "dist/NSGoGoGo-Home-0.2.1-windows-x86_64.zip",
+  "pe": {
+    "subsystem": "WINDOWS_GUI (2)",
+    "binary_bytes": 10826240
+  },
+  "wine_api": {
+    "login": [
+      200,
+      true,
+      true
+    ],
+    "system": {
+      "platform": "windows",
+      "autostart": {
+        "enabled": false,
+        "mechanism": "hkcu-run",
+        "supported": true
+      },
+      "panel_managed": true,
+      "home": {
+        "listen": "0.0.0.0",
+        "dns_port": 53,
+        "panel_listen": "127.0.0.1",
+        "panel_port": 3001,
+        "data_dir": "C:\\users\\root\\AppData\\Local\\NSGoGoGo Home\\data",
+        "config_path": "C:\\users\\root\\AppData\\Local\\NSGoGoGo Home\\config.toml"
+      }
+    },
+    "config": {
+      "status": 200,
+      "panel_managed": true,
+      "len": 3862,
+      "has_3001": true,
+      "has_127": true
+    },
+    "logs": {
+      "status": 200,
+      "count": 11,
+      "portable": [
+        "2026-12-25T01:03:48.164729Z  INFO NSGoGoGo Home LAN DNS listening (UDP 阻塞数据面 + wire 快路径；TCP 阻塞连接线程 + wire 快路径) addr=0.0.0.0:53 udp_workers=4 portable_udp=true"
+      ]
+    },
+    "cfg_save_hot": [
+      200,
+      true,
+      false
+    ],
+    "cfg_tamper_panel": [
+      400,
+      "panel_managed_by_window",
+      "Windows 版的网页端口与监听地址由桌面小型启动窗口管理，请在启动窗口中修改。"
+    ],
+    "cfg_invalid": [
+      400,
+      "config_invalid"
+    ],
+    "cfg_restore": [
+      200,
+      true,
+      false
+    ],
+    "dns_udp_baidu": {
+      "ms": 127.8,
+      "rcode": 0,
+      "an": 4,
+      "len": 100,
+      "id_match": true
+    },
+    "dns_udp_baidu_hit": {
+      "ms": 4.9,
+      "rcode": 0,
+      "an": 4,
+      "len": 91,
+      "id_match": true
+    },
+    "dns_tcp_baidu": {
+      "ms": 25.8,
+      "rcode": 0,
+      "an": 4,
+      "len": 91,
+      "id_match": true
+    },
+    "autostart_on": [
+      200,
+      {
+        "enabled": true,
+        "mechanism": "hkcu-run",
+        "supported": true
+      }
+    ],
+    "autostart_status_on": [
+      200,
+      {
+        "enabled": true,
+        "mechanism": "hkcu-run",
+        "supported": true
+      }
+    ],
+    "autostart_off": [
+      200,
+      {
+        "enabled": false,
+        "mechanism": "hkcu-run",
+        "supported": true
+      }
+    ]
+  },
+  "wine_restart": {
+    "before": [
+      "85690",
+      "90868"
+    ],
+    "after": [
+      "90874",
+      "90897"
+    ],
+    "up": true,
+    "port": 3001
+  },
+  "launcher_log": [
+    "started child pid=308 port=3001 config=C:\\users\\root\\AppData\\Local\\NSGoGoGo Home\\config.toml",
+    "apply port: invalid input \"\"",
+    "started child pid=308 port=3001 config=C:\\users\\root\\AppData\\Local\\NSGoGoGo Home\\config.toml",
+    "apply port: desired=3002 old_port=3001 dns_port=53 config=C:\\users\\root\\AppData\\Local\\NSGoGoGo Home\\config.toml",
+    "apply port: picked=3002",
+    "apply port: config written, restarting child",
+    "started child pid=376 port=3002 config=C:\\users\\root\\AppData\\Local\\NSGoGoGo Home\\config.toml",
+    "apply port: desired=3000 old_port=3002 dns_port=53 config=C:\\users\\root\\AppData\\Local\\NSGoGoGo Home\\config.toml",
+    "apply port: picked=3001",
+    "apply port: config written, restarting child",
+    "started child pid=444 port=3001 config=C:\\users\\root\\AppData\\Local\\NSGoGoGo Home\\config.toml",
+    "started child pid=308 port=3001 config=C:\\users\\root\\AppData\\Local\\NSGoGoGo Home\\config.toml",
+    "autostart set(true) ok",
+    "autostart set(false) ok"
+  ],
+  "manual_ui_port_change": {
+    "3002_free": "typed 3002 in launcher -> picked=3002, config written, child restarted, listener 127.0.0.1:3002",
+    "3000_occupied_shift": "typed 3000 while python listener held 3000 -> picked=3001, config/port back to 3001"
+  },
+  "autostart_ui": [
+    "click checkbox -> launcher.log autostart set(true) ok -> /api/system autostart.enabled=true",
+    "click again -> launcher.log autostart set(false) ok -> enabled=false"
+  ],
+  "notes": "Wine prefix lacked CJK fonts so launcher screenshot showed tofu glyphs; geometry/layout and controls verified via X11, API and logs. Physical Windows fonts/DPI/firewall not tested."
+}

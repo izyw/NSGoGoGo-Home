@@ -1,0 +1,660 @@
+{
+  "baidu.com_A": {
+    "same": true,
+    "cold": {
+      "qr": 1,
+      "rcode": 0,
+      "aa": 0,
+      "tc": 0,
+      "rd": 1,
+      "ra": 1,
+      "ns": 0,
+      "ar": 0,
+      "answers": [
+        [
+          "baidu.com",
+          1,
+          "111.63.65.103"
+        ],
+        [
+          "baidu.com",
+          1,
+          "110.242.74.102"
+        ],
+        [
+          "baidu.com",
+          1,
+          "111.63.65.247"
+        ],
+        [
+          "baidu.com",
+          1,
+          "124.237.177.164"
+        ]
+      ]
+    },
+    "hot": {
+      "qr": 1,
+      "rcode": 0,
+      "aa": 0,
+      "tc": 0,
+      "rd": 1,
+      "ra": 1,
+      "ns": 0,
+      "ar": 0,
+      "answers": [
+        [
+          "baidu.com",
+          1,
+          "111.63.65.103"
+        ],
+        [
+          "baidu.com",
+          1,
+          "110.242.74.102"
+        ],
+        [
+          "baidu.com",
+          1,
+          "111.63.65.247"
+        ],
+        [
+          "baidu.com",
+          1,
+          "124.237.177.164"
+        ]
+      ]
+    },
+    "cold_ans": [
+      {
+        "name": "baidu.com",
+        "type": 1,
+        "class": 1,
+        "ttl": 575,
+        "rdata": "111.63.65.103",
+        "rdlen": 4
+      },
+      {
+        "name": "baidu.com",
+        "type": 1,
+        "class": 1,
+        "ttl": 575,
+        "rdata": "110.242.74.102",
+        "rdlen": 4
+      },
+      {
+        "name": "baidu.com",
+        "type": 1,
+        "class": 1,
+        "ttl": 575,
+        "rdata": "111.63.65.247",
+        "rdlen": 4
+      }
+    ],
+    "hot_ans": [
+      {
+        "name": "baidu.com",
+        "type": 1,
+        "class": 1,
+        "ttl": 575,
+        "rdata": "111.63.65.103",
+        "rdlen": 4
+      },
+      {
+        "name": "baidu.com",
+        "type": 1,
+        "class": 1,
+        "ttl": 575,
+        "rdata": "110.242.74.102",
+        "rdlen": 4
+      },
+      {
+        "name": "baidu.com",
+        "type": 1,
+        "class": 1,
+        "ttl": 575,
+        "rdata": "111.63.65.247",
+        "rdlen": 4
+      }
+    ]
+  },
+  "www.jd.com_A": {
+    "same": true,
+    "cold": {
+      "qr": 1,
+      "rcode": 0,
+      "aa": 0,
+      "tc": 0,
+      "rd": 1,
+      "ra": 1,
+      "ns": 0,
+      "ar": 0,
+      "answers": [
+        [
+          "www.jd.com",
+          5,
+          "www.jd.com.gslb.qianxun.com"
+        ],
+        [
+          "www.jd.com.gslb.qianxun.com",
+          5,
+          "jd-abroad.cdn20.com"
+        ],
+        [
+          "jd-abroad.cdn20.com",
+          1,
+          "14.0.41.110"
+        ],
+        [
+          "jd-abroad.cdn20.com",
+          1,
+          "14.0.41.78"
+        ]
+      ]
+    },
+    "hot": {
+      "qr": 1,
+      "rcode": 0,
+      "aa": 0,
+      "tc": 0,
+      "rd": 1,
+      "ra": 1,
+      "ns": 0,
+      "ar": 0,
+      "answers": [
+        [
+          "www.jd.com",
+          5,
+          "www.jd.com.gslb.qianxun.com"
+        ],
+        [
+          "www.jd.com.gslb.qianxun.com",
+          5,
+          "jd-abroad.cdn20.com"
+        ],
+        [
+          "jd-abroad.cdn20.com",
+          1,
+          "14.0.41.110"
+        ],
+        [
+          "jd-abroad.cdn20.com",
+          1,
+          "14.0.41.78"
+        ]
+      ]
+    },
+    "cold_ans": [
+      {
+        "name": "www.jd.com",
+        "type": 5,
+        "class": 1,
+        "ttl": 32,
+        "rdata": "www.jd.com.gslb.qianxun.com",
+        "rdlen": 26
+      },
+      {
+        "name": "www.jd.com.gslb.qianxun.com",
+        "type": 5,
+        "class": 1,
+        "ttl": 36,
+        "rdata": "jd-abroad.cdn20.com",
+        "rdlen": 18
+      },
+      {
+        "name": "jd-abroad.cdn20.com",
+        "type": 1,
+        "class": 1,
+        "ttl": 36,
+        "rdata": "14.0.41.110",
+        "rdlen": 4
+      }
+    ],
+    "hot_ans": [
+      {
+        "name": "www.jd.com",
+        "type": 5,
+        "class": 1,
+        "ttl": 32,
+        "rdata": "www.jd.com.gslb.qianxun.com",
+        "rdlen": 26
+      },
+      {
+        "name": "www.jd.com.gslb.qianxun.com",
+        "type": 5,
+        "class": 1,
+        "ttl": 36,
+        "rdata": "jd-abroad.cdn20.com",
+        "rdlen": 18
+      },
+      {
+        "name": "jd-abroad.cdn20.com",
+        "type": 1,
+        "class": 1,
+        "ttl": 36,
+        "rdata": "14.0.41.110",
+        "rdlen": 4
+      }
+    ]
+  },
+  "cloudflare.com_AAAA": {
+    "same": true,
+    "cold": {
+      "qr": 1,
+      "rcode": 0,
+      "aa": 0,
+      "tc": 0,
+      "rd": 1,
+      "ra": 1,
+      "ns": 0,
+      "ar": 1,
+      "answers": [
+        [
+          "cloudflare.com",
+          28,
+          "2606:4700::6810:84e5"
+        ],
+        [
+          "cloudflare.com",
+          28,
+          "2606:4700::6810:85e5"
+        ],
+        [
+          "",
+          41,
+          "OPT"
+        ]
+      ]
+    },
+    "hot": {
+      "qr": 1,
+      "rcode": 0,
+      "aa": 0,
+      "tc": 0,
+      "rd": 1,
+      "ra": 1,
+      "ns": 0,
+      "ar": 1,
+      "answers": [
+        [
+          "cloudflare.com",
+          28,
+          "2606:4700::6810:84e5"
+        ],
+        [
+          "cloudflare.com",
+          28,
+          "2606:4700::6810:85e5"
+        ],
+        [
+          "",
+          41,
+          "OPT"
+        ]
+      ]
+    },
+    "cold_ans": [
+      {
+        "name": "cloudflare.com",
+        "type": 28,
+        "class": 1,
+        "ttl": 76,
+        "rdata": "2606:4700::6810:84e5",
+        "rdlen": 16
+      },
+      {
+        "name": "cloudflare.com",
+        "type": 28,
+        "class": 1,
+        "ttl": 76,
+        "rdata": "2606:4700::6810:85e5",
+        "rdlen": 16
+      },
+      {
+        "name": "",
+        "type": 41,
+        "class": 1232,
+        "ttl": 0,
+        "rdata": "OPT",
+        "rdlen": 0
+      }
+    ],
+    "hot_ans": [
+      {
+        "name": "cloudflare.com",
+        "type": 28,
+        "class": 1,
+        "ttl": 76,
+        "rdata": "2606:4700::6810:84e5",
+        "rdlen": 16
+      },
+      {
+        "name": "cloudflare.com",
+        "type": 28,
+        "class": 1,
+        "ttl": 76,
+        "rdata": "2606:4700::6810:85e5",
+        "rdlen": 16
+      },
+      {
+        "name": "",
+        "type": 41,
+        "class": 1232,
+        "ttl": 0,
+        "rdata": "OPT",
+        "rdlen": 0
+      }
+    ]
+  },
+  "dns.google_A": {
+    "same": true,
+    "cold": {
+      "qr": 1,
+      "rcode": 0,
+      "aa": 0,
+      "tc": 0,
+      "rd": 1,
+      "ra": 1,
+      "ns": 0,
+      "ar": 1,
+      "answers": [
+        [
+          "dns.google",
+          1,
+          "8.8.4.4"
+        ],
+        [
+          "dns.google",
+          1,
+          "8.8.8.8"
+        ],
+        [
+          "",
+          41,
+          "OPT"
+        ]
+      ]
+    },
+    "hot": {
+      "qr": 1,
+      "rcode": 0,
+      "aa": 0,
+      "tc": 0,
+      "rd": 1,
+      "ra": 1,
+      "ns": 0,
+      "ar": 1,
+      "answers": [
+        [
+          "dns.google",
+          1,
+          "8.8.4.4"
+        ],
+        [
+          "dns.google",
+          1,
+          "8.8.8.8"
+        ],
+        [
+          "",
+          41,
+          "OPT"
+        ]
+      ]
+    },
+    "cold_ans": [
+      {
+        "name": "dns.google",
+        "type": 1,
+        "class": 1,
+        "ttl": 895,
+        "rdata": "8.8.4.4",
+        "rdlen": 4
+      },
+      {
+        "name": "dns.google",
+        "type": 1,
+        "class": 1,
+        "ttl": 895,
+        "rdata": "8.8.8.8",
+        "rdlen": 4
+      },
+      {
+        "name": "",
+        "type": 41,
+        "class": 1232,
+        "ttl": 0,
+        "rdata": "OPT",
+        "rdlen": 0
+      }
+    ],
+    "hot_ans": [
+      {
+        "name": "dns.google",
+        "type": 1,
+        "class": 1,
+        "ttl": 895,
+        "rdata": "8.8.4.4",
+        "rdlen": 4
+      },
+      {
+        "name": "dns.google",
+        "type": 1,
+        "class": 1,
+        "ttl": 895,
+        "rdata": "8.8.8.8",
+        "rdlen": 4
+      },
+      {
+        "name": "",
+        "type": 41,
+        "class": 1232,
+        "ttl": 0,
+        "rdata": "OPT",
+        "rdlen": 0
+      }
+    ]
+  },
+  "gmail.com_MX": {
+    "same": true,
+    "cold": {
+      "qr": 1,
+      "rcode": 0,
+      "aa": 0,
+      "tc": 0,
+      "rd": 1,
+      "ra": 1,
+      "ns": 0,
+      "ar": 1,
+      "answers": [
+        [
+          "gmail.com",
+          15,
+          "MX:00050d676d61696c"
+        ],
+        [
+          "gmail.com",
+          15,
+          "MX:000a04616c7431c0"
+        ],
+        [
+          "gmail.com",
+          15,
+          "MX:001404616c7432c0"
+        ],
+        [
+          "gmail.com",
+          15,
+          "MX:001e04616c7433c0"
+        ],
+        [
+          "gmail.com",
+          15,
+          "MX:002804616c7434c0"
+        ],
+        [
+          "",
+          41,
+          "OPT"
+        ]
+      ]
+    },
+    "hot": {
+      "qr": 1,
+      "rcode": 0,
+      "aa": 0,
+      "tc": 0,
+      "rd": 1,
+      "ra": 1,
+      "ns": 0,
+      "ar": 1,
+      "answers": [
+        [
+          "gmail.com",
+          15,
+          "MX:00050d676d61696c"
+        ],
+        [
+          "gmail.com",
+          15,
+          "MX:000a04616c7431c0"
+        ],
+        [
+          "gmail.com",
+          15,
+          "MX:001404616c7432c0"
+        ],
+        [
+          "gmail.com",
+          15,
+          "MX:001e04616c7433c0"
+        ],
+        [
+          "gmail.com",
+          15,
+          "MX:002804616c7434c0"
+        ],
+        [
+          "",
+          41,
+          "OPT"
+        ]
+      ]
+    },
+    "cold_ans": [
+      {
+        "name": "gmail.com",
+        "type": 15,
+        "class": 1,
+        "ttl": 1312,
+        "rdata": "MX:00050d676d61696c",
+        "rdlen": 27
+      },
+      {
+        "name": "gmail.com",
+        "type": 15,
+        "class": 1,
+        "ttl": 1312,
+        "rdata": "MX:000a04616c7431c0",
+        "rdlen": 9
+      },
+      {
+        "name": "gmail.com",
+        "type": 15,
+        "class": 1,
+        "ttl": 1312,
+        "rdata": "MX:001404616c7432c0",
+        "rdlen": 9
+      }
+    ],
+    "hot_ans": [
+      {
+        "name": "gmail.com",
+        "type": 15,
+        "class": 1,
+        "ttl": 1312,
+        "rdata": "MX:00050d676d61696c",
+        "rdlen": 27
+      },
+      {
+        "name": "gmail.com",
+        "type": 15,
+        "class": 1,
+        "ttl": 1312,
+        "rdata": "MX:000a04616c7431c0",
+        "rdlen": 9
+      },
+      {
+        "name": "gmail.com",
+        "type": 15,
+        "class": 1,
+        "ttl": 1312,
+        "rdata": "MX:001404616c7432c0",
+        "rdlen": 9
+      }
+    ]
+  },
+  "mixed_case": {
+    "id": 13107,
+    "question_bytes_match": true,
+    "question_name": "BaIdU.CoM",
+    "rcode": 0,
+    "answers": [
+      [
+        "BaIdU.CoM",
+        "111.63.65.103"
+      ],
+      [
+        "BaIdU.CoM",
+        "110.242.74.102"
+      ],
+      [
+        "BaIdU.CoM",
+        "111.63.65.247"
+      ],
+      [
+        "BaIdU.CoM",
+        "124.237.177.164"
+      ]
+    ]
+  },
+  "mixed_new_domain": {
+    "same": false,
+    "cold_q": "\u0007ExAmPlE\u0003CoM\u0000",
+    "hot_q": "\u0007example\u0003COM\u0000",
+    "cold_rcode": 0,
+    "hot_rcode": 0
+  },
+  "negative": {
+    "same": true,
+    "cold_rcode": 0,
+    "hot_rcode": 0,
+    "cold_ns": 1,
+    "hot_ns": 1
+  },
+  "edns_do": {
+    "same": true,
+    "cold_ar": 1,
+    "hot_ar": 1,
+    "cold_opt": [
+      {
+        "name": "",
+        "type": 41,
+        "class": 1232,
+        "ttl": 32768,
+        "rdata": "OPT",
+        "rdlen": 0
+      }
+    ],
+    "hot_opt": [
+      {
+        "name": "",
+        "type": 41,
+        "class": 1232,
+        "ttl": 32768,
+        "rdata": "OPT",
+        "rdlen": 0
+      }
+    ]
+  }
+}

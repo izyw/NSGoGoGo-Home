@@ -1,0 +1,118 @@
+{
+  "NSGoGoGo Home 0.1.1": {
+    "port": 15358,
+    "pid": 2799026,
+    "rss_warm": {
+      "VmHWM": "32712 kB",
+      "VmRSS": "32712 kB",
+      "Threads": "5"
+    },
+    "warm_avg_ms": 0.139,
+    "seq_cached": {
+      "n": 3000,
+      "mean_ms": 0.063,
+      "p50_ms": 0.0596,
+      "p95_ms": 0.084,
+      "p99_ms": 0.13,
+      "max_ms": 0.3496
+    },
+    "udp_cached": {
+      "sent": 680521,
+      "completed": 678858,
+      "lost": 1663,
+      "rcodes": "NOERROR 678858 (100.00%)",
+      "qps": 84804.5016,
+      "avg_ms": 1.818,
+      "min_ms": 0.037,
+      "max_ms": 9.218,
+      "wall_s": 11.36,
+      "server_cpu_s": 16.04,
+      "server_cores": 1.41
+    },
+    "tcp_cached": {
+      "sent": 878066,
+      "completed": 878066,
+      "lost": 0,
+      "rcodes": "NOERROR 878066 (100.00%)",
+      "qps": 145241.970981,
+      "avg_ms": 1.218,
+      "min_ms": 0.027,
+      "max_ms": 46.662,
+      "wall_s": 6.06
+    },
+    "udp_cold_forward": {
+      "sent": 150,
+      "completed": 150,
+      "lost": 0,
+      "rcodes": "NOERROR 150 (100.00%)",
+      "qps": 438.171132,
+      "avg_ms": 131.502,
+      "min_ms": 11.018,
+      "max_ms": 327.173,
+      "wall_s": 0.36
+    },
+    "rss_after": {
+      "VmHWM": "41852 kB",
+      "VmRSS": "41852 kB",
+      "Threads": "5"
+    }
+  },
+  "AdGuard Home v1.0.3": {
+    "port": 15357,
+    "pid": 2798991,
+    "rss_warm": {
+      "VmHWM": "109692 kB",
+      "VmRSS": "82484 kB",
+      "Threads": "9"
+    },
+    "warm_avg_ms": 0.383,
+    "seq_cached": {
+      "n": 3000,
+      "mean_ms": 0.1864,
+      "p50_ms": 0.1814,
+      "p95_ms": 0.2546,
+      "p99_ms": 0.2876,
+      "max_ms": 3.5697
+    },
+    "udp_cached": {
+      "sent": 309669,
+      "completed": 308085,
+      "lost": 1584,
+      "rcodes": "NOERROR 308085 (100.00%)",
+      "qps": 38493.370347,
+      "avg_ms": 5.899,
+      "min_ms": 0.054,
+      "max_ms": 94.389,
+      "wall_s": 12.35,
+      "server_cpu_s": 20.73,
+      "server_cores": 1.68
+    },
+    "tcp_cached": {
+      "sent": 251385,
+      "completed": 251385,
+      "lost": 0,
+      "rcodes": "NOERROR 251385 (100.00%)",
+      "qps": 41866.644283,
+      "avg_ms": 4.625,
+      "min_ms": 0.044,
+      "max_ms": 33.222,
+      "wall_s": 6.02
+    },
+    "udp_cold_forward": {
+      "sent": 150,
+      "completed": 150,
+      "lost": 0,
+      "rcodes": "NOERROR 150 (100.00%)",
+      "qps": 1303.769633,
+      "avg_ms": 50.957,
+      "min_ms": 15.951,
+      "max_ms": 95.17200000000001,
+      "wall_s": 0.13
+    },
+    "rss_after": {
+      "VmHWM": "141076 kB",
+      "VmRSS": "135536 kB",
+      "Threads": "11"
+    }
+  }
+}

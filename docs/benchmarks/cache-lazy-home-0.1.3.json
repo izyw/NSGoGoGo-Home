@@ -1,0 +1,57 @@
+{
+  "stale_verify": {
+    "first_miss": {
+      "status": "NOERROR",
+      "answers": 2,
+      "min_ttl": 199,
+      "ms": 3.48
+    },
+    "immediate_hit": {
+      "status": "NOERROR",
+      "answers": 2,
+      "min_ttl": 199,
+      "ms": 0.21
+    },
+    "expired_upstream_down": {
+      "status": "NOERROR",
+      "answers": 2,
+      "min_ttl": 30,
+      "ms": 201.5
+    }
+  },
+  "stale_immediate": {
+    "first_miss": {
+      "status": "NOERROR",
+      "answers": 2,
+      "min_ttl": 132,
+      "ms": 3.68
+    },
+    "immediate_hit": {
+      "status": "NOERROR",
+      "answers": 2,
+      "min_ttl": 132,
+      "ms": 0.2
+    },
+    "expired_upstream_down": {
+      "status": "NOERROR",
+      "answers": 2,
+      "min_ttl": 30,
+      "ms": 0.41
+    }
+  },
+  "persistence": {
+    "first_miss": {
+      "status": "NOERROR",
+      "answers": 2,
+      "min_ttl": 125,
+      "ms": 4.32
+    },
+    "snapshot_bytes": 105,
+    "after_restart_upstream_down": {
+      "status": "NOERROR",
+      "answers": 2,
+      "min_ttl": 125,
+      "ms": 0.23
+    }
+  }
+}

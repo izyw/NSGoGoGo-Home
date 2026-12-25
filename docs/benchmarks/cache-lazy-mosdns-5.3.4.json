@@ -1,0 +1,54 @@
+{
+  "fresh_query": {
+    "status": "NOERROR",
+    "ips": [
+      "203.0.113.10"
+    ],
+    "ttl": 2,
+    "ms": 2.99
+  },
+  "expired_upstream_down_1": {
+    "status": "NOERROR",
+    "ips": [
+      "203.0.113.10"
+    ],
+    "ttl": 5,
+    "ms": 0.36
+  },
+  "expired_upstream_down_2": {
+    "status": "NOERROR",
+    "ips": [
+      "203.0.113.10"
+    ],
+    "ttl": 5,
+    "ms": 0.2
+  },
+  "mock_queries_after_drop": 2,
+  "dump_file_exists": false,
+  "dump_bytes": 0,
+  "after_restart_lazy_expired": {
+    "status": "NOERROR",
+    "ips": [
+      "203.0.113.10"
+    ],
+    "ttl": 5,
+    "ms": 0.4
+  },
+  "fresh_long_ttl": {
+    "status": "NOERROR",
+    "ips": [
+      "203.0.113.10"
+    ],
+    "ttl": 300,
+    "ms": 0.81
+  },
+  "fresh_dump_bytes": 133,
+  "after_restart_fresh_upstream_down": {
+    "status": "NOERROR",
+    "ips": [
+      "203.0.113.10"
+    ],
+    "ttl": 1,
+    "ms": 0.43
+  }
+}

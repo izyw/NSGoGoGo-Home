@@ -1,0 +1,123 @@
+# NSGoGoGo Home OpenWrt 默认配置（安装为 /etc/nsgogogo-home/config.toml）
+#
+# OpenWrt 集成方式：
+#   dnsmasq 继续监听局域网 53 并负责 DHCP / 本地域名；
+#   dnsmasq 把所有上游查询转发到本程序 127.0.0.1:5335（由 nsgogogo-home-setup apply 自动配置）；
+#   本程序按国内/国外域名分流后通过 DoH/DoH3/DoT/DoQ 加密转发。
+# dnsmasq 通过 add-subnet=32,128 附带客户端 ECS；本程序仅在回环来源 + trust_ecs_client=true 时
+# 用 ECS 还原真实客户端 IP（用于 ACL、限速、缓存分区与查询日志），不会把客户端 ECS 原样泄露给上游。
+
+[home]
+# UDP 数据面阻塞线程数（0=自动，按 CPU 核数取 1–4；共享单 socket，recvmmsg/sendmmsg 批 16）
+udp_workers = 0
+# 仅监听回环，由本机 dnsmasq 转发；不要直接暴露到 LAN（如改 0.0.0.0 请同时配置 [acl] allow）
+listen = "127.0.0.1"
+dns_port = 5335
+panel_listen = "0.0.0.0"
+panel_port = 8080
+# 数据目录位于持久 overlay（/etc 下），保存管理员账号与面板设置；缓存不落盘、日志仅在内存。
+data_dir = "/etc/nsgogogo-home/data"
+language = "zh-CN"
+trust_ecs_client = true
+
+[acl]
+# 程序只监听 127.0.0.1，外部无法直接访问；开启 trust_ecs_client 时此处按真实客户端 IP 判断。
+# 默认留空（不限制来源）以兼容 IPv4 私网与公网 IPv6 客户端；若你把 listen 改为 0.0.0.0 或 ::，
+# 请改为仅放行局域网网段，避免成为开放解析器。例如：
+# allow = ["127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7", "fe80::/10"]
+allow = []
+rate_limit_qps = 100.0
+rate_limit_burst = 200.0
+
+[abuse]
+enabled = true
+# 其余阈值使用默认值（前缀限速 + 动态封禁，家庭流量正常不会触发）。
+
+[ecs]
+# 私有来源 IP 不向上游发送 ECS；公网 IPv6 客户端按真实来源生成 ECS。
+enabled = true
+ipv4_prefix = 24
+ipv6_prefix = 56
+
+[cache]
+# 路由器内存有限，默认 2 万条 / 16 MB；不写 flash（无 persist_path）。
+max_entries = 20000
+min_ttl_secs = 1
+max_ttl_secs = 3600
+stale_secs = 600
+stale_policy = "immediate"
+stale_verify_timeout_ms = 200
+max_bytes = 16777216
+
+[router]
+# 留空 = 使用二进制内嵌的 10 万+ 国内域名后缀表（不占额外 flash）。
+default_route = "foreign"
+fallback = true
+
+[router_overrides]
+domestic = []
+foreign = []
+
+[query_log]
+enabled = true
+max_entries = 1000
+geo_enabled = false
+
+[performance]
+# 路由器 CPU 有限，关闭响应 EDNS Padding（出站上游连接仍加密）。
+edns_padding = false
+
+[fastest_ip]
+# 可选最快 IP 测速选路（默认关闭；openwrt 上开启会增加路由器的 TCP 探测连接）
+# 固定为 reorder：最快 IP 置前，其余候选按原顺序保留（仅启用时生效）
+enabled = false
+ports = [443, 80]
+timeout_ms = 300
+max_candidates = 8
+
+
+[update]
+# OpenWrt 下可使用 OpenWrt 专属更新清单（openwrt/build-openwrt.sh 生成 dist/openwrt/latest.json）。
+# 默认关闭自动安装，避免与 opkg 包管理及 flash 空间冲突；可在面板「更新」页配置清单地址后手动检查/更新，
+# 或显式开启 auto_install = true。替换目标为当前可执行文件（/usr/bin/nsgogogo-home）。
+enabled = true
+manifest_url = ""
+auto_install = false
+interval_hours = 24
+restart = true
+
+[[upstreams]]
+name = "alidns"
+protocol = "doh"
+url = "https://dns.alidns.com/dns-query"
+bootstrap = "223.5.5.5:443"
+ecs = true
+timeout_ms = 2500
+
+[[upstreams]]
+name = "dnspod"
+protocol = "doh"
+url = "https://doh.pub/dns-query"
+bootstrap = "1.12.12.12:443"
+ecs = true
+timeout_ms = 2500
+
+[[upstreams]]
+name = "cloudflare"
+protocol = "doh"
+url = "https://cloudflare-dns.com/dns-query"
+bootstrap = "1.1.1.1:443"
+ecs = true
+timeout_ms = 2500
+
+[[upstreams]]
+name = "google"
+protocol = "doh"
+url = "https://dns.google/dns-query"
+bootstrap = "8.8.8.8:443"
+ecs = true
+timeout_ms = 2500
+
+[groups]
+domestic = ["alidns", "dnspod"]
+foreign = ["cloudflare", "google"]

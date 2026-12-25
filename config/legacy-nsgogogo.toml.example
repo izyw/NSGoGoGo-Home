@@ -1,0 +1,303 @@
+# NSGoGoGo 示例配置（复制为 /etc/nsgogogo/config.toml）
+# 推荐直接使用 install.sh 向导生成：会自动按 personal/public 选择正确参数。
+# 所有相对路径以配置文件所在目录为基准；生产环境建议使用绝对路径。
+
+# personal = 单人/家人使用，关闭公开可选功能；public = 公开多人使用，开启全部可选优化。
+usage_profile = "personal"
+
+[server]
+listen_ip = "0.0.0.0"
+# 非标端口：DoH/DoH3 共用 27461（TCP+UDP），DoT/DoQ 共用 39217（TCP/UDP）
+doh_port = 27461
+dot_port = 39217
+doq_port = 39217
+# DoH 路径；可改成带随机令牌的路径，例如 "/dns-query-7f3a9c"
+doh_path = "/dns-query"
+handshake_timeout_ms = 5000
+# DoH3/DoQ 的 UDP 监听 socket 数量；>1 使用 SO_REUSEPORT 分散内核收包（2 核 VPS 建议 2）
+udp_workers = 2
+# 每个 UDP socket 的收发缓冲区（KB）
+udp_socket_buffer_kb = 4096
+# TCP listener 数量（1 = 普通单 listener；>1 使用 SO_REUSEPORT；public 默认按 CPU，上限 4）
+tcp_workers = 1
+
+[tls]
+# 证书与私钥放在服务用户可写的 /var/lib/nsgogogo（供 ACME 自动续期/热替换）；
+# /etc/nsgogogo 归 root 所有只读，不再存放私钥。
+cert_path = "/var/lib/nsgogogo/cert.pem"
+key_path = "/var/lib/nsgogogo/key.pem"
+# 默认所有协议仅 TLS 1.3；只有需要兼容极旧 DoH/DoT 客户端时才显式改为 true（允许 TLS 1.2）
+allow_tls12 = false
+
+[acl]
+# 个人使用强烈建议填写家中宽带 / 手机运营商的公网网段。
+# 留空表示不限来源（仍然有每 IP 限速）。示例里先放行本机。
+allow = ["127.0.0.1/32", "::1/128"]
+# 可选：从文件读取额外允许网段（每行一个 IP 或 CIDR，支持 # 注释）。
+# 修改该文件后 3 秒内自动热重载，无需重启服务；适合家庭宽带 IP 变化时脚本更新。
+# allow_file = "/etc/nsgogogo/allow.txt"
+rate_limit_qps = 50.0
+rate_limit_burst = 100.0
+
+[abuse]
+# 前缀感知限速 + 动态封禁；安装脚本 personal/public 均开启（阈值 3000 qps / 6000 burst，
+# 正常个人使用不会触发；在 acl.allow 为空时作为开放解析器乱用的兜底防护）。
+# 依据 /24（IPv4）或 /64（IPv6）聚合限速，并按缓存未命中比例/响应字节率对短时封禁。
+enabled = true
+prefix_v4 = 24
+prefix_v6 = 64
+prefix_qps = 3000.0
+prefix_burst = 6000.0
+window_secs = 10
+min_requests = 50
+cache_miss_threshold = 0.9
+max_bytes_per_sec = 20971520.0
+block_secs = 60
+violation_threshold = 3
+violation_decay_secs = 120
+whitelist = []
+
+[ecs]
+# 隐私档位：
+#   enabled=false                    完全不向上游发送 ECS（最大隐私，CDN 就近性下降）
+#   ipv4_prefix=20, ipv6_prefix=48   较粗网段（默认 24/56 更精确保 CDN 调度）
+#   default: enabled=true, 24, 56
+enabled = true
+ipv4_prefix = 24
+ipv6_prefix = 56
+# 当请求来自回环/内网（例如本机测试）时使用的 ECS 子网。
+# 实际公网客户端会使用其真实来源 IP 生成 ECS。示例为客户端所在地附近网段占位，请按需修改。
+fallback_subnet = "192.0.2.0/24"
+
+[cache]
+# 100k 条内存缓存；按条目 TTL+stale 自动过期（Moka Expiry）。
+max_entries = 100000
+min_ttl_secs = 1
+max_ttl_secs = 3600
+stale_secs = 600
+# verify：过期缓存先等上游刷新最多 stale_verify_timeout_ms，成功返新答案，超时才回旧值
+stale_policy = "verify"
+stale_verify_timeout_ms = 200
+# stale 响应中的 TTL（秒）
+stale_reply_ttl_secs = 30
+# public 开启：缓存淘汰/加权大小/负缓存统计；personal 关闭
+detailed_metrics = false
+# 可选：按字节容量限制（Moka weigher），>0 时覆盖 max_entries；64MB 约可容纳数万条
+max_bytes = 67108864
+# 可选：定期把新鲜缓存快照到磁盘，重启后热启动（建议放 /var/lib/nsgogogo）
+persist_path = "/var/lib/nsgogogo/cache.bin"
+persist_interval_secs = 60
+
+[groups]
+# 国内域名默认走这里：带 ECS，让 CDN 返回离客户端所在地最近的节点
+domestic = ["alidns", "dnspod"]
+# 国外域名默认走这里：经香港出口访问，避免污染
+foreign = ["cloudflare", "google"]
+# 可选命名自定义分组（TOML flatten，键=组名，值=上游名数组），可被下面的 Views 引用：
+# child = ["cloudflare", "google"]
+
+# 可选客户端 Views：按来源 CIDR 匹配（先匹配者生效），可覆盖上游组、ECS 开关和每 IP 限速；
+# 不同 View 的缓存键自动隔离（view 语义标签参与 CacheKey）。
+# [[views]]
+# name = "office"
+# cidrs = ["203.0.113.0/24"]
+# domestic_group = "domestic"
+# foreign_group = "child"
+# ecs = true
+# rate_limit_qps = 100.0
+# rate_limit_burst = 200.0
+
+[router]
+# 国内域名后缀列表（来自 felixonmars/dnsmasq-china-list，由 updater 多源回退/校验更新），每行一个后缀
+domestic_files = ["/etc/nsgogogo/domestic-domains.txt"]
+default_route = "foreign"
+# 主路径失败时自动回退到另一组（双机隧道模式通常设为 false，避免跨组污染）
+fallback = true
+
+# 可选自定义路由覆盖：优先于内置国内域名规则，支持子域后缀。
+# foreign 强制走海外上游组；domestic 强制走国内上游组。
+[router_overrides]
+domestic = []
+foreign = []
+
+# 可选本地 hosts 静态记录：命中后直接返回，不询问上游；TTL 默认 60 秒。
+# [[hosts]]
+# name = "nas.home"
+# ip = "192.168.1.10"
+# ttl_secs = 60
+
+# 可选双机对等隧道：默认关闭。开启后优先专用 QUIC 二进制帧（UDP，无 HTTP/HPACK 开销），自动兼容回退 H3/QUIC、TLS/HTTP2 转发指定分组。
+# 入口节点：forward_groups = ["foreign"]（或 ["domestic"]），填 peer_addr；
+# 出口节点：accept_groups 与入口的 forward_groups 相同；两端共享 key_file 密钥。
+# 客户端方向：客户端 → 入口 A → 出口 B（配置文件注释会标明 node_id / peer_id）。
+[tunnel]
+enabled = false
+# transport = "auto"           # auto=优先 QUIC 二进制帧，失败依次回退 H3、TLS/HTTP2；frame/quic=仅帧；h3=仅 H3；h2=仅 H2
+# node_id = "node-a"
+# listen = "0.0.0.0:28443"     # 同端口 TCP(H2) + UDP(QUIC 帧 / H3 兼容)，防火墙/安全组需同时放行 TCP+UDP；需 0.1.5+ 两端才能用帧协议
+# peer_id = "node-b"
+# peer_addr = "203.0.113.5:28443"
+# key_file = "/var/lib/nsgogogo/tunnel.key"
+# forward_groups = ["foreign"]
+# accept_groups = []
+# ca_cert_path = "/path/to/private-ca.pem"  # 可选：自签/私有 CA；生产用公网 IP 证书无需配置
+
+[health]
+# 仅监听本机，用于健康检查、Prometheus 指标和管理接口（/admin/status、/admin/cache/clear、/admin/reload）
+# 管理接口（/admin/*）、/healthz、/metrics 与终端 --dashboard 都需要管理 Token；
+# 未配置 Token 时这些接口一律拒绝（403），仅无敏感信息的 /livez 存活探针保持公开。
+# 安装脚本为 personal/public 都会生成 /etc/nsgogogo/admin.token 并写入 admin_token_file。
+listen = "127.0.0.1:18080"
+admin_enabled = true
+admin_token_file = "/etc/nsgogogo/admin.token"
+# admin_token = "请用随机长 token，不要提交到版本库"
+# 可选：进一步限制敏感接口来源 CIDR（空=不额外限制；仍必须携带 Token）
+admin_allow = ["127.0.0.1/32", "::1/128"]
+
+[panel]
+# 内置 Web 可视化面板：默认 HTTPS（复用 IP 证书，TLS 1.3）；也可用 --panel-http 兼容旧部署。
+# 浏览器访问 https://服务器IP:18081/（或本地打开 docs/panel.html，输入任意服务器 IP+端口+Token）。
+# 安装脚本会自动启用面板并生成 /etc/nsgogogo/panel.token；手工启用时必须配置 token 或 token_file。
+enabled = false
+listen = "0.0.0.0"
+port = 18081
+tls = true
+# token_file = "/etc/nsgogogo/panel.token"
+# token = "请使用随机长 token，不要提交到版本库"
+# 可选来源 CIDR 白名单；空=允许任意来源（但必须持有正确 Token）
+allow = []
+# 历史采样间隔与保留点数（15s × 5760 ≈ 24 小时）；history_file 空=仅内存
+sample_interval_secs = 15
+history_points = 5760
+history_file = "/var/lib/nsgogogo/panel-history.json"
+# 可选：面板修改上游地址后的 JSON 覆盖文件；省略时默认放到 history_file 同目录的 upstream-overrides.json
+# upstream_override_file = "/var/lib/nsgogogo/upstream-overrides.json"
+
+[query_log]
+# 面板“最近 DNS 解析记录”：默认关闭（隐私优先）；安装器 personal 场景默认开启，public 默认关闭。
+# 仅存内存环形缓冲，重启清空，不写磁盘和 journal；包含客户端来源 IP（仅面板 Token 管理员可见）。
+enabled = false
+# 保留最近多少条（10..=5000；默认 2000）
+max_entries = 2000
+# 是否标注应答中的公网 IP 地理位置。开启时仅把“应答 IP”批量发送给 geo_endpoint
+# （默认 ip-api.com 的批量 HTTP 接口，不发送查询域名/客户端 IP）；不需要可设为 false。
+geo_enabled = true
+geo_endpoint = "http://ip-api.com/batch?fields=status,message,query,country,regionName,city,isp,org&lang=zh-CN"
+# 成功查询结果缓存 7 天（失败按约 10 分钟短缓存重试）
+geo_cache_secs = 604800
+
+[acme]
+# 首次启动前请确认 80 端口可达。
+# 直连模式（80 空闲、无现有网站）：仅在签发/续期时临时绑定 0.0.0.0:80，不修改防火墙；
+# 反代模式（已有 nginx/OpenResty/Apache/面板/Docker 占用 80）：绑定 127.0.0.1:5002，
+#   由现有 Web 服务只把公网 IP 的 /.well-known/acme-challenge/ 反代到这里（安装脚本会自动配置）。
+enabled = true
+directory_url = "https://acme-v02.api.letsencrypt.org/directory"
+profile = "shortlived"
+# 留空则自动探测公网 IP；也可以直接写死，例如 "119.29.29.29"
+ip = ""
+account_path = "/var/lib/nsgogogo/acme-account.json"
+check_interval_secs = 300
+# 证书有效期约 160 小时；到期前 24 小时续期
+renew_before_hours = 24
+http01_bind = "0.0.0.0:80"
+# 已有 Web 占用 80 时改为: http01_bind = "127.0.0.1:5002"（并配置反代）
+# 旧版 open_80_command / close_80_command 与 nftables 方案已不再需要。
+
+# ---------------------------------------------------------------------------
+# 动态热重载说明：
+#   - 修改 config.toml（ACL/allow_file、router/router_overrides、hosts）或 allow_file/规则文件后
+#     约 3 秒内自动热重载，也可执行 `systemctl reload nsgogogo` / `kill -HUP <pid>`；
+#   - [server]/[tls]/[upstreams]/[cache]/[tunnel]/[acme] 的变更仍需重启服务。
+# ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# 上游列表
+# 支持 protocol = "doh"（HTTP/2）、"doh3"（HTTP/3）、"dot"（DNS over TLS）、"doq"（DNS over QUIC）。
+# doh / doh3 使用 url；dot / doq 使用 host（用于 TLS 证书校验/SNI）。
+# bootstrap 写死上游 IP:端口，避免“DNS 服务依赖 DNS”的鸡生蛋问题。
+# ---------------------------------------------------------------------------
+[[upstreams]]
+name = "alidns"
+protocol = "doh"
+url = "https://dns.alidns.com/dns-query"
+bootstrap = "223.5.5.5:443"
+ecs = true
+timeout_ms = 2500
+
+[[upstreams]]
+name = "dnspod"
+protocol = "doh"
+url = "https://doh.pub/dns-query"
+bootstrap = "1.12.12.12:443"
+ecs = true
+timeout_ms = 2500
+
+[[upstreams]]
+name = "cloudflare"
+protocol = "doh"
+url = "https://cloudflare-dns.com/dns-query"
+bootstrap = "1.1.1.1:443"
+ecs = false
+timeout_ms = 2500
+
+[[upstreams]]
+name = "google"
+protocol = "doh"
+url = "https://dns.google/dns-query"
+bootstrap = "8.8.8.8:443"
+ecs = true
+timeout_ms = 2500
+
+# 可选 DoH3（HTTP/3 over QUIC）上游示例：
+# [[upstreams]]
+# name = "google-h3"
+# protocol = "doh3"
+# url = "https://dns.google/dns-query"
+# bootstrap = "8.8.8.8:443"
+# ecs = true
+# timeout_ms = 2500
+
+# 可选 DoQ（DNS over QUIC）上游示例：
+# [[upstreams]]
+# name = "adguard-doq"
+# protocol = "doq"
+# host = "dns.adguard-dns.com"
+# bootstrap = "94.140.14.14:853"
+# ecs = true
+# timeout_ms = 2500
+
+# ---------------------------------------------------------------------------
+# 性能优化（全部有安全默认值）
+# ---------------------------------------------------------------------------
+[performance]
+# 启动时并发预热所有上游连接
+prewarm = true
+# 新鲜命中且剩余 TTL 进入最后一段时，后台提前刷新（让常用域名保持“新鲜命中”）
+prefetch = true
+prefetch_remaining_percent = 20
+prefetch_min_ttl_secs = 30
+# public 预热门槛：第 2 次新鲜命中才预取；personal 保持 1（首次即可预取）
+prefetch_min_hits = 1
+# 热门度时间窗（秒）：public=60（按当前时间窗内命中次数判断热度）；personal=0（用累计命中，行为兼容）
+prefetch_window_secs = 0
+# public 开启：预取完成/失败/TTL 是否延长统计
+prefetch_track_ttl = false
+# public 开启：后台刷新只选一个健康上游，失败再换下一个
+background_refresh_preferred = false
+# public 开启：上游失败后短缓存 5 秒；personal 为 0（关闭）
+servfail_cache_secs = 0
+# 跨组 hedge：仅 foreign 路由启用（例如海外主组超过该毫秒数未返回时提前启动国内备用组）；
+# domestic 路由始终等待国内主组结果，只在主组真正失败后再 fallback，避免国内域名被海外组抢答影响 ECS/CDN。
+# 0 = 禁用所有跨组 hedge（只在主组失败后回退）。
+hedge_delay_ms = 300
+# 单个上游连续失败几次后熔断，以及熔断时长
+circuit_breaker_failures = 3
+circuit_breaker_cooldown_secs = 30
+# 上游 DoH TCP/HTTP2 keepalive 秒数
+upstream_keepalive_secs = 25
+# 同一分组每批并发询问的上游数量上限（批内失败后继续下一批；默认 2）
+upstream_max_parallel = 2
+# 加密 DNS 的 EDNS(0) Padding（RFC 7830/8467，默认开启）：出站查询与发往客户端响应按块对齐，减小长度侧信道。
+edns_padding = true
+# 对齐块大小（64..=468，默认 468 字节；edns_padding=false 时关闭）
+edns_padding_block_size = 468

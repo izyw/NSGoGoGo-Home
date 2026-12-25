@@ -1,0 +1,41 @@
+{
+  "benchmark": "cache_wire_probe (alloc-probe, release test harness, single-threaded)",
+  "date": "2026-12-24",
+  "workload": {
+    "entries": 12000,
+    "mix": "56% A / 25% AAAA / 19% TXT; 1-4 records per response; TXT payload 64-224 bytes; 50% responses with EDNS; unique names",
+    "lookup_rounds": 20,
+    "metric_note": "counting allocator wraps mimalloc and adds atomic counting overhead; absolute insert/lookup values are only comparable within this harness. retained_bytes delta includes Moka map and key structures; bytes_per_entry_after_plain builds the lazy no-EDNS template for EDNS entries once."
+  },
+  "baseline_0.1.9": {
+    "entries": 12000,
+    "retained_bytes": 29784239,
+    "bytes_per_entry": 2482.0,
+    "bytes_per_entry_after_plain": 2482.0,
+    "insert_alloc_calls": 759455,
+    "insert_allocs_per_entry": 63.29,
+    "retained_allocs_per_entry": 63.29,
+    "insert_entries_per_sec": 144856,
+    "lookup_ns": 739.1,
+    "peak_delta": 29788383
+  },
+  "optimized_0.2.0": {
+    "entries": 12000,
+    "retained_bytes": 8791474,
+    "bytes_per_entry": 732.6,
+    "bytes_per_entry_after_plain": 832.8,
+    "insert_alloc_calls": 259707,
+    "insert_allocs_per_entry": 21.64,
+    "retained_allocs_per_entry": 21.65,
+    "insert_entries_per_sec": 321464,
+    "lookup_ns": 605.2,
+    "peak_delta": 8795618
+  },
+  "delta": {
+    "bytes_per_entry_percent": -70.48,
+    "bytes_per_entry_after_plain_percent": -66.45,
+    "insert_allocs_per_entry_percent": -65.81,
+    "insert_entries_per_sec_percent": 121.9,
+    "lookup_ns_percent": -18.1
+  }
+}

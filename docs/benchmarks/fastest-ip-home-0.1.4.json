@@ -1,0 +1,53 @@
+{
+  "test": "Home 0.1.4-fastip candidate, 4 vCPU ARM64 loopback, upstream https://223.5.5.5/dns-query, fastest_ip.enabled=true, ports=[443,80], timeout_ms=300",
+  "raw_upstream_order_baidu.com": [
+    "124.237.177.164",
+    "111.63.65.103",
+    "111.63.65.247",
+    "110.242.74.102"
+  ],
+  "independent_tcp443_ms_baidu.com": {
+    "124.237.177.164": 182.2,
+    "111.63.65.103": 61.0,
+    "111.63.65.247": 62.5,
+    "110.242.74.102": 171.1
+  },
+  "mode_reorder": {
+    "cold_status": "NOERROR",
+    "cold_ips": [
+      "111.63.65.103",
+      "111.63.65.247",
+      "110.242.74.102",
+      "124.237.177.164"
+    ],
+    "cold_ms": 85.6,
+    "cache_hit_ms": 0.27,
+    "cache_hit_ips": [
+      "111.63.65.103",
+      "111.63.65.247",
+      "110.242.74.102",
+      "124.237.177.164"
+    ],
+    "www.taobao.com_cold": {
+      "ips": [
+        "155.102.209.237",
+        "155.102.209.238"
+      ],
+      "ms": 6.6
+    }
+  },
+  "mode_only": {
+    "cold_status": "NOERROR",
+    "cold_ips": [
+      "111.63.65.247"
+    ],
+    "cold_ms": 82.3,
+    "cache_hit_ms": 0.26,
+    "www.taobao.com_cold": {
+      "ips": [
+        "155.102.209.238"
+      ],
+      "ms": 5.8
+    }
+  }
+}

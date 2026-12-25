@@ -1,0 +1,150 @@
+# NSGoGoGo Home 示例配置（独立软件；复制为 /etc/nsgogogo-home/config.toml）
+# 安装脚本会自动生成该文件并创建默认上游/管理员账号。
+# Web 面板保存的国内/国外上游列表与自动更新项保存在 data_dir/home-settings.json，
+# 优先级高于本文件的 [[upstreams]] / [groups] / [update] 中的对应字段。
+
+[home]
+# UDP 数据面阻塞线程数（共享单 socket，内核按实时负载唤醒线程；recvmmsg/sendmmsg 批 16）；0 = 自动（CPU 核数，限制 1–4），可设 1–8。
+udp_workers = 0
+# 局域网明文 DNS 监听地址与端口（UDP + TCP）。设备把 DNS 设置为本机 IP 即可。
+listen = "0.0.0.0"
+dns_port = 53
+# 可视化管理面板（HTTP，账号密码登录；首次启动自动创建默认账号 admin/admin）
+panel_listen = "0.0.0.0"
+panel_port = 8080
+# 数据目录：管理员账号 admin.json、面板设置 home-settings.json、缓存快照、更新包
+data_dir = "/var/lib/nsgogogo-home"
+# 默认界面语言：zh-CN 或 en（登录页/面板均支持中英文切换）
+language = "zh-CN"
+# OpenWrt/dnsmasq 转发器模式：信任回环来源请求里的完整 ECS（add-subnet=32,128）以还原真实客户端 IP。
+# 普通独立部署保持 false；仅当上游是本机 dnsmasq 转发器时设为 true。
+trust_ecs_client = false
+
+[acl]
+# 仅允许本机、家庭局域网、链路本地与运营商级 NAT 网段访问 DNS，避免成为开放解析器。
+# 如果你的局域网使用其它网段，请在此追加；留空 = 不限制来源。
+allow = [
+    "127.0.0.0/8",
+    "::1/128",
+    "10.0.0.0/8",
+    "172.16.0.0/12",
+    "192.168.0.0/16",
+    "169.254.0.0/16",
+    "100.64.0.0/10",
+    "fc00::/7",
+    "fe80::/10",
+]
+rate_limit_qps = 200.0
+rate_limit_burst = 400.0
+
+[abuse]
+enabled = true
+# 其余阈值使用内置默认值（前缀限速 3000 qps + 动态封禁；loopback 自动豁免）。
+
+[ecs]
+# 对局域网私有来源 IP 默认不发送 ECS（不会泄露内网地址）；如果你的设备使用公网 IP，会按真实来源生成 ECS。
+# 如需给私有客户端设置固定 ECS，可取消下一行注释：
+# fallback_subnet = "203.0.113.0/24"
+enabled = true
+ipv4_prefix = 24
+ipv6_prefix = 56
+
+[cache]
+max_entries = 100000
+min_ttl_secs = 1
+max_ttl_secs = 3600
+stale_secs = 600
+stale_policy = "immediate"
+# 过期缓存策略：immediate=过期立即回旧值并后台刷新（默认，秒回）；verify=等上游刷新最多 200ms；failure=上游失败才回旧值
+stale_verify_timeout_ms = 200
+max_bytes = 67108864
+persist_path = "/var/lib/nsgogogo-home/cache.bin"
+persist_interval_secs = 60
+
+[router]
+# domestic_files 留空 = 使用二进制内嵌的 10 万+ 国内域名后缀表（开箱即用）。
+# 也可指定外部规则文件路径，修改后约 3 秒内自动热重载：
+# domestic_files = ["/etc/nsgogogo-home/domestic-domains.txt"]
+default_route = "foreign"
+# 主分组失败时自动回退到另一分组
+fallback = true
+
+[router_overrides]
+# 可选：强制指定某些域名走国内/国外，例如 domestic = ["example.cn"]
+domestic = []
+foreign = []
+
+[query_log]
+# 面板“查询日志/统计”使用：仅保存在内存环形缓冲（最多 2000 条），不写磁盘。
+enabled = true
+max_entries = 2000
+# 是否异步查询应答 IP 的地理位置（会把应答 IP 发送到 geo_endpoint）；默认关闭。
+geo_enabled = false
+# geo_endpoint = "http://ip-api.com/batch?fields=status,message,query,country,regionName,city,isp,org&lang=zh-CN"
+
+[performance]
+# 局域网明文 DNS 响应不做 EDNS Padding（减少无谓字节）；上游连接仍按需使用。
+edns_padding = false
+
+[fastest_ip]
+# 可选：对上游返回的多个 A/AAAA 候选并发 TCP 建连测速，返回最快 IP（类似 SmartDNS speed-check）。
+# 默认关闭；开启后仅对冷查询/后台刷新生效，缓存命中不探测。面板暂不提供开关。
+# 固定行为 reorder：最快 IP 置前，其余候选按原顺序保留。
+enabled = false
+# 探测端口：所有 IP×端口并发 TCP connect，最先成功者胜出
+ports = [443, 80]
+# 单次选路总时间预算（毫秒，50–2000）
+timeout_ms = 300
+# 最多探测的候选 IP 数（2–16）
+max_candidates = 8
+
+
+[update]
+# 自动更新：配置 manifest_url（由打包脚本生成的 dist/latest.json 地址）后生效。
+# 面板「更新」页可修改开关、清单地址与自动安装，并手动检查/立即更新。
+enabled = true
+manifest_url = ""
+auto_install = true
+interval_hours = 24
+# 可选：更新目标二进制路径（默认替换当前可执行文件）；重启进程默认开启。
+# binary_path = "/usr/local/bin/NSGoGoGo-Home"
+restart = true
+
+# ---------------------------------------------------------------------------
+# 默认上游（首次启动后可在面板自由增删改；国内/国外分组分别用于域名分流）
+# ---------------------------------------------------------------------------
+[[upstreams]]
+name = "alidns"
+protocol = "doh"
+url = "https://dns.alidns.com/dns-query"
+bootstrap = "223.5.5.5:443"
+ecs = true
+timeout_ms = 2500
+
+[[upstreams]]
+name = "dnspod"
+protocol = "doh"
+url = "https://doh.pub/dns-query"
+bootstrap = "1.12.12.12:443"
+ecs = true
+timeout_ms = 2500
+
+[[upstreams]]
+name = "cloudflare"
+protocol = "doh"
+url = "https://cloudflare-dns.com/dns-query"
+bootstrap = "1.1.1.1:443"
+ecs = true
+timeout_ms = 2500
+
+[[upstreams]]
+name = "google"
+protocol = "doh"
+url = "https://dns.google/dns-query"
+bootstrap = "8.8.8.8:443"
+ecs = true
+timeout_ms = 2500
+
+[groups]
+domestic = ["alidns", "dnspod"]
+foreign = ["cloudflare", "google"]

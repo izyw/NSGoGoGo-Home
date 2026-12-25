@@ -1,0 +1,21 @@
+{
+  "tcp_log": [
+    {
+      "client_ip": "127.0.0.1",
+      "qname": "baidu.com",
+      "source": "cache",
+      "rcode": "NOERROR"
+    },
+    {
+      "client_ip": "127.0.0.1",
+      "qname": "baidu.com",
+      "source": "upstream",
+      "rcode": "NOERROR"
+    }
+  ],
+  "udp_q1000": {
+    "qps": 281722.7,
+    "avg_ms": 1.392,
+    "lost": 0
+  }
+}

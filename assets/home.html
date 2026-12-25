@@ -1,0 +1,2482 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>NSGoGoGo Home</title>
+<style>
+:root{
+  --bg:#f2f5fb; --surface:#ffffff; --surface-2:#f8fafc; --surface-3:#f1f5f9;
+  --border:#e3e8f2; --border-strong:#cbd5e1; --text:#0f172a; --text-2:#334155; --muted:#64748b;
+  --accent:#2563eb; --accent-2:#0ea5e9; --accent-soft:#e0efff;
+  --ok:#059669; --ok-soft:#d1fae5; --warn:#b45309; --warn-soft:#fef3c7;
+  --danger:#dc2626; --danger-soft:#fee2e2; --purple:#7c3aed; --purple-soft:#ede9fe;
+  --orange:#ea580c; --orange-soft:#ffedd5; --teal:#0d9488; --teal-soft:#ccfbf1;
+  --shadow:0 1px 2px rgba(15,23,42,.04),0 14px 34px -22px rgba(15,23,42,.28);
+  --shadow-lg:0 24px 70px -28px rgba(15,23,42,.45);
+  --radius:16px; --radius-sm:10px;
+  --sidebar-w:236px; --font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+html[data-theme="dark"]{
+  --bg:#080e1b; --surface:#0f182b; --surface-2:#131f36; --surface-3:#182642;
+  --border:#213150; --border-strong:#32476d; --text:#e8eef9; --text-2:#c4d0e3; --muted:#8ea1bf;
+  --accent:#5b9bff; --accent-2:#38bdf8; --accent-soft:#172a4d;
+  --ok:#34d399; --ok-soft:#0d3327; --warn:#fbbf24; --warn-soft:#3a2a0b;
+  --danger:#f87171; --danger-soft:#3b1717; --purple:#a78bfa; --purple-soft:#251d47;
+  --orange:#fb923c; --orange-soft:#3a1f0c; --teal:#2dd4bf; --teal-soft:#0b3230;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 18px 40px -24px rgba(0,0,0,.7);
+  --shadow-lg:0 28px 80px -30px rgba(0,0,0,.8);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;min-height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--accent);text-decoration:none}
+code,.mono{font-family:var(--mono)}
+[hidden]{display:none !important}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+h1,h2,h3,h4{margin:0;font-weight:650;letter-spacing:-.01em}
+p{margin:0}
+svg{flex:none}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--border-strong);border-radius:8px;border:3px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ---------- Login ---------- */
+.login-view{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px 20px;position:relative;overflow:hidden;
+  background:radial-gradient(1100px 600px at 8% -10%,rgba(37,99,235,.22),transparent 60%),radial-gradient(900px 520px at 100% 110%,rgba(14,165,233,.2),transparent 55%),var(--bg)}
+.login-view:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(100,116,139,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(100,116,139,.08) 1px,transparent 1px);background-size:42px 42px;mask-image:radial-gradient(ellipse at center,#000 20%,transparent 78%);pointer-events:none}
+.login-topbar{position:absolute;top:18px;right:22px;display:flex;gap:8px;z-index:3}
+.login-card{position:relative;z-index:2;display:grid;grid-template-columns:1.02fr 1fr;width:min(940px,100%);background:var(--surface);border:1px solid var(--border);border-radius:24px;box-shadow:var(--shadow-lg);overflow:hidden}
+.login-brand{padding:42px 40px;background:linear-gradient(155deg,#0b1428 0%,#12234a 55%,#0b3b66 100%);color:#eaf2ff;display:flex;flex-direction:column;gap:26px;position:relative;overflow:hidden}
+.login-brand:after{content:"";position:absolute;width:340px;height:340px;border-radius:50%;right:-140px;bottom:-160px;background:radial-gradient(circle,rgba(79,140,255,.42),transparent 68%)}
+.login-brand .logo-row{display:flex;align-items:center;gap:12px}
+.login-brand .logo-row svg{width:46px;height:46px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.login-brand .logo-row strong{font-size:19px;letter-spacing:-.02em}
+.login-brand .logo-row em{font-style:normal;font-weight:600;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8bb8ff;border:1px solid rgba(139,184,255,.35);padding:2px 7px;border-radius:999px}
+.login-brand h1{font-size:30px;line-height:1.18;font-weight:720;color:#fff;position:relative;z-index:1}
+.login-brand p.lead{color:#a9bcdc;font-size:14px;max-width:360px;position:relative;z-index:1}
+.login-features{display:flex;flex-direction:column;gap:14px;position:relative;z-index:1;margin-top:4px}
+.login-feature{display:flex;gap:12px;align-items:flex-start}
+.login-feature .fi{width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;color:#7fb6ff}
+.login-feature b{display:block;font-size:13.5px;font-weight:600;color:#f2f7ff}
+.login-feature span{font-size:12.5px;color:#9db2d4}
+.login-brand .brand-foot{margin-top:auto;font-size:12px;color:#7f96bd;position:relative;z-index:1}
+.login-form-wrap{padding:46px 42px;display:flex;flex-direction:column;justify-content:center}
+.login-form-wrap h2{font-size:22px;margin-bottom:6px}
+.login-form-wrap .sub{color:var(--muted);font-size:13px;margin-bottom:24px}
+.field{margin-bottom:16px}
+.field label{display:block;font-size:12.5px;font-weight:600;color:var(--text-2);margin-bottom:6px}
+.input,select.input{width:100%;height:42px;padding:0 12px;border:1px solid var(--border-strong);border-radius:10px;background:var(--surface);outline:none;transition:border-color .15s,box-shadow .15s}
+.input:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+.input::placeholder{color:var(--muted);opacity:.75}
+.input-wrap{position:relative}
+.input-wrap .input{padding-right:42px}
+.eye-btn{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:32px;height:32px;border:0;background:transparent;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.eye-btn:hover{background:var(--surface-3);color:var(--text)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:38px;padding:0 15px;border-radius:10px;border:1px solid transparent;font-size:13.5px;font-weight:600;white-space:nowrap;transition:transform .06s,filter .15s,background .15s,border-color .15s,box-shadow .15s;user-select:none}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn-primary{background:linear-gradient(135deg,var(--accent),#1d4ed8);color:#fff;box-shadow:0 10px 22px -12px rgba(37,99,235,.75)}
+html[data-theme="dark"] .btn-primary{background:linear-gradient(135deg,#3b82f6,#2563eb)}
+.btn-primary:hover:not(:disabled){filter:brightness(1.06)}
+.btn-ghost{background:var(--surface);border-color:var(--border-strong);color:var(--text-2)}
+.btn-ghost:hover:not(:disabled){background:var(--surface-3)}
+.btn-danger{background:var(--danger);color:#fff}
+.btn-danger-ghost{background:transparent;border-color:color-mix(in srgb,var(--danger) 40%,var(--border));color:var(--danger)}
+.btn-danger-ghost:hover{background:var(--danger-soft)}
+.btn-sm{height:32px;padding:0 11px;font-size:12.5px;border-radius:8px}
+.btn-block{width:100%;height:44px}
+.btn .spinner{width:14px;height:14px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+.btn-ghost .spinner{border-color:var(--border-strong);border-top-color:var(--accent)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.form-error{background:var(--danger-soft);color:var(--danger);border:1px solid color-mix(in srgb,var(--danger) 25%,transparent);padding:9px 12px;border-radius:10px;font-size:13px;margin-bottom:14px}
+.hint-box{background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 20%,transparent);color:var(--text-2);padding:11px 13px;border-radius:11px;font-size:12.5px;margin-top:18px;display:flex;gap:9px;align-items:flex-start}
+.hint-box b{color:var(--accent);font-weight:700}
+.login-foot{margin-top:22px;font-size:12px;color:var(--muted)}
+.form-success{background:var(--ok-soft);color:var(--ok);border:1px solid color-mix(in srgb,var(--ok) 25%,transparent);padding:9px 12px;border-radius:10px;font-size:13px;margin-bottom:14px}
+
+/* ---------- App shell ---------- */
+.app-view{display:flex;min-height:100vh}
+.sidebar{width:var(--sidebar-w);flex:none;background:linear-gradient(180deg,#0a1120 0%,#0e1a31 58%,#10203c 100%);color:#e7effc;display:flex;flex-direction:column;padding:20px 14px 16px;position:sticky;top:0;height:100vh;z-index:30}
+.side-brand{display:flex;align-items:center;gap:10px;padding:4px 8px 20px}
+.side-brand svg{width:36px;height:36px;border-radius:10px;box-shadow:0 8px 18px rgba(0,0,0,.35)}
+.side-brand .name{font-size:15.5px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.side-brand .name span{display:block;font-size:10px;letter-spacing:.16em;color:#7fa9ef;font-weight:700;margin-top:3px}
+.side-nav{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.nav-item{display:flex;align-items:center;gap:11px;width:100%;padding:10px 12px;border:0;background:transparent;color:#a9bad6;border-radius:11px;font-size:13.5px;font-weight:550;text-align:left;position:relative;transition:background .15s,color .15s}
+.nav-item svg{width:18px;height:18px;opacity:.9}
+.nav-item:hover{background:rgba(255,255,255,.06);color:#e9f1ff}
+.nav-item.active{background:linear-gradient(135deg,rgba(59,130,246,.28),rgba(14,165,233,.18));color:#fff;box-shadow:inset 0 0 0 1px rgba(125,180,255,.22)}
+.nav-item.active:before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:3px;background:#60a5fa}
+.nav-badge{margin-left:auto;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#ef4444;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.side-foot{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+.side-status{display:flex;gap:10px;align-items:flex-start;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:11px 12px}
+.side-status .dot{width:8px;height:8px;border-radius:50%;background:#34d399;margin-top:5px;box-shadow:0 0 0 4px rgba(52,211,153,.16);flex:none}
+.side-status strong{display:block;font-size:12.5px;font-weight:600;color:#e8f2ff}
+.side-status small{font-size:10.5px;color:#8aa0c4;font-family:var(--mono);white-space:nowrap}
+.side-version{font-size:11px;color:#7f95b9;padding:0 4px;display:flex;justify-content:space-between}
+.main-area{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;padding:16px 28px;background:color-mix(in srgb,var(--bg) 84%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid color-mix(in srgb,var(--border) 75%,transparent)}
+.topbar .titles{min-width:0}
+.topbar h1{font-size:20px}
+.topbar .subtitles{font-size:12.5px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar .actions{margin-left:auto;display:flex;align-items:center;gap:8px}
+.lang-switch{display:flex;background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:2px}
+.lang-switch button{border:0;background:transparent;padding:4px 9px;border-radius:7px;font-size:12px;font-weight:650;color:var(--muted)}
+.lang-switch button.active{background:var(--accent-soft);color:var(--accent)}
+.icon-btn{width:36px;height:36px;border-radius:10px;border:1px solid var(--border);background:var(--surface);display:inline-flex;align-items:center;justify-content:center;color:var(--text-2)}
+.icon-btn:hover{background:var(--surface-3)}
+.user-chip{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border:1px solid var(--border);border-radius:999px;background:var(--surface)}
+.user-chip .avatar{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center}
+.user-chip span.name{font-size:12.5px;font-weight:600}
+.page-wrap{padding:24px 28px 48px;max-width:1440px;width:100%;margin:0 auto}
+.page{display:flex;flex-direction:column;gap:18px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 20px}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.card-head h3{font-size:14px}
+.card-head .sub{font-size:12px;color:var(--muted)}
+.grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.banner{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:13px;border:1px solid;font-size:13px}
+.banner.warn{background:var(--warn-soft);border-color:color-mix(in srgb,var(--warn) 28%,transparent);color:var(--warn)}
+.banner.info{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 25%,transparent);color:var(--text-2)}
+.banner .btn{margin-left:auto}
+.banner svg{width:18px;height:18px;flex:none}
+
+/* stat cards */
+.stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px;display:flex;gap:14px;align-items:flex-start;min-width:0}
+.stat-ico{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:none}
+.stat-ico.blue{background:var(--accent-soft);color:var(--accent)}
+.stat-ico.green{background:var(--ok-soft);color:var(--ok)}
+.stat-ico.amber{background:var(--warn-soft);color:var(--warn)}
+.stat-ico.purple{background:var(--purple-soft);color:var(--purple)}
+.stat-meta{min-width:0}
+.stat-label{font-size:12px;color:var(--muted);font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat-value{font-size:25px;font-weight:720;letter-spacing:-.03em;line-height:1.2;margin-top:2px;font-variant-numeric:tabular-nums}
+.stat-sub{font-size:11.5px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* LAN card */
+.lan-card{display:flex;align-items:center;gap:20px;flex-wrap:wrap;background:linear-gradient(120deg,var(--surface) 0%,color-mix(in srgb,var(--accent-soft) 55%,var(--surface)) 100%)}
+.lan-card .lan-ico{width:46px;height:46px;border-radius:13px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 12px 24px -12px rgba(37,99,235,.8);flex:none}
+.lan-card .lan-info{min-width:220px;flex:1}
+.lan-card .lan-info strong{display:block;font-size:14px}
+.lan-card .lan-info span{font-size:12.5px;color:var(--muted)}
+.lan-ips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ip-pill{display:inline-flex;align-items:center;gap:7px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--border));background:var(--surface);color:var(--accent);font-family:var(--mono);font-size:13px;font-weight:600;padding:7px 11px;border-radius:10px;box-shadow:0 4px 12px -8px rgba(37,99,235,.5)}
+.ip-pill:hover{background:var(--accent-soft)}
+.ip-pill svg{width:14px;height:14px}
+.lan-meta{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12px;color:var(--muted);width:100%;padding-top:12px;border-top:1px dashed var(--border);margin-top:2px}
+.lan-meta b{color:var(--text-2);font-weight:600}
+/* charts */
+.dash-charts{display:grid;grid-template-columns:1.55fr 1fr;gap:18px}
+.chart{width:100%;height:190px;position:relative}
+.chart svg{width:100%;height:100%;display:block;overflow:visible}
+.chart .empty{height:100%;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;border:1px dashed var(--border);border-radius:12px;background:var(--surface-2)}
+.chart-legend{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted)}
+.chart-legend i{width:8px;height:8px;border-radius:50%;display:inline-block}
+/* lists */
+.bar-list{display:flex;flex-direction:column;gap:10px}
+.bar-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center}
+.bar-name{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-2)}
+.bar-count{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.bar-track{grid-column:1/-1;height:6px;background:var(--surface-3);border-radius:999px;overflow:hidden}
+.bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--accent-2));min-width:3px}
+.empty-mini{color:var(--muted);font-size:12.5px;padding:14px 0;text-align:center}
+.split-lists{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.split-lists h4{font-size:12px;color:var(--muted);margin-bottom:8px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+/* dashboard upstream rows */
+.up-mini{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--border);flex-wrap:wrap}
+.up-mini:first-child{border-top:0;padding-top:2px}
+.up-mini .up-addr{font-family:var(--mono);font-size:12.5px;font-weight:550;flex:1;min-width:180px;word-break:break-all}
+.status-dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:var(--muted);flex:none}
+.status-dot.ok{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 18%,transparent)}
+.status-dot.warn{background:var(--warn)}
+.status-dot.bad{background:var(--danger)}
+/* badges */
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:650;padding:2px 7px;border-radius:6px;white-space:nowrap;line-height:1.5}
+.badge.blue{background:var(--accent-soft);color:var(--accent)}
+.badge.purple{background:var(--purple-soft);color:var(--purple)}
+.badge.teal{background:var(--teal-soft);color:var(--teal)}
+.badge.orange{background:var(--orange-soft);color:var(--orange)}
+.badge.green{background:var(--ok-soft);color:var(--ok)}
+.badge.gray{background:var(--surface-3);color:var(--muted)}
+.badge.red{background:var(--danger-soft);color:var(--danger)}
+.badge.amber{background:var(--warn-soft);color:var(--warn)}
+.proto-doh{background:var(--accent-soft);color:var(--accent)}
+.proto-doh3{background:var(--purple-soft);color:var(--purple)}
+.proto-dot{background:var(--teal-soft);color:var(--teal)}
+.proto-doq{background:var(--orange-soft);color:var(--orange)}
+/* ---------- Queries ---------- */
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding:14px 16px}
+.toolbar .field{margin:0;flex:1 1 170px;min-width:140px}
+.toolbar .field.narrow{flex:0 1 140px}
+.toolbar .field label{font-size:11.5px;margin-bottom:4px}
+.toolbar .input{height:38px}
+.toolbar .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.switch{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-2);cursor:pointer;user-select:none}
+.switch input{position:absolute;opacity:0;pointer-events:none}
+.switch .track{width:36px;height:20px;border-radius:999px;background:var(--border-strong);position:relative;transition:background .15s;flex:none}
+.switch .track:after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
+.switch input:checked + .track{background:var(--accent)}
+.switch input:checked + .track:after{transform:translateX(16px)}
+.switch input:focus-visible + .track{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+.table-card{padding:0;overflow:hidden}
+.table-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.table-head .meta{font-size:12.5px;color:var(--muted)}
+.table-scroll{overflow-x:auto}
+.data-table{width:100%;border-collapse:collapse;font-size:12.5px;min-width:820px}
+.data-table th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:650;padding:10px 14px;background:var(--surface-2);border-bottom:1px solid var(--border);white-space:nowrap;position:sticky;top:0}
+.data-table td{padding:9px 14px;border-bottom:1px solid color-mix(in srgb,var(--border) 65%,transparent);vertical-align:middle}
+.data-table tbody tr.q-row{cursor:pointer;transition:background .12s}
+.data-table tbody tr.q-row:hover{background:var(--surface-2)}
+.data-table tbody tr.q-row.expanded{background:var(--accent-soft)}
+.q-time{font-family:var(--mono);font-size:11.5px;color:var(--muted);white-space:nowrap}
+.q-domain{font-family:var(--mono);font-size:12.5px;font-weight:550;word-break:break-all}
+.q-answer{font-family:var(--mono);font-size:12px;color:var(--text-2);max-width:280px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.q-detail td{padding:0 14px 14px;background:var(--surface-2);border-bottom:1px solid var(--border)}
+.detail-box{padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:11px;display:flex;flex-direction:column;gap:8px}
+.detail-box .ans-row{display:flex;flex-wrap:wrap;gap:8px;font-family:var(--mono);font-size:12px;align-items:baseline}
+.detail-box .ans-row .val{word-break:break-all}
+.detail-meta{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:11.5px;color:var(--muted)}
+/* ---------- Upstreams ---------- */
+.page-actions{display:flex;align-items:center;gap:14px;justify-content:space-between;flex-wrap:wrap}
+.page-actions p{font-size:12.5px;color:var(--muted);max-width:720px}
+.page-actions .btns{display:flex;gap:8px}
+.upstream-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.up-group{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 16px 14px;position:relative;overflow:hidden}
+.up-group:before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--border)}
+.up-group.domestic:before{background:linear-gradient(90deg,var(--purple),color-mix(in srgb,var(--purple) 25%,transparent))}
+.up-group.foreign:before{background:linear-gradient(90deg,var(--accent),color-mix(in srgb,var(--accent) 25%,transparent))}
+.up-group-head{display:flex;align-items:center;gap:10px;padding:2px 4px 12px;border-bottom:1px solid var(--border);margin-bottom:12px}
+.up-group-head .flag{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;flex:none}
+.up-group.domestic .flag{background:var(--purple-soft);color:var(--purple)}
+.up-group.foreign .flag{background:var(--accent-soft);color:var(--accent)}
+.up-group-head h3{font-size:14.5px}
+.up-group-head small{display:block;font-size:11.5px;color:var(--muted);font-weight:400}
+.up-group-head .count{margin-left:auto;font-size:11.5px;color:var(--muted);background:var(--surface-3);padding:2px 8px;border-radius:999px;font-weight:600}
+.up-list{display:flex;flex-direction:column;gap:10px}
+.up-card{border:1px solid var(--border);border-radius:13px;padding:12px 13px;background:var(--surface-2);position:relative;transition:border-color .15s,box-shadow .15s}
+.up-card:hover{border-color:color-mix(in srgb,var(--accent) 35%,var(--border));box-shadow:0 8px 22px -18px rgba(15,23,42,.35)}
+.up-card-top{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:5px}
+.up-card-top .addr{font-family:var(--mono);font-size:12px;font-weight:600;word-break:break-all;flex:1;min-width:150px;line-height:1.45;letter-spacing:-.01em}
+.up-card-actions{display:flex;gap:4px;margin-left:auto}
+.mini-icon-btn{width:28px;height:28px;border:1px solid transparent;background:transparent;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted)}
+.mini-icon-btn:hover{background:var(--surface);border-color:var(--border);color:var(--text)}
+.mini-icon-btn.danger{color:color-mix(in srgb,var(--danger) 72%,var(--muted))}
+.mini-icon-btn.danger:hover{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 35%,var(--border))}
+.mini-icon-btn svg{width:15px;height:15px}
+.up-card-meta{display:flex;flex-wrap:wrap;gap:5px 12px;font-size:11.5px;color:var(--muted);font-family:var(--mono)}
+.up-card-meta b{color:var(--text-2);font-weight:600}
+.up-card-stats{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;color:var(--muted);margin-top:7px;padding-top:7px;border-top:1px dashed var(--border)}
+.up-card-stats b{color:var(--text-2);font-weight:600;font-variant-numeric:tabular-nums}
+.footnote{font-size:12px;color:var(--muted);text-align:center;padding:2px 0 8px}
+/* ---------- Update ---------- */
+.version-card{display:flex;flex-direction:column;gap:12px;background:linear-gradient(140deg,var(--surface) 0%,color-mix(in srgb,var(--accent-soft) 45%,var(--surface)) 100%)}
+.version-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.version-big{font-size:38px;font-weight:760;letter-spacing:-.04em;line-height:1}
+.version-big .v{font-size:18px;color:var(--muted);font-weight:600;vertical-align:top;margin-right:2px}
+.upd-status{font-size:13px;color:var(--text-2);display:flex;flex-direction:column;gap:4px}
+.upd-buttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.release-notes{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:12px 14px;font-size:12.5px;white-space:pre-wrap;max-height:220px;overflow:auto;color:var(--text-2)}
+.manifest-help{margin-top:14px;font-size:12px;color:var(--muted)}
+.manifest-help summary{cursor:pointer;font-weight:600;color:var(--text-2)}
+.manifest-help pre{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;overflow:auto;font-size:11px;font-family:var(--mono);line-height:1.5}
+.guide-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.guide-step{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:14px}
+.guide-step .num{width:24px;height:24px;border-radius:8px;background:var(--accent);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-bottom:8px}
+.guide-step b{display:block;font-size:13px;margin-bottom:3px}
+.guide-step span{font-size:12px;color:var(--muted)}
+/* ---------- Settings ---------- */
+.kv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;margin:0}
+.kv{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px dashed var(--border);font-size:12.5px}
+.kv dt{color:var(--muted);margin:0;flex:none}
+.kv dd{margin:0;font-family:var(--mono);font-size:12px;text-align:right;word-break:break-all;color:var(--text-2)}
+.form-row{margin-bottom:14px}
+.form-row label{display:block;font-size:12.5px;font-weight:600;color:var(--text-2);margin-bottom:6px}
+.form-row .help{font-size:11.5px;color:var(--muted);margin-top:5px}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.setting-switch{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px dashed var(--border)}
+.setting-switch:last-of-type{border-bottom:0}
+.setting-switch b{display:block;font-size:13px;font-weight:600}
+.setting-switch small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.theme-options{display:flex;gap:8px;flex-wrap:wrap}
+.theme-opt{border:1px solid var(--border-strong);background:var(--surface);padding:8px 12px;border-radius:10px;font-size:12.5px;font-weight:600;display:flex;gap:7px;align-items:center;color:var(--text-2)}
+.theme-opt.active{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.theme-opt svg{width:15px;height:15px}
+/* ---------- Modal ---------- */
+.modal-overlay{position:fixed;inset:0;z-index:80;background:rgba(8,14,28,.55);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:20px;animation:fadeIn .15s}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal{width:min(580px,100%);max-height:92vh;overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow-lg);animation:pop .18s ease-out}
+@keyframes pop{from{transform:translateY(10px) scale(.985);opacity:.6}to{transform:none;opacity:1}}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:18px 22px 14px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--surface);z-index:2;border-radius:18px 18px 0 0}
+.modal-head h3{font-size:16px}
+.modal-body{padding:18px 22px}
+.modal-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:14px 22px 18px;flex-wrap:wrap}
+.modal-foot .left{margin-right:auto;font-size:12px;color:var(--muted)}
+.preset-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.chip{border:1px solid var(--border);background:var(--surface-2);color:var(--text-2);font-size:11.5px;font-weight:550;padding:4px 9px;border-radius:999px}
+.chip:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;padding:6px 12px;border-radius:8px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.seg button.active{background:var(--surface);color:var(--accent);box-shadow:0 1px 4px rgba(15,23,42,.12)}
+.test-result{margin-top:12px;padding:10px 12px;border-radius:10px;font-size:12.5px;display:none}
+.test-result.show{display:block}
+.test-result.ok{background:var(--ok-soft);color:var(--ok)}
+.test-result.bad{background:var(--danger-soft);color:var(--danger)}
+.test-result.pending{background:var(--surface-3);color:var(--muted)}
+/* Toast */
+.toast-root{position:fixed;bottom:18px;right:18px;top:auto;z-index:120;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{pointer-events:auto;display:flex;align-items:center;gap:9px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow-lg);border-radius:12px;padding:10px 14px;font-size:13px;min-width:220px;max-width:380px;animation:slideIn .2s ease-out}
+@keyframes slideIn{from{transform:translateX(14px);opacity:0}to{transform:none;opacity:1}}
+.toast.ok{border-left:4px solid var(--ok)}
+.toast.err{border-left:4px solid var(--danger)}
+.toast.info{border-left:4px solid var(--accent)}
+.toast svg{width:16px;height:16px}
+.toast.ok svg{color:var(--ok)}
+.toast.err svg{color:var(--danger)}
+.toast.info svg{color:var(--accent)}
+
+/* ---------- 配置与调试（全平台统一） ---------- */
+.cfg-hero{position:relative;overflow:hidden;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 14%,var(--surface)) 0%,var(--surface) 58%,color-mix(in srgb,var(--teal) 10%,var(--surface)) 100%);border:1px solid color-mix(in srgb,var(--accent) 24%,var(--border));border-radius:var(--radius);box-shadow:var(--shadow);padding:22px 24px;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.cfg-hero:after{content:"";position:absolute;right:-60px;top:-80px;width:230px;height:230px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--accent) 20%,transparent),transparent 68%);pointer-events:none}
+.cfg-hero-main{min-width:0;position:relative;z-index:1}
+.cfg-eyebrow{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.cfg-url{font-family:var(--mono);font-size:clamp(20px,2.6vw,28px);font-weight:800;letter-spacing:-.02em;margin:5px 0 7px;user-select:all;word-break:break-all}
+.cfg-hero-main p{margin:0;color:var(--text-2);font-size:13px;max-width:660px}
+.cfg-hero-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;position:relative;z-index:1}
+.cfg-badge{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border-strong);background:var(--surface);border-radius:999px;padding:5px 11px;font-size:11.5px;font-weight:700;letter-spacing:.03em;color:var(--text-2)}
+.cfg-badge:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px var(--ok-soft)}
+.entry-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.entry-card{display:flex;align-items:center;gap:11px;text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:13px 13px;box-shadow:var(--shadow);transition:border-color .15s,transform .12s,box-shadow .15s;color:var(--text)}
+.entry-card:hover{border-color:color-mix(in srgb,var(--accent) 48%,var(--border));transform:translateY(-1px);box-shadow:var(--shadow-lg)}
+.entry-icon{width:36px;height:36px;flex:none;border-radius:10px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.entry-icon.teal{background:var(--teal-soft);color:var(--teal)}
+.entry-icon.purple{background:var(--purple-soft);color:var(--purple)}
+.entry-icon.orange{background:var(--orange-soft);color:var(--orange)}
+.entry-icon svg{width:18px;height:18px}
+.entry-text{min-width:0;display:flex;flex-direction:column;gap:2px}
+.entry-text b{font-size:13px;line-height:1.3}
+.entry-text span{font-size:11.5px;color:var(--muted);line-height:1.35;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.entry-arrow{margin-left:auto;flex:none;color:var(--muted);width:16px;height:16px}
+.entry-card:hover .entry-arrow{color:var(--accent)}
+.cfg-start-card .kv-grid{margin-bottom:4px}
+.cfg-start-card .kv-grid{grid-template-columns:1fr}
+#cfgDiagKv .kv:last-child{grid-column:1/-1;display:block}
+#cfgDiagKv .kv:last-child dd{margin-top:5px;text-align:left;font-family:var(--mono);font-size:11.5px;line-height:1.55;word-break:break-all;background:var(--surface-2);border:1px solid var(--border);border-radius:7px;padding:6px 8px}
+.entry-text span{text-wrap:pretty}
+
+.cfg-switch-row{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid var(--border);margin-top:12px;padding-top:14px}
+.cfg-switch-row b{font-size:13px}
+.cfg-switch-row .help{margin-top:3px}
+.switch{position:relative;display:inline-block;width:44px;height:25px;flex:none}
+.switch input{position:absolute;opacity:0;width:0;height:0}
+.switch .slider{position:absolute;inset:0;border-radius:999px;background:var(--border-strong);transition:background .18s;cursor:pointer}
+.switch .slider:before{content:"";position:absolute;width:19px;height:19px;left:3px;top:3px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .18s}
+.switch input:checked + .slider{background:var(--accent)}
+.switch input:checked + .slider:before{transform:translateX(19px)}
+.switch input:disabled + .slider{opacity:.55;cursor:wait}
+.cfg-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cfg-notice{display:flex;align-items:flex-start;gap:8px;background:var(--warn-soft);border:1px solid color-mix(in srgb,var(--warn) 32%,var(--border));color:var(--text-2);border-radius:10px;padding:10px 12px;font-size:12.5px;margin-bottom:12px}
+.cfg-notice b{color:var(--warn)}
+.cfg-notice.error{background:var(--danger-soft);border-color:color-mix(in srgb,var(--danger) 32%,var(--border));white-space:pre-wrap}
+.cfg-notice.error b{color:var(--danger)}
+.log-view{margin:0;max-height:330px;overflow:auto;background:var(--surface-2);border:1px solid var(--border);border-radius:11px;padding:12px 14px;font-family:var(--mono);font-size:11.8px;line-height:1.65;color:var(--text-2);white-space:pre-wrap;word-break:break-word;user-select:text;-webkit-user-select:text}
+.code-editor{width:100%;min-height:390px;resize:vertical;border:1px solid var(--border-strong);border-radius:11px;background:var(--surface-2);color:var(--text);font-family:var(--mono);font-size:12.3px;line-height:1.6;padding:13px 15px;outline:none;white-space:pre;overflow:auto;tab-size:2;user-select:text}
+.code-editor:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+.cfg-meta{font-size:11.5px;color:var(--muted);font-family:var(--mono);word-break:break-all}
+@media (max-width:1120px){.entry-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.entry-grid{grid-template-columns:1fr}.cfg-hero{padding:18px}.cfg-switch-row{align-items:flex-start}}
+/* responsive */
+@media (max-width:1120px){
+  .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dash-charts{grid-template-columns:1fr}
+  .grid-3{grid-template-columns:1fr}
+  .guide-steps{grid-template-columns:1fr}
+}
+@media (max-width:980px){
+  .app-view{flex-direction:column}
+  .sidebar{width:100%;height:auto;position:sticky;flex-direction:row;align-items:center;padding:10px 14px;gap:10px;overflow-x:auto}
+  .side-brand{padding:0 8px 0 0;flex:none}
+  .side-brand .name span{display:none}
+  .side-nav{flex-direction:row;margin:0;gap:2px}
+  .nav-item{padding:8px 10px;white-space:nowrap}
+  .nav-item.active:before{display:none}
+  .side-foot{display:none}
+  .topbar{padding:12px 16px}
+  .page-wrap{padding:16px 16px 40px}
+  .upstream-grid,.grid-2{grid-template-columns:1fr}
+  .login-card{grid-template-columns:1fr}
+  .login-brand{padding:28px 28px 24px}
+  .login-brand .brand-foot{display:none}
+  .login-form-wrap{padding:28px}
+}
+@media (max-width:640px){
+  .stats-grid{grid-template-columns:1fr}
+  .topbar .subtitles{display:none}
+  .user-chip span.name{display:none}
+  .kv-grid,.form-grid{grid-template-columns:1fr}
+  .split-lists{grid-template-columns:1fr}
+  .topbar h1{font-size:17px}
+  .login-view{padding:14px}
+  .login-brand h1{font-size:24px}
+}
+</style>
+</head>
+<body>
+<!-- ============ Login ============ -->
+<div id="loginView" class="login-view">
+  <div class="login-topbar">
+    <div class="lang-switch" id="loginLangSwitch">
+      <button type="button" data-set-lang="zh-CN">中</button>
+      <button type="button" data-set-lang="en">EN</button>
+    </div>
+    <button type="button" class="icon-btn" id="loginThemeBtn" data-i18n-title="theme_toggle"></button>
+  </div>
+  <div class="login-card">
+    <div class="login-brand">
+      <div class="logo-row">
+        <svg viewBox="0 0 128 128" aria-hidden="true">
+          <defs>
+            <linearGradient id="lgA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#24324f"/><stop offset="1" stop-color="#0b1222"/></linearGradient>
+          </defs>
+          <rect width="128" height="128" rx="29" fill="url(#lgA)"/>
+          <rect x="3.5" y="3.5" width="121" height="121" rx="25.5" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="2"/>
+          <g font-family="Arial Black,Segoe UI,Helvetica,Arial,sans-serif" font-weight="900" font-size="36" letter-spacing="-2" paint-order="stroke" stroke="#0b1222" stroke-width="5" stroke-linejoin="round">
+            <text x="11" y="46" fill="#ff5f57">go</text>
+            <text x="38" y="77" fill="#4f8cff">go</text>
+            <text x="65" y="108" fill="#34d399">go</text>
+          </g>
+          <path d="M88 28l20 17v19a4 4 0 0 1-4 4H72a4 4 0 0 1-4-4V45z" fill="#ffb020" stroke="#0b1222" stroke-width="4" stroke-linejoin="round"/>
+          <path d="M84 64V50h8v6h-8" fill="none" stroke="#0b1222" stroke-width="4" stroke-linejoin="round"/>
+        </svg>
+        <strong>NSGoGoGo</strong><em>Home</em>
+      </div>
+      <h1 data-i18n="login_brand_title">家庭加密 DNS 网关</h1>
+      <p class="lead" data-i18n="login_brand_lead">把局域网设备的 DNS 指向这台设备，即可通过 DoH / DoH3 / DoT / DoQ 加密解析，国内外域名智能分流。</p>
+      <div class="login-features">
+        <div class="login-feature">
+          <div class="fi"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 4v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V7z"/><path d="M9 12l2 2 4-4"/></svg></div>
+          <div><b data-i18n="login_feat1_t">局域网 53 入口 · 加密上游</b><span data-i18n="login_feat1_d">普通 DNS 请求在本机被转发到 DoH/DoH3/DoT/DoQ 上游，链路全程加密。</span></div>
+        </div>
+        <div class="login-feature">
+          <div class="fi"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg></div>
+          <div><b data-i18n="login_feat2_t">国内外上游自由分流</b><span data-i18n="login_feat2_d">内置 10 万+ 国内域名后缀表，国内/国外分别使用你添加的上游服务器。</span></div>
+        </div>
+        <div class="login-feature">
+          <div class="fi"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5M4 19h16"/><path d="M8 15l4-5 3 3 5-7"/></svg></div>
+          <div><b data-i18n="login_feat3_t">统计分析与查询日志</b><span data-i18n="login_feat3_d">实时 QPS、缓存命中率、热门域名、客户端排行与最近解析记录一目了然。</span></div>
+        </div>
+        <div class="login-feature">
+          <div class="fi"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></div>
+          <div><b data-i18n="login_feat4_t">自动更新与中英文面板</b><span data-i18n="login_feat4_d">支持版本清单检查、自动下载校验与一键升级；界面可随时切换中英文。</span></div>
+        </div>
+      </div>
+      <div class="brand-foot" data-i18n="login_brand_foot">独立软件 · 基于 NSGoGoGo 高性能解析内核</div>
+    </div>
+    <div class="login-form-wrap">
+      <h2 data-i18n="login_title">登录管理面板</h2>
+      <p class="sub" data-i18n="login_sub">使用管理员账号登录 NSGoGoGo Home</p>
+      <form id="loginForm" autocomplete="on">
+        <div class="field">
+          <label for="loginUser" data-i18n="login_username">用户名</label>
+          <input class="input" id="loginUser" name="username" autocomplete="username" value="admin" required>
+        </div>
+        <div class="field">
+          <label for="loginPass" data-i18n="login_password">密码</label>
+          <div class="input-wrap">
+            <input class="input" id="loginPass" name="password" type="password" autocomplete="current-password" required>
+            <button type="button" class="eye-btn" id="loginEye" aria-label="toggle password">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+        <div id="loginError" class="form-error" hidden></div>
+        <button class="btn btn-primary btn-block" id="loginSubmit" type="submit" data-i18n="login_submit">登录</button>
+      </form>
+      <div id="defaultCredHint" class="hint-box" hidden>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+        <div><span data-i18n="login_default_hint">首次使用默认账号 </span><b>admin</b><span data-i18n="login_default_hint2">，默认密码 </span><b>admin</b><span data-i18n="login_default_hint3">，登录后请尽快修改。</span></div>
+      </div>
+      <p class="login-foot" data-i18n="login_foot">登录即表示你已获授权管理本设备。会话保存在内存中，服务重启后需重新登录。</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============ App ============ -->
+<div id="appView" class="app-view" hidden>
+  <aside class="sidebar">
+    <div class="side-brand">
+      <svg viewBox="0 0 128 128" aria-hidden="true">
+        <defs><linearGradient id="lgB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#24324f"/><stop offset="1" stop-color="#0b1222"/></linearGradient></defs>
+        <rect width="128" height="128" rx="29" fill="url(#lgB)"/>
+        <rect x="3.5" y="3.5" width="121" height="121" rx="25.5" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="2"/>
+        <g font-family="Arial Black,Segoe UI,Helvetica,Arial,sans-serif" font-weight="900" font-size="36" letter-spacing="-2" paint-order="stroke" stroke="#0b1222" stroke-width="5" stroke-linejoin="round">
+          <text x="11" y="46" fill="#ff5f57">go</text><text x="38" y="77" fill="#4f8cff">go</text><text x="65" y="108" fill="#34d399">go</text>
+        </g>
+        <path d="M88 28l20 17v19a4 4 0 0 1-4 4H72a4 4 0 0 1-4-4V45z" fill="#ffb020" stroke="#0b1222" stroke-width="4" stroke-linejoin="round"/>
+        <path d="M84 64V50h8v6h-8" fill="none" stroke="#0b1222" stroke-width="4" stroke-linejoin="round"/>
+      </svg>
+      <div class="name">NSGoGoGo<span>HOME</span></div>
+    </div>
+    <nav class="side-nav" id="sideNav">
+      <button type="button" class="nav-item active" data-page="dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span data-i18n="nav_dashboard">概览</span>
+      </button>
+      <button type="button" class="nav-item" data-page="queries">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="2.4"/></svg>
+        <span data-i18n="nav_queries">查询日志</span>
+      </button>
+      <button type="button" class="nav-item" data-page="upstreams">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5V12M12 12l-5 4.5M12 12l5 4.5"/></svg>
+        <span data-i18n="nav_upstreams">上游 DNS</span>
+      </button>
+      <button type="button" class="nav-item" data-page="update">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
+        <span data-i18n="nav_update">更新</span>
+        <span class="nav-badge" id="navUpdateBadge" hidden>1</span>
+      </button>
+      <button type="button" class="nav-item" data-page="config">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></svg>
+        <span data-i18n="nav_config">配置与调试</span>
+      </button>
+      <button type="button" class="nav-item" data-page="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.7 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.7a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.3 9c.14.6.7 1 1.32 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>
+        <span data-i18n="nav_settings">设置</span>
+      </button>
+    </nav>
+    <div class="side-foot">
+      <div class="side-status">
+        <span class="dot"></span>
+        <div><strong data-i18n="side_dns_running">DNS 服务运行中</strong><small id="sideDnsAddr">0.0.0.0:53 · UDP/TCP</small></div>
+      </div>
+      <div class="side-version"><span>v<span id="sideVersion"></span></span><span data-i18n="side_standalone">独立运行</span></div>
+    </div>
+  </aside>
+
+  <div class="main-area">
+    <header class="topbar">
+      <div class="titles">
+        <h1 id="pageTitle"></h1>
+        <div class="subtitles" id="pageSubtitle"></div>
+      </div>
+      <div class="actions">
+        <div class="lang-switch" id="langSwitch">
+          <button type="button" data-set-lang="zh-CN">中</button>
+          <button type="button" data-set-lang="en">EN</button>
+        </div>
+        <button type="button" class="icon-btn" id="themeBtn" data-i18n-title="theme_toggle"></button>
+        <div class="user-chip"><span class="avatar" id="userAvatar">A</span><span class="name" id="userName">admin</span></div>
+        <button type="button" class="btn btn-ghost btn-sm" id="logoutBtn" data-i18n="logout">退出</button>
+      </div>
+    </header>
+
+    <div class="page-wrap">
+      <!-- Dashboard -->
+      <section class="page" id="page-dashboard">
+        <div class="banner warn" id="pwBanner" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 16H3z"/><path d="M12 9v5M12 17h.01"/></svg>
+          <span data-i18n="pw_banner">您仍在使用默认密码 admin，请立即修改以保护管理面板。</span>
+          <button type="button" class="btn btn-sm btn-primary" data-jump="settings" data-i18n="pw_banner_btn">去修改密码</button>
+        </div>
+        <div class="banner info" id="updateBanner" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
+          <span id="updateBannerText"></span>
+          <button type="button" class="btn btn-sm btn-primary" data-jump="update" data-i18n="view_update">查看更新</button>
+        </div>
+        <div class="stats-grid" id="dashStats"></div>
+        <div class="card lan-card" id="lanCard"></div>
+        <div class="dash-charts">
+          <div class="card chart-card">
+            <div class="card-head">
+              <h3 data-i18n="chart_qps">查询速率（近 60 分钟）</h3>
+              <span class="chart-legend"><i style="background:var(--accent)"></i><span data-i18n="chart_qps_unit">QPS</span></span>
+            </div>
+            <div class="chart" id="qpsChart"></div>
+          </div>
+          <div class="card chart-card">
+            <div class="card-head">
+              <h3 data-i18n="chart_hit">缓存命中率</h3>
+              <span class="chart-legend"><i style="background:var(--ok)"></i><span data-i18n="chart_hit_unit">命中率</span></span>
+            </div>
+            <div class="chart" id="hitChart"></div>
+          </div>
+        </div>
+        <div class="grid-3">
+          <div class="card">
+            <div class="card-head"><h3 data-i18n="top_domains">热门域名</h3><span class="sub" id="topDomainsSub"></span></div>
+            <div id="topDomains"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3 data-i18n="top_clients">客户端排行</h3><span class="sub" id="topClientsSub"></span></div>
+            <div id="topClients"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3 data-i18n="query_breakdown">查询分布</h3></div>
+            <div class="split-lists">
+              <div><h4 data-i18n="qtypes">查询类型</h4><div id="qtypeList"></div></div>
+              <div><h4 data-i18n="rcodes">响应状态</h4><div id="rcodeList"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3 data-i18n="upstream_status">上游状态</h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-jump="upstreams" data-i18n="manage_upstreams">管理上游</button>
+          </div>
+          <div id="dashUpstreams"></div>
+        </div>
+      </section>
+
+      <!-- Queries -->
+      <section class="page" id="page-queries" hidden>
+        <div class="card toolbar">
+          <div class="field">
+            <label data-i18n="q_search">域名搜索</label>
+            <input class="input" id="qSearch" data-i18n-placeholder="q_search_ph" placeholder="例如 baidu.com">
+          </div>
+          <div class="field narrow">
+            <label data-i18n="q_client">客户端 IP</label>
+            <input class="input" id="qClient" placeholder="192.168.">
+          </div>
+          <div class="field narrow">
+            <label data-i18n="q_type">类型</label>
+            <select class="input" id="qType">
+              <option value="" data-i18n="all">全部</option>
+              <option>A</option><option>AAAA</option><option>CNAME</option><option>MX</option><option>TXT</option><option>HTTPS</option><option>SRV</option><option>PTR</option><option>NS</option><option>SOA</option>
+            </select>
+          </div>
+          <div class="field narrow">
+            <label data-i18n="q_rcode">响应</label>
+            <select class="input" id="qRcode">
+              <option value="" data-i18n="all">全部</option>
+              <option>NOERROR</option><option>NXDOMAIN</option><option>SERVFAIL</option><option>REFUSED</option><option>FORMERR</option>
+            </select>
+          </div>
+          <div class="field narrow">
+            <label data-i18n="q_source">来源</label>
+            <select class="input" id="qSource">
+              <option value="" data-i18n="all">全部</option>
+              <option value="upstream" data-i18n="src_upstream">上游</option>
+              <option value="cache" data-i18n="src_cache">缓存</option>
+              <option value="refused" data-i18n="src_refused">拒绝</option>
+              <option value="error" data-i18n="src_error">错误</option>
+            </select>
+          </div>
+          <div class="actions">
+            <label class="switch"><input type="checkbox" id="qAuto" checked><span class="track"></span><span data-i18n="q_auto">自动刷新</span></label>
+            <button type="button" class="btn btn-ghost btn-sm" id="qRefresh" data-i18n="refresh">刷新</button>
+            <a class="btn btn-ghost btn-sm" href="/api/queries/export" id="qExport" data-i18n="export_csv">导出 CSV</a>
+          </div>
+        </div>
+        <div class="card table-card">
+          <div class="table-head">
+            <div class="meta" id="queryMeta"></div>
+            <div class="meta" id="queryNote"></div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th data-i18n="col_time">时间</th>
+                  <th data-i18n="col_client">客户端</th>
+                  <th data-i18n="col_domain">域名</th>
+                  <th data-i18n="col_type">类型</th>
+                  <th data-i18n="col_rcode">响应</th>
+                  <th data-i18n="col_latency">耗时</th>
+                  <th data-i18n="col_source">来源</th>
+                  <th data-i18n="col_answer">应答</th>
+                </tr>
+              </thead>
+              <tbody id="queryBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Upstreams -->
+      <section class="page" id="page-upstreams" hidden>
+        <div class="page-actions">
+          <p data-i18n="up_intro">国内域名（内置 10 万+ 后缀表）走「国内上游」，其余域名走「国外上游」；每组可添加多个 DoH / DoH3 / DoT / DoQ 上游，按健康度与延迟自动择优。</p>
+          <div class="btns">
+            <button type="button" class="btn btn-ghost" id="resetUpstreamsBtn" data-i18n="reset_defaults">恢复默认预设</button>
+            <button type="button" class="btn btn-primary" id="addUpstreamBtn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+              <span data-i18n="add_upstream">添加上游</span>
+            </button>
+          </div>
+        </div>
+        <div class="upstream-grid">
+          <div class="up-group domestic">
+            <div class="up-group-head">
+              <div class="flag">国</div>
+              <div><h3 data-i18n="up_domestic">国内上游</h3><small data-i18n="up_domestic_sub">匹配国内域名后缀时使用</small></div>
+              <span class="count" id="domesticCount">0</span>
+            </div>
+            <div class="up-list" id="domesticList"></div>
+          </div>
+          <div class="up-group foreign">
+            <div class="up-group-head">
+              <div class="flag">外</div>
+              <div><h3 data-i18n="up_foreign">国外上游</h3><small data-i18n="up_foreign_sub">其余域名（默认路由）使用</small></div>
+              <span class="count" id="foreignCount">0</span>
+            </div>
+            <div class="up-list" id="foreignList"></div>
+          </div>
+        </div>
+        <p class="footnote" data-i18n="up_hotreload">保存后约 3 秒内自动热重载，无需重启服务；每个分组至少保留一个上游。</p>
+      </section>
+
+      <!-- Update -->
+      <section class="page" id="page-update" hidden>
+        <div class="banner info" id="updWindowsNote" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+          <span data-i18n="upd_win_note">Windows 版暂不支持网页内自动更新：请手动下载新版 Windows 压缩包，替换安装目录中的 NSGoGoGo-Home.exe；配置、缓存与账号保存在 %LOCALAPPDATA%\NSGoGoGo Home，不受替换影响。</span>
+        </div>
+        <div class="grid-2">
+          <div class="card version-card">
+            <div class="version-row">
+              <div class="version-big"><span class="v">v</span><span id="updCurrent">0.1.0</span></div>
+              <div class="upd-status">
+                <span id="updLatestLine"></span>
+                <span class="muted small" id="updMetaLine"></span>
+              </div>
+            </div>
+            <div id="updError" class="form-error" hidden></div>
+            <div class="upd-buttons">
+              <button type="button" class="btn btn-ghost" id="checkUpdateBtn" data-i18n="check_update">检查更新</button>
+              <button type="button" class="btn btn-primary" id="applyUpdateBtn" data-i18n="install_update">立即更新</button>
+            </div>
+            <div id="updNotes" class="release-notes" hidden></div>
+            <div id="updRestartNotice" class="banner info" hidden style="margin-top:4px">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
+              <span data-i18n="upd_restart_notice">新版本已安装，服务正在重启，请稍候重新登录…</span>
+            </div>
+          </div>
+          <div class="card" id="updSettingsCard">
+            <div class="card-head"><h3 data-i18n="upd_settings_title">自动更新设置</h3></div>
+            <form id="updateSettingsForm">
+              <div class="setting-switch">
+                <div><b data-i18n="upd_enable">启用自动更新</b><small data-i18n="upd_enable_sub">按设定周期检查版本清单</small></div>
+                <label class="switch"><input type="checkbox" id="updEnabled"><span class="track"></span></label>
+              </div>
+              <div class="form-row" style="margin-top:14px">
+                <label for="updManifest" data-i18n="upd_manifest">版本清单地址（manifest_url）</label>
+                <input class="input mono" id="updManifest" data-i18n-placeholder="upd_manifest_ph" placeholder="https://example.com/nsgogogo-home/latest.json">
+                <div class="help" data-i18n="upd_manifest_help">填写打包脚本生成的 latest.json 地址；留空则仅支持手动检查。</div>
+              </div>
+              <div class="setting-switch">
+                <div><b data-i18n="upd_auto_install">发现新版本后自动安装</b><small data-i18n="upd_auto_install_sub">下载、SHA-256 校验、替换并重启（需配置清单地址）</small></div>
+                <label class="switch"><input type="checkbox" id="updAutoInstall"><span class="track"></span></label>
+              </div>
+              <div style="margin-top:16px"><button type="submit" class="btn btn-primary" id="saveUpdateSettingsBtn" data-i18n="save_settings">保存设置</button></div>
+            </form>
+            <details class="manifest-help">
+              <summary data-i18n="upd_manifest_format">版本清单格式</summary>
+              <pre>{
+  "version": "0.1.1",
+  "published_at": "2026-12-24T00:00:00Z",
+  "notes": "更新说明",
+  "platforms": {
+    "x86_64": {
+      "url": "https://.../NSGoGoGo-Home-0.1.1-linux-x86_64.tar.gz",
+      "sha256": "&lt;64 位十六进制&gt;",
+      "binary_path": "NSGoGoGo-Home-0.1.1-linux-x86_64/NSGoGoGo-Home"
+    },
+    "aarch64": { "url": "...", "sha256": "...", "binary_path": "..." }
+  }
+}</pre>
+            </details>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3 data-i18n="upd_how_title">自动更新如何工作</h3></div>
+          <div class="guide-steps">
+            <div class="guide-step"><div class="num">1</div><b data-i18n="upd_how1_t">发布</b><span data-i18n="upd_how1_d">用打包脚本生成各架构发布包与 latest.json，并放到可访问的 HTTPS 地址。</span></div>
+            <div class="guide-step"><div class="num">2</div><b data-i18n="upd_how2_t">校验</b><span data-i18n="upd_how2_d">面板检查清单版本并比较当前版本；升级包必须通过 SHA-256 与解包校验。</span></div>
+            <div class="guide-step"><div class="num">3</div><b data-i18n="upd_how3_t">替换与重启</b><span data-i18n="upd_how3_d">自动备份旧二进制为 .previous，原子替换后重启进程，会话失效需重新登录。</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Config & diagnostics（全平台共用：Windows / Linux / OpenWrt） -->
+      <section class="page" id="page-config" hidden>
+        <div class="cfg-hero">
+          <div class="cfg-hero-main">
+            <div class="cfg-eyebrow" data-i18n="cfg_eyebrow">统一配置中心</div>
+            <div class="cfg-url"><span id="cfgWebUrl">http://127.0.0.1:3000</span></div>
+            <p data-i18n="cfg_hero_sub">所有 DNS、上游、缓存、ECS、日志、调试与完整配置都在此网页完成；各平台共用同一套界面。</p>
+          </div>
+          <div class="cfg-hero-actions">
+            <span class="cfg-badge" id="cfgPlatformBadge">Windows</span>
+            <button type="button" class="btn btn-primary" id="cfgRestartBtn" data-i18n="cfg_restart">重启服务</button>
+          </div>
+        </div>
+
+        <div class="entry-grid">
+          <button type="button" class="entry-card" data-jump="upstreams">
+            <span class="entry-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5V12M12 12l-5 4.5M12 12l5 4.5"/></svg></span>
+            <span class="entry-text"><b data-i18n="cfg_entry_up_t">上游 DNS</b><span data-i18n="cfg_entry_up_d">国内外加密上游管理</span></span>
+            <svg class="entry-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>
+          </button>
+          <button type="button" class="entry-card" data-jump="queries">
+            <span class="entry-icon teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="2.4"/></svg></span>
+            <span class="entry-text"><b data-i18n="cfg_entry_queries_t">查询日志</b><span data-i18n="cfg_entry_queries_d">最近解析记录与耗时</span></span>
+            <svg class="entry-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>
+          </button>
+          <button type="button" class="entry-card" data-jump="update">
+            <span class="entry-icon purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></span>
+            <span class="entry-text"><b data-i18n="cfg_entry_update_t">自动更新</b><span data-i18n="cfg_entry_update_d">版本检查与自动安装</span></span>
+            <svg class="entry-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>
+          </button>
+          <button type="button" class="entry-card" data-jump="settings">
+            <span class="entry-icon orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.7 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.7a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.3 9c.14.6.7 1 1.32 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg></span>
+            <span class="entry-text"><b data-i18n="cfg_entry_settings_t">账号与外观</b><span data-i18n="cfg_entry_settings_d">密码、语言、主题与系统信息</span></span>
+            <svg class="entry-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>
+          </button>
+        </div>
+
+        <div class="grid-2">
+          <div class="card cfg-start-card">
+            <div class="card-head"><h3 data-i18n="cfg_start_title">启动与访问</h3><span class="sub" id="cfgStartSub"></span></div>
+            <dl class="kv-grid" id="cfgStartKv"></dl>
+            <div class="cfg-switch-row" id="cfgAutoRow" hidden>
+              <div>
+                <b data-i18n="cfg_autostart">开机自启</b>
+                <div class="help" id="cfgAutoHelp"></div>
+              </div>
+              <label class="switch" title="开机自启">
+                <input type="checkbox" id="cfgAutostart">
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="hint-box" style="margin-top:14px">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:none;margin-top:1px"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+              <span id="cfgPortNote"></span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3 data-i18n="cfg_diag_title">运行诊断</h3><button type="button" class="btn btn-ghost btn-sm" id="cfgDiagCopy" data-i18n="cfg_copy_diag">复制诊断</button></div>
+            <dl class="kv-grid" id="cfgDiagKv"></dl>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div><h3 data-i18n="cfg_logs_title">实时日志</h3><span class="sub" id="cfgLogsMeta"></span></div>
+            <div class="cfg-toolbar">
+              <button type="button" class="btn btn-ghost btn-sm" id="cfgLogsRefresh" data-i18n="refresh">刷新</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="cfgLogsCopy" data-i18n="cfg_copy_logs">复制日志</button>
+            </div>
+          </div>
+          <pre class="log-view" id="cfgLogs">…</pre>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div><h3 data-i18n="cfg_toml_title">完整配置（config.toml）</h3><span class="sub cfg-meta" id="cfgConfigPath"></span></div>
+            <div class="cfg-toolbar">
+              <button type="button" class="btn btn-ghost btn-sm" id="cfgConfigReload" data-i18n="cfg_reload_file">重新读取</button>
+              <button type="button" class="btn btn-primary btn-sm" id="cfgConfigSave" data-i18n="cfg_save_apply">验证并保存</button>
+            </div>
+          </div>
+          <div class="hint-box" style="margin:0 0 12px">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:none;margin-top:1px"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+            <span data-i18n="cfg_toml_help">可修改全部配置项（DNS 监听、缓存、ECS、ACL、性能、更新等）。保存前自动校验；合法配置会触发热重载，监听/缓存/日志等修改会提示重启服务。</span>
+          </div>
+          <div class="cfg-notice" id="cfgRestartNotice" hidden></div>
+          <div class="cfg-notice error" id="cfgConfigError" hidden></div>
+          <textarea class="code-editor" id="cfgToml" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
+        </div>
+      </section>
+
+      <!-- Settings -->
+      <section class="page" id="page-settings" hidden>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head"><h3 data-i18n="set_password_title">修改管理员密码</h3></div>
+            <form id="passwordForm">
+              <div class="form-row">
+                <label for="pwCurrent" data-i18n="set_current_pw">当前密码</label>
+                <input class="input" id="pwCurrent" type="password" autocomplete="current-password" required>
+              </div>
+              <div class="form-row">
+                <label for="pwNew" data-i18n="set_new_pw">新密码（至少 6 位）</label>
+                <input class="input" id="pwNew" type="password" autocomplete="new-password" minlength="6" required>
+              </div>
+              <div class="form-row">
+                <label for="pwConfirm" data-i18n="set_confirm_pw">确认新密码</label>
+                <input class="input" id="pwConfirm" type="password" autocomplete="new-password" minlength="6" required>
+              </div>
+              <div id="pwMessage" class="form-error" hidden></div>
+              <button type="submit" class="btn btn-primary" id="pwSubmit" data-i18n="save_password">保存新密码</button>
+            </form>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3 data-i18n="set_appearance">语言与外观</h3></div>
+            <div class="form-row">
+              <label data-i18n="set_language">界面语言</label>
+              <div class="seg" id="settingsLangSeg">
+                <button type="button" data-set-lang="zh-CN">简体中文</button>
+                <button type="button" data-set-lang="en">English</button>
+              </div>
+              <div class="help" data-i18n="set_language_help">立即生效，并保存在当前浏览器中。</div>
+            </div>
+            <div class="form-row">
+              <label data-i18n="set_theme">主题</label>
+              <div class="theme-options" id="themeOptions">
+                <button type="button" class="theme-opt" data-theme-opt="auto"><span data-i18n="theme_auto">跟随系统</span></button>
+                <button type="button" class="theme-opt" data-theme-opt="light"><span data-i18n="theme_light">浅色</span></button>
+                <button type="button" class="theme-opt" data-theme-opt="dark"><span data-i18n="theme_dark">深色</span></button>
+              </div>
+            </div>
+            <div class="hint-box" style="margin-top:6px">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+              <span data-i18n="set_default_lang_note">登录页默认语言由配置文件 home.language 决定；浏览器中保存的选择优先。</span>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3 data-i18n="sys_info">系统信息</h3></div>
+          <dl class="kv-grid" id="sysInfo"></dl>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div id="modalRoot"></div>
+<div id="toastRoot" class="toast-root"></div>
+
+<script>
+"use strict";
+/* ============================================================
+   NSGoGoGo Home 面板脚本：无外部依赖，中英文切换 + 账号会话 + 图表
+   ============================================================ */
+const I18N = {
+  "zh-CN": {
+    nav_dashboard:"概览", nav_queries:"查询日志", nav_upstreams:"上游 DNS", nav_update:"更新", nav_settings:"设置",
+    logout:"退出", theme_toggle:"切换主题", side_dns_running:"DNS 服务运行中", side_standalone:"独立运行",
+    login_brand_title:"家庭加密 DNS 网关",
+    login_brand_lead:"把局域网设备的 DNS 指向这台设备，即可通过 DoH / DoH3 / DoT / DoQ 加密解析，国内外域名智能分流。",
+    login_feat1_t:"局域网 53 入口 · 加密上游", login_feat1_d:"普通 DNS 请求在本机被转发到 DoH/DoH3/DoT/DoQ 上游，链路全程加密。",
+    login_feat2_t:"国内外上游自由分流", login_feat2_d:"内置 10 万+ 国内域名后缀表，国内/国外分别使用你添加的上游服务器。",
+    login_feat3_t:"统计分析与查询日志", login_feat3_d:"实时 QPS、缓存命中率、热门域名、客户端排行与最近解析记录一目了然。",
+    login_feat4_t:"自动更新与中英文面板", login_feat4_d:"支持版本清单检查、自动下载校验与一键升级；界面可随时切换中英文。",
+    login_brand_foot:"独立软件 · 基于 NSGoGoGo 高性能解析内核",
+    login_title:"登录管理面板", login_sub:"使用管理员账号登录 NSGoGoGo Home", login_username:"用户名", login_password:"密码", login_submit:"登录", logging_in:"正在登录…",
+    login_default_hint:"首次使用默认账号 ", login_default_hint2:"，默认密码 ", login_default_hint3:"，登录后请尽快修改。",
+    login_foot:"登录即表示你已获授权管理本设备。会话保存在内存中，服务重启后需重新登录。",
+    page_dashboard_title:"概览", page_dashboard_sub:"实时解析统计、局域网接入提示与上游健康状态",
+    page_queries_title:"查询日志", page_queries_sub:"查看最近解析记录、应答详情与响应耗时",
+    page_upstreams_title:"上游 DNS", page_upstreams_sub:"自由添加与设置国内、国外加密上游服务器",
+    page_update_title:"版本更新", page_update_sub:"检查更新、自动安装并配置版本清单地址",
+    upd_win_note:"Windows 版暂不支持网页内自动更新：请手动下载新版 Windows 压缩包，替换安装目录中的 NSGoGoGo-Home.exe；配置、缓存与账号保存在 %LOCALAPPDATA%\\NSGoGoGo Home，不受替换影响。",
+    page_settings_title:"设置", page_settings_sub:"管理员账号、语言外观与系统运行信息",
+
+    nav_config:"配置与调试", page_config_title:"配置与调试", page_config_sub:"全平台统一的网页配置中心、实时日志与完整 config.toml 编辑",
+    cfg_eyebrow:"统一配置中心", cfg_hero_sub:"所有 DNS、上游、缓存、ECS、日志、调试与完整配置都在此网页完成；各平台共用同一套界面。", cfg_restart:"重启服务",
+    cfg_restart_confirm_title:"重启服务", cfg_restart_confirm_body:"服务将短暂中断并保存缓存快照，然后自动重启；网页登录会话会失效，需要重新登录。确定继续吗？",
+    cfg_restart_queued:"服务正在重启，请稍候刷新页面…", cfg_restarting:"正在重启…",
+    cfg_entry_up_t:"上游 DNS", cfg_entry_up_d:"国内外加密上游管理",
+    cfg_entry_queries_t:"查询日志", cfg_entry_queries_d:"最近解析记录与耗时",
+    cfg_entry_update_t:"自动更新", cfg_entry_update_d:"版本检查与自动安装",
+    cfg_entry_settings_t:"账号与外观", cfg_entry_settings_d:"密码、语言、主题与系统信息",
+    cfg_start_title:"启动与访问", cfg_start_sub_windows:"Windows 小型启动窗口管理网页端口与开机自启", cfg_start_sub_other:"由系统服务管理进程；本页统一配置与调试",
+    cfg_platform:"运行平台", cfg_web_url:"网页管理地址", cfg_web_port:"网页端口", cfg_dns_listen:"DNS 监听", cfg_runtime:"运行方式",
+    cfg_runtime_windows:"后台服务 + 桌面小型启动窗口", cfg_runtime_linux:"系统服务 / 手动运行", cfg_runtime_openwrt:"OpenWrt procd 服务（dnsmasq 转发）",
+    cfg_autostart:"开机自启", cfg_autostart_help:"登录 Windows 后自动启动 NSGoGoGo Home（当前用户启动项，无需管理员权限）。", cfg_autostart_managed:"由系统服务管理", cfg_autostart_on:"已开启", cfg_autostart_off:"未开启",
+    cfg_autostart_saved_on:"已开启开机自启", cfg_autostart_saved_off:"已关闭开机自启",
+    cfg_win_port_note:"Windows 版的网页端口与开机自启由桌面小型启动窗口设置：默认端口 3000，被占用时自动向后顺延；修改端口后服务会自动重启。", cfg_other_port_note:"网页监听地址/端口可在下方完整配置中修改，保存后需要重启服务生效；开机自启由系统服务管理器维护。",
+    cfg_diag_title:"运行诊断", cfg_copy_diag:"复制诊断", cfg_diag_version:"服务版本", cfg_diag_platform:"运行平台", cfg_diag_arch:"架构", cfg_diag_uptime:"运行时长",
+    cfg_diag_upstreams:"上游数量", cfg_diag_rules:"国内规则", cfg_diag_querylog:"查询日志", cfg_diag_update:"自动更新", cfg_diag_config:"配置文件", cfg_diag_logs:"日志来源",
+    cfg_logs_title:"实时日志", cfg_logs_sub:"进程内存环形日志（所有平台共用，最近 300 行）", cfg_logs_meta:"最近 {n} 行 · {source}", cfg_logs_empty:"暂无日志输出。", cfg_copy_logs:"复制日志",
+    cfg_toml_title:"完整配置（config.toml）", cfg_reload_file:"重新读取", cfg_save_apply:"验证并保存", cfg_toml_help:"可修改全部配置项（DNS 监听、缓存、ECS、ACL、性能、更新等）。保存前自动校验；合法配置会触发热重载，监听/缓存/日志等修改会提示重启服务。",
+    cfg_config_loading:"正在加载配置…", cfg_config_reloaded:"已重新读取配置文件", cfg_config_discard_title:"重新读取配置文件", cfg_config_discard_body:"当前编辑器中未保存的修改将丢失，确定重新读取磁盘上的 config.toml 吗？",
+    cfg_config_saved:"配置已保存并触发热重载", cfg_config_saved_restart:"配置已保存；部分设置需要重启服务后生效", cfg_config_restart_fields:"需要重启服务后生效的配置：{fields}", cfg_no_file_dirty:"",
+    cfg_autostart_failed:"切换开机自启失败", cfg_copy_done:"已复制到剪贴板",
+    err_panel_managed_by_window:"Windows 版的网页端口/监听地址由桌面小型启动窗口管理，请在启动窗口中修改。", err_config_invalid:"配置校验失败", err_config_too_large:"配置文件过大（上限 200 KiB）", err_config_empty:"配置文件内容不能为空", err_autostart_failed:"切换开机自启失败", err_config_read_failed:"读取配置文件失败", err_config_write_failed:"写入配置文件失败", err_unsupported:"当前平台不支持该操作",
+    pw_banner:"您仍在使用默认密码 admin，请立即修改以保护管理面板。", pw_banner_btn:"去修改密码",
+    view_update:"查看更新", update_available_banner:"发现新版本 {version}，当前版本 {current}。",
+    stat_queries:"总查询量", stat_qps:"当前 QPS", stat_hit:"缓存命中率", stat_latency:"平均响应延迟",
+    stat_queries_sub:"自服务启动以来累计", stat_qps_sub:"最近一个采样周期", stat_hit_sub:"缓存命中 / 查询总数", stat_latency_sub:"累计平均 · P95 {p95}",
+    lan_title:"把设备的 DNS 设置为以下地址", lan_sub:"设备把 DNS 指向本机后，普通 DNS 查询会通过加密上游解析（DoH / DoH3 / DoT / DoQ）。",
+    lan_copy:"点击复制", lan_copied:"已复制", lan_none:"未检测到局域网 IP，请手动填写本机 IP",
+    lan_listen:"监听", lan_rule:"规则", lan_rule_val:"国内 {n} 条后缀", lan_upstreams:"上游", lan_upstreams_val:"国内 {d} · 国外 {f}",
+    lan_ecs:"ECS", lan_ecs_on:"开启", lan_ecs_off:"关闭", lan_cache:"缓存", lan_cache_val:"命中率 {p}",
+    chart_qps:"查询速率（近 60 分钟）", chart_qps_unit:"QPS", chart_hit:"缓存命中率", chart_hit_unit:"命中率",
+    chart_empty:"等待 DNS 查询数据…", chart_requests:"请求", chart_hit_tip:"缓存命中率",
+    top_domains:"热门域名", top_clients:"客户端排行", query_breakdown:"查询分布", qtypes:"查询类型", rcodes:"响应状态", top_basis:"最近 {n} 条记录",
+    upstream_status:"上游状态", manage_upstreams:"管理上游", no_data:"暂无数据",
+    q_search:"域名搜索", q_search_ph:"例如 baidu.com", q_client:"客户端 IP", q_type:"类型", q_rcode:"响应", q_source:"来源", all:"全部",
+    src_upstream:"上游", src_cache:"缓存", src_refused:"拒绝", src_error:"错误", q_auto:"自动刷新", refresh:"刷新", export_csv:"导出 CSV",
+    col_time:"时间", col_client:"客户端", col_domain:"域名", col_type:"类型", col_rcode:"响应", col_latency:"耗时", col_source:"来源", col_answer:"应答",
+    query_meta:"缓冲 {buffer} 条 · 筛选后 {total} 条 · 显示最近 {shown} 条", query_meta_off:"查询日志未启用", query_geo_note:"地理位置查询已关闭", query_empty:"暂无匹配的解析记录，请确认设备已把 DNS 指向本机。",
+    query_no_log:"查询日志未启用：请在 config.toml 的 [query_log] 中设置 enabled = true 并重启服务。",
+    query_answers:"应答记录", query_no_answers:"无应答记录", query_error:"错误", query_truncated:"应答过多，仅显示前 {n} 条", query_domain:"域名", query_source:"来源", query_latency:"耗时",
+    up_intro:"国内域名（内置 10 万+ 后缀表）走「国内上游」，其余域名走「国外上游」；每组可添加多个 DoH / DoH3 / DoT / DoQ 上游，按健康度与延迟自动择优。",
+    reset_defaults:"恢复默认预设", add_upstream:"添加上游", up_domestic:"国内上游", up_domestic_sub:"匹配国内域名后缀时使用", up_foreign:"国外上游", up_foreign_sub:"其余域名（默认路由）使用",
+    up_hotreload:"保存后约 3 秒内自动热重载，无需重启服务；每个分组至少保留一个上游。",
+    up_edit:"编辑", up_delete:"删除", up_test:"测试", up_ecs:"ECS", up_bootstrap:"引导", up_waiting:"等待首次解析", up_healthy:"健康", up_degraded:"降级", up_broken:"熔断中",
+    up_stats:"成功 {ok} · 失败 {fail} · 延迟 {ms}", up_health:"健康度 {p}", up_throttled:"失败降权中", up_no_stats:"暂无运行统计",
+    up_modal_add:"添加上游", up_modal_edit:"编辑上游", up_group:"分组", up_group_domestic:"国内上游", up_group_foreign:"国外上游",
+    up_protocol:"协议", up_address:"上游地址", up_address_ph_doh:"https://dns.alidns.com/dns-query 或 dns.alidns.com", up_address_ph_dot:"例如 dns.alidns.com", up_address_help_doh:"支持完整 https:// URL，也可只填主机名（自动补全 https:// 与 /dns-query）。", up_address_help_dot:"填主机名即可，真实连接地址由引导 IP 决定；默认端口 853。",
+    up_bootstrap:"引导 IP（bootstrap）", up_bootstrap_ph:"例如 223.5.5.5:443；留空自动解析", up_bootstrap_help:"固定上游 IP，避免依赖系统 DNS；留空将用系统解析结果填入一次并保存。",
+    up_ecs_label:"向上游发送 ECS（客户端子网）", up_presets:"常用预设", up_test_btn:"测试连接", up_save:"保存并生效", up_saving:"保存中…", up_testing:"测试中…",
+    up_delete_title:"删除上游", up_delete_body:"确定要删除上游 {addr} 吗？删除后会立即触发热重载。", up_reset_title:"恢复默认上游", up_reset_body:"将把国内、国外上游列表恢复为内置默认预设（阿里/DNSPod 与 Cloudflare/Google），当前自定义上游会被覆盖。",
+    cancel:"取消", confirm:"确认", close:"关闭",
+    toast_saved:"已保存，正在热重载", toast_deleted:"已删除，正在热重载", toast_reset:"已恢复默认上游", toast_copied:"已复制",
+    toast_test_ok:"连接正常：{rcode} · {ms} ms", toast_test_bad:"连接失败：{err}", toast_pw_changed:"密码已更新", toast_settings_saved:"设置已保存",
+    toast_check_done:"检查完成", toast_up_to_date:"当前已是最新版本", toast_update_installed:"更新已安装", toast_logged_out:"已退出登录",
+    toast_update_restarting:"更新已安装，正在重启服务…", toast_updated_relogin:"更新完成，服务已重启，请重新登录。",
+    upd_current:"当前版本", upd_latest:"最新版本", upd_latest_unknown:"尚未检查", upd_has_new:"发现新版本 v{version}", upd_is_latest:"已是最新版本", upd_last_check:"上次检查：{time}", upd_never_checked:"尚未检查",
+    upd_arch:"架构", upd_checking:"正在检查…", checking:"检查中…", installing:"安装中…", check_update:"检查更新", install_update:"立即更新", install_update_new:"立即更新到 v{version}",
+    upd_restart_notice:"新版本已安装，服务正在重启，请稍候重新登录…",
+    upd_settings_title:"自动更新设置", upd_enable:"启用自动更新", upd_enable_sub:"按设定周期检查版本清单（默认每 24 小时）",
+    upd_manifest:"版本清单地址（manifest_url）", upd_manifest_ph:"https://example.com/nsgogogo-home/latest.json", upd_manifest_help:"填写打包脚本生成的 latest.json 地址；留空则仅支持手动检查。",
+    upd_auto_install:"发现新版本后自动安装", upd_auto_install_sub:"下载、SHA-256 校验、替换并重启（需配置清单地址）", save_settings:"保存设置", saving:"保存中…",
+    upd_manifest_format:"版本清单格式", upd_how_title:"自动更新如何工作", upd_how1_t:"发布", upd_how1_d:"用打包脚本生成各架构发布包与 latest.json，并放到可访问的 HTTPS 地址。",
+    upd_how2_t:"校验", upd_how2_d:"面板检查清单版本并比较当前版本；升级包必须通过 SHA-256 与解包校验。", upd_how3_t:"替换与重启", upd_how3_d:"自动备份旧二进制为 .previous，原子替换后重启进程，会话失效需重新登录。",
+    upd_notes_title:"更新说明", upd_error_prefix:"更新失败：", upd_manifest_missing:"尚未配置更新清单地址，无法检查更新。请在右侧填写并保存。",
+    set_password_title:"修改管理员密码", set_current_pw:"当前密码", set_new_pw:"新密码（至少 6 位）", set_confirm_pw:"确认新密码", save_password:"保存新密码", saving_pw:"保存中…",
+    set_appearance:"语言与外观", set_language:"界面语言", set_language_help:"立即生效，并保存在当前浏览器中。", set_theme:"主题", theme_auto:"跟随系统", theme_light:"浅色", theme_dark:"深色",
+    set_default_lang_note:"登录页默认语言由配置文件 home.language 决定；浏览器中保存的选择优先。",
+    sys_info:"系统信息", sys_version:"版本", sys_arch:"架构", sys_uptime:"运行时长", sys_dns:"DNS 监听", sys_panel:"面板地址", sys_lan:"局域网 IP",
+    sys_data_dir:"数据目录", sys_config:"配置文件", sys_settings:"设置文件", sys_rules:"国内规则", sys_upstreams:"上游数量", sys_querylog:"查询日志", sys_update:"自动更新",
+    sys_log_on:"启用（{n} 条）", sys_log_off:"关闭", sys_upd_on:"启用", sys_upd_off:"关闭", sys_upd_configured:"已配置清单", sys_upd_unconfigured:"未配置清单", sys_rules_val:"{n} 条后缀",
+    pw_match_err:"两次输入的新密码不一致", pw_same_err:"新密码不能与当前密码相同", pw_min_err:"新密码至少需要 6 位", pw_current_err:"当前密码不正确",
+    err_unauthorized:"登录已过期，请重新登录", err_invalid_credentials:"用户名或密码错误", err_too_many_attempts:"尝试次数过多，请稍后再试",
+    err_current_password_invalid:"当前密码不正确", err_invalid_new_password:"新密码不符合要求（至少 6 位）", err_same_password:"新密码不能与当前密码相同",
+    err_last_in_group:"每个分组至少需要保留一个上游", err_invalid_address:"上游地址格式无效（DoH 必须为 https://）", err_invalid_bootstrap:"引导 IP 无效，请填写 IP 或 IP:端口",
+    err_invalid_group:"分组无效", err_invalid_protocol:"协议无效（支持 doh/doh3/dot/doq）", err_invalid_url:"更新清单地址无效", err_duplicate:"名称重复",
+    err_not_found:"未找到目标", err_update_check_failed:"检查更新失败", err_update_apply_failed:"安装更新失败", err_settings_invalid:"设置文件无效", err_save_failed:"保存设置失败", err_bad_json:"请求格式错误", err_bad_request:"请求无效", err_forbidden:"请求被拒绝",
+    err_unknown:"操作失败，请重试", loading:"加载中…",
+    unit_ms:"ms", unit_qps:"次/秒",
+    days:"天", hours:"小时", minutes:"分", seconds:"秒",
+    footer_basis:"统计基于最近 {n} 条内存查询记录与累计指标；查询日志不落盘。", uptime_prefix:"已运行 {d}",
+    protocol_doh:"DoH", protocol_doh3:"DoH3", protocol_dot:"DoT", protocol_doq:"DoQ",
+    group_domestic:"国内", group_foreign:"国外", preset_group_domestic:"国内预设", preset_group_foreign:"国外预设",
+    unanswered:"—"
+  },
+  "en": {
+    nav_dashboard:"Dashboard", nav_queries:"Query Log", nav_upstreams:"Upstream DNS", nav_update:"Update", nav_settings:"Settings",
+    logout:"Log out", theme_toggle:"Toggle theme", side_dns_running:"DNS service running", side_standalone:"Standalone",
+    login_brand_title:"Encrypted DNS gateway for your home",
+    login_brand_lead:"Point your LAN devices' DNS to this box and every lookup is forwarded over DoH / DoH3 / DoT / DoQ, with smart China / global split routing.",
+    login_feat1_t:"LAN port 53 · encrypted upstreams", login_feat1_d:"Plain DNS requests are forwarded locally to DoH/DoH3/DoT/DoQ upstreams, encrypted end to end.",
+    login_feat2_t:"Free domestic / foreign split", login_feat2_d:"Built-in 100k+ China domain suffix list; domestic and global domains use the upstreams you choose.",
+    login_feat3_t:"Analytics & query log", login_feat3_d:"Live QPS, cache hit rate, top domains, top clients and recent query records at a glance.",
+    login_feat4_t:"Auto-update & bilingual UI", login_feat4_d:"Manifest-based version checks, automatic download/verify and one-click upgrade; switch Chinese/English anytime.",
+    login_brand_foot:"Standalone software · powered by the NSGoGoGo high-performance resolver core",
+    login_title:"Sign in to the panel", login_sub:"Use your administrator account for NSGoGoGo Home", login_username:"Username", login_password:"Password", login_submit:"Sign in", logging_in:"Signing in…",
+    login_default_hint:"First run defaults: username ", login_default_hint2:", password ", login_default_hint3:". Please change it after signing in.",
+    login_foot:"By signing in you confirm you are authorized to manage this device. Sessions live in memory and are cleared on service restart.",
+    page_dashboard_title:"Dashboard", page_dashboard_sub:"Live DNS statistics, LAN setup hints and upstream health",
+    page_queries_title:"Query Log", page_queries_sub:"Recent resolutions, answer details and response latency",
+    page_upstreams_title:"Upstream DNS", page_upstreams_sub:"Add and configure encrypted domestic and foreign DNS upstreams",
+    page_update_title:"Software Update", page_update_sub:"Check for updates, auto-install and configure the manifest URL",
+    upd_win_note:"In-page auto-update is not available on Windows yet: download the new Windows package and replace NSGoGoGo-Home.exe in the install folder. Config, cache and account data live in %LOCALAPPDATA%\\NSGoGoGo Home and are kept intact.",
+    page_settings_title:"Settings", page_settings_sub:"Administrator account, language, appearance and system info",
+
+    nav_config:"Config & Debug", page_config_title:"Config & Debug", page_config_sub:"Unified web configuration center, live logs and full config.toml editor for every platform",
+    cfg_eyebrow:"Unified configuration center", cfg_hero_sub:"All DNS, upstream, cache, ECS, log, debug and full config work happens on this page; every platform shares the same interface.", cfg_restart:"Restart service",
+    cfg_restart_confirm_title:"Restart service", cfg_restart_confirm_body:"The service will briefly stop, save the cache snapshot and restart automatically. Your panel session will expire and you will need to sign in again. Continue?",
+    cfg_restart_queued:"Service is restarting — refresh the page shortly…", cfg_restarting:"Restarting…",
+    cfg_entry_up_t:"Upstream DNS", cfg_entry_up_d:"Domestic/foreign encrypted upstreams",
+    cfg_entry_queries_t:"Query log", cfg_entry_queries_d:"Recent resolutions & latency",
+    cfg_entry_update_t:"Auto-update", cfg_entry_update_d:"Version checks & auto install",
+    cfg_entry_settings_t:"Account & look", cfg_entry_settings_d:"Password, language, theme & system info",
+    cfg_start_title:"Startup & access", cfg_start_sub_windows:"The small Windows launcher manages the web port and autostart", cfg_start_sub_other:"Process lifecycle is managed by the system service; this page unifies config and debugging",
+    cfg_platform:"Platform", cfg_web_url:"Web admin URL", cfg_web_port:"Web port", cfg_dns_listen:"DNS listener", cfg_runtime:"Run mode",
+    cfg_runtime_windows:"Background service + small desktop launcher", cfg_runtime_linux:"System service / manual run", cfg_runtime_openwrt:"OpenWrt procd service (dnsmasq forwarder)",
+    cfg_autostart:"Start on sign-in", cfg_autostart_help:"Start NSGoGoGo Home automatically after signing in to Windows (current-user startup entry, no admin required).", cfg_autostart_managed:"Managed by the system service", cfg_autostart_on:"Enabled", cfg_autostart_off:"Disabled",
+    cfg_autostart_saved_on:"Start on sign-in enabled", cfg_autostart_saved_off:"Start on sign-in disabled",
+    cfg_win_port_note:"On Windows, the web port and start-on-sign-in option are set in the small desktop launcher: default port 3000, automatically incremented when busy; changing the port restarts the service.", cfg_other_port_note:"The panel listen address/port can be edited in the full config below and takes effect after a service restart; autostart is managed by the system service manager.",
+    cfg_diag_title:"Diagnostics", cfg_copy_diag:"Copy diagnostics", cfg_diag_version:"Version", cfg_diag_platform:"Platform", cfg_diag_arch:"Arch", cfg_diag_uptime:"Uptime",
+    cfg_diag_upstreams:"Upstreams", cfg_diag_rules:"Domestic rules", cfg_diag_querylog:"Query log", cfg_diag_update:"Auto-update", cfg_diag_config:"Config file", cfg_diag_logs:"Log source",
+    cfg_logs_title:"Live logs", cfg_logs_sub:"In-memory ring buffer (shared by all platforms, latest 300 lines)", cfg_logs_meta:"last {n} lines · {source}", cfg_logs_empty:"No log output yet.", cfg_copy_logs:"Copy logs",
+    cfg_toml_title:"Full configuration (config.toml)", cfg_reload_file:"Reload from disk", cfg_save_apply:"Validate & save", cfg_toml_help:"Edit every setting here (DNS listener, cache, ECS, ACL, performance, updates, ...). The file is validated before saving; valid changes hot-reload, while listener/cache/query-log changes ask for a restart.",
+    cfg_config_loading:"Loading configuration…", cfg_config_reloaded:"Configuration reloaded from disk", cfg_config_discard_title:"Reload configuration", cfg_config_discard_body:"Unsaved edits in the editor will be lost. Reload config.toml from disk?",
+    cfg_config_saved:"Configuration saved and hot-reloaded", cfg_config_saved_restart:"Configuration saved; some settings require a service restart", cfg_config_restart_fields:"Settings that require a restart: {fields}", cfg_no_file_dirty:"",
+    cfg_autostart_failed:"Failed to change start-on-sign-in", cfg_copy_done:"Copied to clipboard",
+    err_panel_managed_by_window:"On Windows, the web port/listen address is managed by the small desktop launcher; change it there.", err_config_invalid:"Configuration validation failed", err_config_too_large:"Configuration file is too large (max 200 KiB)", err_config_empty:"Configuration content cannot be empty", err_autostart_failed:"Failed to change start-on-sign-in", err_config_read_failed:"Failed to read the config file", err_config_write_failed:"Failed to write the config file", err_unsupported:"This operation is not supported on this platform",
+    pw_banner:"You are still using the default password \"admin\". Change it now to protect the panel.", pw_banner_btn:"Change password",
+    view_update:"View update", update_available_banner:"Version {version} is available (current {current}).",
+    stat_queries:"Total queries", stat_qps:"Current QPS", stat_hit:"Cache hit rate", stat_latency:"Avg response latency",
+    stat_queries_sub:"Since service start", stat_qps_sub:"Last sampling interval", stat_hit_sub:"Cache hits / all lookups", stat_latency_sub:"Cumulative avg · P95 {p95}",
+    lan_title:"Set your devices' DNS to one of these addresses", lan_sub:"Once a device uses this box as DNS, plain DNS queries are resolved through encrypted upstreams (DoH / DoH3 / DoT / DoQ).",
+    lan_copy:"Click to copy", lan_copied:"Copied", lan_none:"No LAN IP detected — enter this machine's IP manually",
+    lan_listen:"Listen", lan_rule:"Rules", lan_rule_val:"{n} domestic suffixes", lan_upstreams:"Upstreams", lan_upstreams_val:"{d} domestic · {f} foreign",
+    lan_ecs:"ECS", lan_ecs_on:"On", lan_ecs_off:"Off", lan_cache:"Cache", lan_cache_val:"hit rate {p}",
+    chart_qps:"Query rate (last 60 min)", chart_qps_unit:"QPS", chart_hit:"Cache hit rate", chart_hit_unit:"Hit rate",
+    chart_empty:"Waiting for DNS queries…", chart_requests:"Requests", chart_hit_tip:"Cache hit rate",
+    top_domains:"Top domains", top_clients:"Top clients", query_breakdown:"Query breakdown", qtypes:"Query types", rcodes:"Response codes", top_basis:"latest {n} records",
+    upstream_status:"Upstream status", manage_upstreams:"Manage upstreams", no_data:"No data yet",
+    q_search:"Domain search", q_search_ph:"e.g. baidu.com", q_client:"Client IP", q_type:"Type", q_rcode:"Response", q_source:"Source", all:"All",
+    src_upstream:"Upstream", src_cache:"Cache", src_refused:"Refused", src_error:"Error", q_auto:"Auto refresh", refresh:"Refresh", export_csv:"Export CSV",
+    col_time:"Time", col_client:"Client", col_domain:"Domain", col_type:"Type", col_rcode:"RCODE", col_latency:"Latency", col_source:"Source", col_answer:"Answer",
+    query_meta:"{buffer} buffered · {total} matched · showing latest {shown}", query_meta_off:"Query log disabled", query_geo_note:"Geo lookup disabled", query_empty:"No matching queries yet. Make sure a device uses this box as its DNS server.",
+    query_no_log:"Query log is disabled: set enabled = true under [query_log] in config.toml and restart.",
+    query_answers:"Answers", query_no_answers:"No answer records", query_error:"Error", query_truncated:"Too many answers; only first {n} shown", query_domain:"Domain", query_source:"Source", query_latency:"Latency",
+    up_intro:"Domestic domains (built-in 100k+ suffix list) use \"Domestic upstreams\"; everything else uses \"Foreign upstreams\". Add multiple DoH / DoH3 / DoT / DoQ servers per group; the fastest healthy one wins.",
+    reset_defaults:"Restore defaults", add_upstream:"Add upstream", up_domestic:"Domestic upstreams", up_domestic_sub:"Used for China domain suffixes", up_foreign:"Foreign upstreams", up_foreign_sub:"Used for all other domains (default route)",
+    up_hotreload:"Changes apply automatically within ~3 seconds without restarting; keep at least one upstream per group.",
+    up_edit:"Edit", up_delete:"Delete", up_test:"Test", up_ecs:"ECS", up_bootstrap:"Bootstrap", up_waiting:"Waiting for first query", up_healthy:"Healthy", up_degraded:"Degraded", up_broken:"Circuit open",
+    up_stats:"{ok} ok · {fail} fail · {ms} latency", up_health:"health {p}", up_throttled:"throttled after failures", up_no_stats:"No runtime stats yet",
+    up_modal_add:"Add upstream", up_modal_edit:"Edit upstream", up_group:"Group", up_group_domestic:"Domestic upstream", up_group_foreign:"Foreign upstream",
+    up_protocol:"Protocol", up_address:"Upstream address", up_address_ph_doh:"https://dns.alidns.com/dns-query or dns.alidns.com", up_address_ph_dot:"e.g. dns.alidns.com", up_address_help_doh:"Accepts a full https:// URL or just a hostname (https:// and /dns-query are added automatically).", up_address_help_dot:"Enter the hostname only; the real endpoint comes from the bootstrap IP. Default port 853.",
+    up_bootstrap:"Bootstrap IP", up_bootstrap_ph:"e.g. 223.5.5.5:443; leave empty to resolve", up_bootstrap_help:"Pin the upstream IP to avoid relying on system DNS. If empty, the system resolver result is stored once.",
+    up_ecs_label:"Send ECS (client subnet) to upstream", up_presets:"Quick presets", up_test_btn:"Test connection", up_save:"Save & apply", up_saving:"Saving…", up_testing:"Testing…",
+    up_delete_title:"Delete upstream", up_delete_body:"Delete upstream {addr}? It will trigger a hot reload immediately.", up_reset_title:"Restore default upstreams", up_reset_body:"Domestic and foreign lists will be reset to the built-in defaults (AliDNS/DNSPod and Cloudflare/Google). Custom upstreams will be overwritten.",
+    cancel:"Cancel", confirm:"Confirm", close:"Close",
+    toast_saved:"Saved — hot reloading", toast_deleted:"Deleted — hot reloading", toast_reset:"Default upstreams restored", toast_copied:"Copied",
+    toast_test_ok:"Reachable: {rcode} · {ms} ms", toast_test_bad:"Connection failed: {err}", toast_pw_changed:"Password updated", toast_settings_saved:"Settings saved",
+    toast_check_done:"Check complete", toast_up_to_date:"You are on the latest version", toast_update_installed:"Update installed", toast_logged_out:"Signed out",
+    toast_update_restarting:"Update installed, restarting service…", toast_updated_relogin:"Update complete, service restarted. Please sign in again.",
+    upd_current:"Current version", upd_latest:"Latest version", upd_latest_unknown:"Not checked yet", upd_has_new:"Version {version} available", upd_is_latest:"Up to date", upd_last_check:"Last checked: {time}", upd_never_checked:"Never checked",
+    upd_arch:"Architecture", upd_checking:"Checking…", checking:"Checking…", installing:"Installing…", check_update:"Check for updates", install_update:"Update now", install_update_new:"Update to v{version}",
+    upd_restart_notice:"New version installed. The service is restarting — please sign in again shortly…",
+    upd_settings_title:"Auto-update settings", upd_enable:"Enable auto-update", upd_enable_sub:"Check the manifest periodically (every 24 hours by default)",
+    upd_manifest:"Manifest URL (manifest_url)", upd_manifest_ph:"https://example.com/nsgogogo-home/latest.json", upd_manifest_help:"URL of latest.json produced by the build script. Leave empty for manual checks only.",
+    upd_auto_install:"Install new versions automatically", upd_auto_install_sub:"Download, verify SHA-256, replace and restart (requires manifest URL)", save_settings:"Save settings", saving:"Saving…",
+    upd_manifest_format:"Manifest format", upd_how_title:"How auto-update works", upd_how1_t:"Publish", upd_how1_d:"Run the build script to produce per-arch archives and latest.json, hosted on a reachable HTTPS URL.",
+    upd_how2_t:"Verify", upd_how2_d:"The panel compares manifest and current versions; packages must pass SHA-256 and extraction checks.", upd_how3_t:"Replace & restart", upd_how3_d:"The old binary is kept as .previous, the new one is swapped atomically and the process restarts; sessions are cleared.",
+    upd_notes_title:"Release notes", upd_error_prefix:"Update failed: ", upd_manifest_missing:"No manifest URL configured. Fill it in on the right and save first.",
+    set_password_title:"Change administrator password", set_current_pw:"Current password", set_new_pw:"New password (at least 6 chars)", set_confirm_pw:"Confirm new password", save_password:"Save new password", saving_pw:"Saving…",
+    set_appearance:"Language & appearance", set_language:"Interface language", set_language_help:"Applies immediately and is stored in this browser.", set_theme:"Theme", theme_auto:"System", theme_light:"Light", theme_dark:"Dark",
+    set_default_lang_note:"The login page default comes from home.language in config; a choice saved in this browser takes precedence.",
+    sys_info:"System information", sys_version:"Version", sys_arch:"Architecture", sys_uptime:"Uptime", sys_dns:"DNS listener", sys_panel:"Panel", sys_lan:"LAN IPs",
+    sys_data_dir:"Data directory", sys_config:"Config file", sys_settings:"Settings file", sys_rules:"Domestic rules", sys_upstreams:"Upstreams", sys_querylog:"Query log", sys_update:"Auto-update",
+    sys_log_on:"Enabled ({n} entries)", sys_log_off:"Disabled", sys_upd_on:"Enabled", sys_upd_off:"Disabled", sys_upd_configured:"Manifest configured", sys_upd_unconfigured:"No manifest", sys_rules_val:"{n} suffixes",
+    pw_match_err:"The new passwords do not match", pw_same_err:"New password must differ from the current one", pw_min_err:"New password must be at least 6 characters", pw_current_err:"Current password is incorrect",
+    err_unauthorized:"Session expired, please sign in again", err_invalid_credentials:"Incorrect username or password", err_too_many_attempts:"Too many attempts, try again later",
+    err_current_password_invalid:"Current password is incorrect", err_invalid_new_password:"New password does not meet requirements (min 6 chars)", err_same_password:"New password must differ from current",
+    err_last_in_group:"Each group must keep at least one upstream", err_invalid_address:"Invalid upstream address (DoH requires https://)", err_invalid_bootstrap:"Invalid bootstrap IP — use IP or IP:port",
+    err_invalid_group:"Invalid group", err_invalid_protocol:"Invalid protocol (doh/doh3/dot/doq)", err_invalid_url:"Invalid manifest URL", err_duplicate:"Duplicate name",
+    err_not_found:"Not found", err_update_check_failed:"Update check failed", err_update_apply_failed:"Update install failed", err_settings_invalid:"Settings file is invalid", err_save_failed:"Failed to save settings", err_bad_json:"Malformed request", err_bad_request:"Bad request", err_forbidden:"Request rejected",
+    err_unknown:"Operation failed, please retry", loading:"Loading…",
+    unit_ms:"ms", unit_qps:"qps",
+    days:"d", hours:"h", minutes:"m", seconds:"s",
+    footer_basis:"Stats are based on the latest {n} in-memory query records plus cumulative counters; logs are not persisted.", uptime_prefix:"Running for {d}",
+    protocol_doh:"DoH", protocol_doh3:"DoH3", protocol_dot:"DoT", protocol_doq:"DoQ",
+    group_domestic:"Domestic", group_foreign:"Foreign", preset_group_domestic:"Domestic presets", preset_group_foreign:"Foreign presets",
+    unanswered:"—"
+  }
+};
+
+const state = {
+  lang: "zh-CN",
+  theme: "auto",
+  session: null,
+  page: "dashboard",
+  overview: null,
+  system: null,
+  queries: null,
+  upstreamsData: null,
+  updateStatus: null,
+  updatePlatform: null,
+  updateLoaded: false,
+  expanded: new Set(),
+  qAuto: true,
+  busy: {},
+  modalOpen: false,
+  updatePoll: null,
+  defaultMustChange: true,
+  config: null,
+  configLoaded: false,
+  configDirty: false,
+  configNeedsRestart: [],
+  logs: null,
+};
+
+function dict() { return I18N[state.lang] || I18N["zh-CN"]; }
+function t(key, vars) {
+  const table = dict();
+  let text = table[key];
+  if (text === undefined) text = I18N["zh-CN"][key];
+  if (text === undefined) text = key;
+  if (vars) {
+    for (const [k, v] of Object.entries(vars)) text = text.split("{" + k + "}").join(String(v));
+  }
+  return text;
+}
+function esc(value) {
+  return String(value === null || value === undefined ? "" : value)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function $(sel, root) { return (root || document).querySelector(sel); }
+function $all(sel, root) { return Array.from((root || document).querySelectorAll(sel)); }
+
+/* ---------- theme & i18n ---------- */
+function applyTheme() {
+  const mq = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const effective = state.theme === "auto" ? (mq ? "dark" : "light") : state.theme;
+  document.documentElement.setAttribute("data-theme", effective);
+  const icon = effective === "dark"
+    ? '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg>'
+    : '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></svg>';
+  for (const id of ["themeBtn", "loginThemeBtn"]) { const el = document.getElementById(id); if (el) el.innerHTML = icon; }
+  $all(".theme-opt").forEach(btn => btn.classList.toggle("active", btn.dataset.themeOpt === state.theme));
+}
+function applyI18nStatic() {
+  document.documentElement.lang = state.lang;
+  $all("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+  $all("[data-i18n-placeholder]").forEach(el => { el.setAttribute("placeholder", t(el.dataset.i18nPlaceholder)); });
+  $all("[data-i18n-title]").forEach(el => { el.setAttribute("title", t(el.dataset.i18nTitle)); });
+  $all(".lang-switch button, #settingsLangSeg button").forEach(btn => btn.classList.toggle("active", btn.dataset.setLang === state.lang));
+  if (state.session) updatePageTitle();
+}
+function setLang(lang) {
+  if (!I18N[lang]) return;
+  state.lang = lang;
+  localStorage.setItem("nsgg_home_lang", lang);
+  applyI18nStatic();
+  if (state.session) {
+    renderDashboard(); renderQueries(); renderUpstreams(); renderUpdate(); renderSettings(); renderConfig();
+    if (state.modalOpen) closeModal();
+  } else {
+    updateLoginHint();
+    $("#loginError").hidden = true;
+  }
+  applyTheme();
+}
+function setTheme(theme) {
+  state.theme = theme;
+  localStorage.setItem("nsgg_home_theme", theme);
+  applyTheme();
+}
+
+/* ---------- helpers ---------- */
+const locale = () => state.lang === "en" ? "en-US" : "zh-CN";
+function fmtNum(n) { return Number(n || 0).toLocaleString(locale()); }
+function fmtPct(v, digits) { const n = Number(v || 0) * 100; return n.toFixed(digits === undefined ? 1 : digits) + "%"; }
+function fmtMs(v) { const n = Number(v || 0); return (n >= 100 ? n.toFixed(0) : n >= 10 ? n.toFixed(1) : n.toFixed(2)) + " ms"; }
+function fmtTime(ts) {
+  if (!ts) return "—";
+  return new Date(ts).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+}
+function fmtDateTime(ts) {
+  if (!ts) return "—";
+  return new Date(ts).toLocaleString(locale(), { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
+}
+function fmtDuration(secs) {
+  secs = Math.max(0, Number(secs || 0));
+  const d = Math.floor(secs / 86400), h = Math.floor((secs % 86400) / 3600), m = Math.floor((secs % 3600) / 60), s = Math.floor(secs % 60);
+  const parts = [];
+  if (d) parts.push(d + t("days"));
+  if (h) parts.push(h + t("hours"));
+  if (m) parts.push(m + t("minutes"));
+  if (!d && !h) parts.push(s + t("seconds"));
+  return parts.join(" ");
+}
+function protoLabel(p) { return t("protocol_" + String(p || "").toLowerCase()) !== ("protocol_" + String(p || "").toLowerCase()) ? t("protocol_" + String(p || "").toLowerCase()) : String(p || "").toUpperCase(); }
+function groupLabel(g) { return g === "domestic" ? t("group_domestic") : t("group_foreign"); }
+function errText(err, fallbackKey) {
+  if (err && err.data) {
+    const code = err.data.code;
+    if (code) {
+      const key = "err_" + code;
+      const table = dict();
+      if (table[key] !== undefined) return t(key);
+    }
+    if (err.data.error) return err.data.error;
+  }
+  if (err && err.message) return err.message;
+  return t(fallbackKey || "err_unknown");
+}
+async function api(path, options) {
+  const opts = Object.assign({ credentials: "same-origin", headers: {} }, options || {});
+  if (opts.body !== undefined && typeof opts.body !== "string") {
+    opts.body = JSON.stringify(opts.body);
+    opts.headers["Content-Type"] = "application/json";
+  }
+  if ((opts.method || "GET") !== "GET") opts.headers["X-Requested-With"] = "nsgogogo-home";
+  let resp;
+  try { resp = await fetch(path, opts); }
+  catch (e) { throw { status: 0, data: null, message: String(e.message || e) }; }
+  let data = null;
+  try { data = await resp.json(); } catch (_) {}
+  if (resp.status === 401 && path !== "/api/login") {
+    onSessionExpired();
+    throw { status: 401, data: data, message: "unauthorized" };
+  }
+  if (!resp.ok || (data && data.ok === false)) throw { status: resp.status, data: data, message: (data && data.error) || ("HTTP " + resp.status) };
+  return data;
+}
+function toast(text, kind) {
+  const root = $("#toastRoot");
+  const el = document.createElement("div");
+  el.className = "toast " + (kind || "info");
+  const icon = kind === "ok"
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>'
+    : kind === "err"
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>';
+  el.innerHTML = icon + "<span>" + esc(text) + "</span>";
+  root.appendChild(el);
+  setTimeout(() => { el.style.opacity = "0"; el.style.transition = "opacity .25s"; setTimeout(() => el.remove(), 260); }, 3500);
+}
+function setBusy(btn, busy, busyText) {
+  if (!btn) return;
+  if (busy) {
+    btn.dataset.orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span><span>' + esc(busyText || t("loading")) + "</span>";
+  } else {
+    btn.disabled = false;
+    if (btn.dataset.orig) btn.innerHTML = btn.dataset.orig;
+  }
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); toast(t("toast_copied") + ": " + text, "ok"); }
+  catch (_) {
+    const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); toast(t("toast_copied") + ": " + text, "ok"); } catch (e) {}
+    ta.remove();
+  }
+}
+
+/* ---------- auth & navigation ---------- */
+function updateLoginHint() {
+  const hint = $("#defaultCredHint");
+  if (hint) hint.hidden = !state.defaultMustChange;
+}
+function showLogin(message) {
+  state.session = null;
+  state.page = "dashboard";
+  $("#appView").hidden = true;
+  $("#loginView").hidden = false;
+  closeModal();
+  updateLoginHint();
+  const box = $("#loginError");
+  if (message) { box.textContent = message; box.hidden = false; } else { box.hidden = true; }
+  setTimeout(() => { const p = $("#loginPass"); if (p) { p.value = ""; p.focus(); } }, 40);
+}
+function showApp() {
+  $("#loginView").hidden = true;
+  $("#appView").hidden = false;
+  $("#userName").textContent = (state.session && state.session.username) || "admin";
+  $("#userAvatar").textContent = ((state.session && state.session.username) || "a").slice(0, 1).toUpperCase();
+  const pwBanner = $("#pwBanner");
+  if (state.session && state.session.must_change_password) pwBanner.hidden = false; else pwBanner.hidden = true;
+}
+function onSessionExpired() {
+  if (!state.session) return;
+  showLogin(t("err_unauthorized"));
+}
+function updatePageTitle() {
+  const key = "page_" + state.page + "_title";
+  const sub = "page_" + state.page + "_sub";
+  $("#pageTitle").textContent = t(key);
+  $("#pageSubtitle").textContent = t(sub);
+  $all("#sideNav .nav-item").forEach(btn => btn.classList.toggle("active", btn.dataset.page === state.page));
+  $all(".page").forEach(sec => { sec.hidden = sec.id !== "page-" + state.page; });
+}
+async function switchPage(page) {
+  if (!["dashboard","queries","upstreams","update","config","settings"].includes(page)) return;
+  state.page = page;
+  closeModal();
+  updatePageTitle();
+  try {
+    if (page === "dashboard") { await refreshOverview(); }
+    else if (page === "queries") { await loadQueries(); }
+    else if (page === "upstreams") { await loadUpstreams(); }
+    else if (page === "update") { await loadUpdate(); }
+    else if (page === "config") { await loadConfigPage(); }
+    else if (page === "settings") { await loadSystem(); renderSettings(); }
+  } catch (err) {
+    if (err && err.status === 401) return;
+    toast(errText(err), "err");
+  }
+}
+
+/* ---------- dashboard ---------- */
+async function refreshOverview() {
+  const data = await api("/api/overview");
+  state.overview = data;
+  state.defaultMustChange = !!(data.account && data.account.must_change_password);
+  const pwBanner = $("#pwBanner");
+  if (pwBanner) pwBanner.hidden = !state.defaultMustChange;
+  renderSideInfo();
+  renderUpdateBadge();
+  renderDashboard();
+}
+function renderSideInfo() {
+  const ov = state.overview; if (!ov) return;
+  $("#sideVersion").textContent = ov.version;
+  $("#sideDnsAddr").textContent = (ov.dns.listen === "0.0.0.0" ? "0.0.0.0" : ov.dns.listen) + ":" + ov.dns.port + " · UDP/TCP";
+}
+function renderUpdateBadge() {
+  const ov = state.overview;
+  const badge = $("#navUpdateBadge");
+  const banner = $("#updateBanner");
+  const upd = ov && ov.update;
+  const has = !!(upd && upd.has_update);
+  badge.hidden = !has;
+  banner.hidden = !has;
+  if (has) {
+    $("#updateBannerText").textContent = t("update_available_banner", { version: upd.latest_version || "", current: ov.version });
+  }
+}
+function renderDashboard() {
+  const ov = state.overview; if (!ov) return;
+  $all("[data-i18n]").forEach(el => { if (el.closest("#page-dashboard")) el.textContent = t(el.dataset.i18n); });
+  // stat cards
+  const history = ov.history || [];
+  const lastQps = history.length ? history[history.length - 1].qps : 0;
+  const hitRate = (ov.totals && ov.totals.cache_hit_rate) || 0;
+  const latency = ov.latency || {};
+  const cards = [
+    { cls: "blue", label: t("stat_queries"), value: fmtNum(ov.totals.queries), sub: t("stat_queries_sub"), icon: '<path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="2.2"/>' },
+    { cls: "green", label: t("stat_qps"), value: Number(lastQps || 0).toFixed(lastQps >= 10 ? 0 : 1), sub: t("stat_qps_sub"), icon: '<path d="M3 17l5-6 4 3 6-8"/><path d="M3 21h18"/>' },
+    { cls: "amber", label: t("stat_hit"), value: fmtPct(hitRate, 1), sub: t("stat_hit_sub"), icon: '<path d="M4 7h16v10H4z"/><path d="M8 7v10M16 7v10"/>' },
+    { cls: "purple", label: t("stat_latency"), value: fmtMs(latency.avg_ms), sub: t("stat_latency_sub", { p95: fmtMs(latency.p95_ms) }), icon: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/>' },
+  ];
+  $("#dashStats").innerHTML = cards.map(c =>
+    '<div class="stat-card"><div class="stat-ico ' + c.cls + '"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' + c.icon + '</svg></div>' +
+    '<div class="stat-meta"><div class="stat-label">' + esc(c.label) + '</div><div class="stat-value">' + esc(c.value) + '</div><div class="stat-sub">' + esc(c.sub) + '</div></div></div>'
+  ).join("");
+
+  // LAN card
+  const addrs = (ov.dns.addresses || []).filter(a => a && a !== "127.0.0.1" && a !== "::1");
+  const dCount = (ov.upstreams || []).filter(u => u.group === "domestic").length;
+  const fCount = (ov.upstreams || []).filter(u => u.group === "foreign").length;
+  const anyEcs = (ov.upstreams || []).some(u => u.ecs);
+  const listenText = ov.dns.listen + ":" + ov.dns.port + " · UDP/TCP";
+  const ipHtml = addrs.length
+    ? addrs.map(ip => '<button type="button" class="ip-pill" data-copy="' + esc(ip) + '" title="' + esc(t("lan_copy")) + '">' + esc(ip) + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button>').join("")
+    : '<span class="muted small">' + esc(t("lan_none")) + '</span>';
+  $("#lanCard").innerHTML =
+    '<div class="lan-ico"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7"/><path d="M5 10v9h14v-9"/><path d="M9.5 19v-5h5v5"/></svg></div>' +
+    '<div class="lan-info"><strong>' + esc(t("lan_title")) + '</strong><span>' + esc(t("lan_sub")) + '</span></div>' +
+    '<div class="lan-ips">' + ipHtml + '</div>' +
+    '<div class="lan-meta">' +
+      '<span>' + esc(t("lan_listen")) + ': <b>' + esc(listenText) + '</b></span>' +
+      '<span>' + esc(t("lan_rule")) + ': <b>' + esc(t("lan_rule_val", { n: fmtNum(ov.rules ? ov.rules.domestic : 0) })) + '</b></span>' +
+      '<span>' + esc(t("lan_upstreams")) + ': <b>' + esc(t("lan_upstreams_val", { d: dCount, f: fCount })) + '</b></span>' +
+      '<span>' + esc(t("lan_ecs")) + ': <b>' + t(anyEcs ? "lan_ecs_on" : "lan_ecs_off") + '</b></span>' +
+      '<span>' + esc(t("lan_cache")) + ': <b>' + esc(t("lan_cache_val", { p: fmtPct(hitRate, 0) })) + '</b></span>' +
+    '</div>';
+
+  // top lists
+  const analytics = ov.analytics || {};
+  const sampleN = analytics.sample_size || 0;
+  const basis = sampleN ? t("top_basis", { n: fmtNum(sampleN) }) : "";
+  $("#topDomainsSub").textContent = basis;
+  $("#topClientsSub").textContent = basis;
+  $("#topDomains").innerHTML = barList(analytics.top_domains, "var(--accent)");
+  $("#topClients").innerHTML = barList(analytics.top_clients, "var(--purple)");
+  $("#qtypeList").innerHTML = miniList(analytics.qtypes, "blue");
+  $("#rcodeList").innerHTML = miniList(analytics.rcodes, "green");
+
+  // upstreams
+  const ups = ov.upstreams || [];
+  $("#dashUpstreams").innerHTML = ups.length ? ups.map(u => {
+    const st = u.stats;
+    const dot = !st ? "" : (st.breaker_open ? "bad" : (st.throttled || (st.failures > 0 && st.successes === 0) ? "warn" : "ok"));
+    const statText = !st ? t("up_waiting") : (t("up_healthy") === "健康" ? "" : "");
+    const info = !st ? t("up_waiting") : (t("up_stats", { ok: st.successes, fail: st.failures, ms: fmtMs(st.ewma_rtt_ms) }) + (st.breaker_open ? " · " + t("up_broken") : st.throttled ? " · " + t("up_throttled") : ""));
+    return '<div class="up-mini"><span class="status-dot ' + dot + '"></span>' +
+      '<span class="badge ' + (u.group === "domestic" ? "purple" : "blue") + '">' + esc(groupLabel(u.group)) + '</span>' +
+      '<span class="badge proto-' + esc(u.protocol) + '">' + esc(protoLabel(u.protocol)) + '</span>' +
+      '<span class="up-addr">' + esc(u.address) + '</span>' +
+      '<span class="muted small">' + esc(info) + '</span></div>';
+  }).join("") : '<div class="empty-mini">' + esc(t("no_data")) + '</div>';
+
+  // charts
+  renderLineChart($("#qpsChart"), history.map(s => ({ t: s.ts_ms, v: s.qps })), {
+    color: cssVar("--accent"), fill: "rgba(37,99,235,.16)", formatY: v => (v >= 10 ? String(Math.round(v)) : String(Math.round(v * 10) / 10)), empty: t("chart_empty"), smooth: true
+  });
+  renderLineChart($("#hitChart"), history.map(s => ({ t: s.ts_ms, v: s.hit_rate * 100 })), {
+    color: cssVar("--ok"), fill: "rgba(16,185,129,.16)", formatY: v => Math.round(v) + "%", yMax: 100, yMin: 0, empty: t("chart_empty"), smooth: true
+  });
+}
+function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#2563eb";
+}
+function barList(items, color) {
+  if (!items || !items.length) return '<div class="empty-mini">' + esc(t("no_data")) + '</div>';
+  const max = Math.max(...items.map(i => i.count), 1);
+  return '<div class="bar-list">' + items.map((item, idx) =>
+    '<div class="bar-row"><div class="bar-name" title="' + esc(item.name) + '">' + esc(item.name) + '</div>' +
+    '<div class="bar-count">' + fmtNum(item.count) + '</div>' +
+    '<div class="bar-track"><div class="bar-fill" style="width:' + Math.max(3, Math.round(item.count / max * 100)) + '%;background:' + color + ';opacity:' + (1 - idx * 0.045) + '"></div></div></div>'
+  ).join("") + '</div>';
+}
+function miniList(items, cls) {
+  if (!items || !items.length) return '<div class="empty-mini">' + esc(t("no_data")) + '</div>';
+  return '<div class="bar-list">' + items.map(item =>
+    '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
+    '<span class="badge ' + cls + '">' + esc(item.name) + '</span><span class="bar-count">' + fmtNum(item.count) + '</span></div>'
+  ).join("") + '</div>';
+}
+function renderLineChart(el, points, opts) {
+  if (!el) return;
+  opts = opts || {};
+  const width = Math.max(el.clientWidth || 320, 220);
+  const height = Math.max(el.clientHeight || 190, 150);
+  if (!points || points.length < 2) {
+    el.innerHTML = '<div class="empty">' + esc(opts.empty || t("chart_empty")) + '</div>';
+    return;
+  }
+  const pad = { l: 42, r: 12, t: 12, b: 24 };
+  const w = width - pad.l - pad.r, h = height - pad.t - pad.b;
+  const vals = points.map(p => Number(p.v) || 0);
+  let yMax = opts.yMax !== undefined ? opts.yMax : Math.max(...vals);
+  let yMin = opts.yMin !== undefined ? opts.yMin : 0;
+  if (yMax === yMin) yMax = yMin + 1;
+  if (opts.yMax === undefined) {
+    const nice = niceMax(yMax);
+    yMax = nice;
+  }
+  const x = i => pad.l + (points.length === 1 ? w / 2 : (i / (points.length - 1)) * w);
+  const y = v => pad.t + h - ((Math.min(Math.max(v, yMin), yMax) - yMin) / (yMax - yMin)) * h;
+  const fmtY = opts.formatY || (v => String(v));
+  const gridLines = 3;
+  let grid = "";
+  for (let i = 0; i <= gridLines; i++) {
+    const v = yMin + (yMax - yMin) * (i / gridLines);
+    const yy = y(v);
+    grid += '<line x1="' + pad.l + '" y1="' + yy + '" x2="' + (width - pad.r) + '" y2="' + yy + '" stroke="' + cssVar("--border") + '" stroke-width="1" stroke-dasharray="' + (i === 0 ? "0" : "3 4") + '"/>';
+    grid += '<text x="' + (pad.l - 8) + '" y="' + (yy + 4) + '" text-anchor="end" font-size="10.5" fill="' + cssVar("--muted") + '">' + esc(fmtY(v)) + '</text>';
+  }
+  let path = "";
+  for (let i = 0; i < points.length; i++) {
+    const px = x(i).toFixed(1), py = y(vals[i]).toFixed(1);
+    if (i === 0) { path += "M" + px + " " + py; }
+    else {
+      if (opts.smooth) {
+        const prevX = x(i - 1), prevY = y(vals[i - 1]);
+        const cx = (prevX + x(i)) / 2;
+        path += " C" + cx.toFixed(1) + " " + prevY.toFixed(1) + " " + cx.toFixed(1) + " " + py + " " + px + " " + py;
+      } else {
+        path += " L" + px + " " + py;
+      }
+    }
+  }
+  const area = path + " L" + x(points.length - 1).toFixed(1) + " " + (pad.t + h) + " L" + x(0).toFixed(1) + " " + (pad.t + h) + " Z";
+  const gradId = "g" + Math.random().toString(36).slice(2, 8);
+  const lastX = x(points.length - 1).toFixed(1), lastY = y(vals[vals.length - 1]).toFixed(1);
+  const labels = [];
+  const idxs = [0, Math.floor((points.length - 1) / 2), points.length - 1];
+  for (const i of idxs) {
+    const anchor = i === 0 ? "start" : (i === points.length - 1 ? "end" : "middle");
+    labels.push('<text x="' + x(i).toFixed(1) + '" y="' + (height - 5) + '" text-anchor="' + anchor + '" font-size="10.5" fill="' + cssVar("--muted") + '">' + esc(fmtTime(points[i].t)) + '</text>');
+  }
+  // hover overlay: invisible rects with <title> tooltips per point (sampled max 60)
+  let dots = "";
+  const step = Math.max(1, Math.ceil(points.length / 60));
+  for (let i = 0; i < points.length; i += step) {
+    dots += '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(vals[i]).toFixed(1) + '" r="7" fill="transparent"><title>' + esc(fmtTime(points[i].t) + " · " + fmtY(vals[i])) + '</title></circle>';
+  }
+  el.innerHTML = '<svg viewBox="0 0 ' + width + ' ' + height + '" preserveAspectRatio="none" role="img">' +
+    '<defs><linearGradient id="' + gradId + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + (opts.color || cssVar("--accent")) + '" stop-opacity=".28"/><stop offset="1" stop-color="' + (opts.color || cssVar("--accent")) + '" stop-opacity="0"/></linearGradient></defs>' +
+    grid + '<path d="' + area + '" fill="url(#' + gradId + ')"/>' +
+    '<path d="' + path + '" fill="none" stroke="' + (opts.color || cssVar("--accent")) + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<circle cx="' + lastX + '" cy="' + lastY + '" r="3.6" fill="' + (opts.color || cssVar("--accent")) + '" stroke="' + cssVar("--surface") + '" stroke-width="2"/>' +
+    dots + labels.join("") + '</svg>';
+}
+function niceMax(v) {
+  if (v <= 1) return 1;
+  const pow = Math.pow(10, Math.floor(Math.log10(v)));
+  const n = v / pow;
+  const step = n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10;
+  return step * pow;
+}
+
+/* ---------- queries ---------- */
+function queryParams() {
+  const p = new URLSearchParams();
+  const search = $("#qSearch").value.trim(); const client = $("#qClient").value.trim();
+  const type = $("#qType").value; const rcode = $("#qRcode").value; const source = $("#qSource").value;
+  if (search) p.set("search", search); if (client) p.set("client", client);
+  if (type) p.set("type", type); if (rcode) p.set("rcode", rcode); if (source) p.set("source", source);
+  p.set("limit", "200");
+  return p.toString();
+}
+async function loadQueries() {
+  const data = await api("/api/queries?" + queryParams());
+  state.queries = data;
+  renderQueries();
+}
+function rcodeBadge(rcode) {
+  const r = String(rcode || "").toUpperCase();
+  const cls = r === "NOERROR" ? "green" : (r === "NXDOMAIN" ? "amber" : (r === "SERVFAIL" ? "red" : (r === "REFUSED" ? "gray" : "blue")));
+  return '<span class="badge ' + cls + '">' + esc(r || "—") + '</span>';
+}
+function sourceBadge(src, sourceKey) {
+  const s = sourceKey || src;
+  const key = { upstream: "src_upstream", cache: "src_cache", refused: "src_refused", error: "src_error" }[s];
+  const label = key ? t(key) : s;
+  const cls = s === "cache" ? "green" : (s === "upstream" ? "blue" : (s === "refused" ? "gray" : "red"));
+  return '<span class="badge ' + cls + '">' + esc(label) + '</span>';
+}
+function renderQueries() {
+  const data = state.queries; if (!data) return;
+  $all("[data-i18n]").forEach(el => { if (el.closest("#page-queries")) el.textContent = t(el.dataset.i18n); });
+  const meta = $("#queryMeta"), note = $("#queryNote");
+  if (!data.enabled) {
+    meta.textContent = t("query_meta_off");
+    note.textContent = "";
+    $("#queryBody").innerHTML = '<tr><td colspan="8"><div class="empty-mini" style="padding:34px 10px">' + esc(t("query_no_log")) + '</div></td></tr>';
+    return;
+  }
+  meta.textContent = t("query_meta", { buffer: fmtNum(data.buffer_total), total: fmtNum(data.total), shown: fmtNum((data.entries || []).length) });
+  note.textContent = data.geo_enabled ? "" : t("query_geo_note");
+  const entries = data.entries || [];
+  if (!entries.length) {
+    $("#queryBody").innerHTML = '<tr><td colspan="8"><div class="empty-mini" style="padding:34px 10px">' + esc(t("query_empty")) + '</div></td></tr>';
+    return;
+  }
+  let html = "";
+  for (const e of entries) {
+    const key = e.id;
+    const expanded = state.expanded.has(key);
+    const firstAnswer = (e.answers && e.answers.length) ? e.answers.map(a => a.value).join("; ") : "";
+    html += '<tr class="q-row' + (expanded ? " expanded" : "") + '" data-qid="' + esc(key) + '">' +
+      '<td><span class="q-time" title="' + esc(new Date(e.ts_ms).toLocaleString(locale())) + '">' + esc(fmtTime(e.ts_ms)) + '</span></td>' +
+      '<td class="mono" style="font-size:12px">' + esc(e.client_ip) + '</td>' +
+      '<td><span class="q-domain">' + esc(e.qname) + '</span></td>' +
+      '<td><span class="badge gray">' + esc(e.qtype) + '</span></td>' +
+      '<td>' + rcodeBadge(e.rcode) + '</td>' +
+      '<td class="mono" style="font-size:11.5px;color:var(--muted);white-space:nowrap">' + esc(fmtMs(e.latency_ms)) + '</td>' +
+      '<td>' + sourceBadge(e.source, e.source) + '</td>' +
+      '<td><div class="q-answer" title="' + esc(firstAnswer) + '">' + esc(firstAnswer || "—") + '</div></td>' +
+    '</tr>';
+    let detail = '<div class="detail-box">';
+    detail += '<div class="detail-meta"><span>' + esc(t("query_domain")) + ': <b class="mono">' + esc(e.qname) + '</b></span><span>' + esc(t("query_source")) + ': ' + sourceBadge(e.source, e.source) + '</span><span>' + esc(t("query_latency")) + ': ' + esc(fmtMs(e.latency_ms)) + '</span><span>RCODE: ' + esc(e.rcode) + '</span></div>';
+    if (e.error) detail += '<div class="form-error" style="margin:0">' + esc(t("query_error")) + ': ' + esc(e.error) + '</div>';
+    detail += '<div><b style="font-size:12px">' + esc(t("query_answers")) + '</b></div>';
+    if (e.answers && e.answers.length) {
+      for (const a of e.answers) {
+        detail += '<div class="ans-row"><span class="badge gray">' + esc(a.type) + '</span><span class="val">' + esc(a.value) + '</span>' +
+          '<span class="muted">TTL ' + esc(a.ttl) + 's</span>' + (a.geo ? '<span class="muted">· ' + esc(a.geo) + '</span>' : '') + '</div>';
+      }
+      if (e.answers_truncated) detail += '<div class="muted small">' + esc(t("query_truncated", { n: e.answers.length })) + '</div>';
+    } else {
+      detail += '<div class="muted small">' + esc(t("query_no_answers")) + '</div>';
+    }
+    detail += '</div>';
+    html += '<tr class="q-detail" data-qdetail="' + esc(key) + '"' + (expanded ? "" : " hidden") + '><td colspan="8">' + detail + '</td></tr>';
+  }
+  $("#queryBody").innerHTML = html;
+}
+
+/* ---------- upstreams ---------- */
+async function loadUpstreams(silent) {
+  const data = await api("/api/upstreams");
+  state.upstreamsData = data;
+  if (!state.modalOpen) renderUpstreams();
+}
+function renderUpstreams() {
+  const data = state.upstreamsData; if (!data) return;
+  $all("[data-i18n]").forEach(el => { if (el.closest("#page-upstreams")) el.textContent = t(el.dataset.i18n); });
+  const ups = data.upstreams || [];
+  const dom = ups.filter(u => u.group === "domestic");
+  const foreign = ups.filter(u => u.group === "foreign");
+  $("#domesticCount").textContent = dom.length;
+  $("#foreignCount").textContent = foreign.length;
+  $("#domesticList").innerHTML = dom.length ? dom.map(upstreamCard).join("") : emptyUpstream();
+  $("#foreignList").innerHTML = foreign.length ? foreign.map(upstreamCard).join("") : emptyUpstream();
+}
+function emptyUpstream() {
+  return '<div class="empty-mini" style="padding:26px 10px">' + esc(t("no_data")) + '</div>';
+}
+function upstreamHealth(u) {
+  const s = u.stats;
+  if (!s) return { cls: "", label: t("up_waiting") };
+  if (s.breaker_open) return { cls: "red", label: t("up_broken") };
+  if (s.throttled) return { cls: "amber", label: t("up_throttled") };
+  if (s.successes === 0 && s.failures > 0) return { cls: "red", label: t("up_degraded") };
+  const health = Number(s.health_score || 0);
+  if (health > 0.75) return { cls: "green", label: t("up_healthy") };
+  if (health > 0.4) return { cls: "amber", label: t("up_degraded") };
+  return { cls: "red", label: t("up_degraded") };
+}
+function upstreamCard(u) {
+  const h = upstreamHealth(u);
+  const s = u.stats;
+  const stats = s
+    ? '<span>' + esc(t("up_stats", { ok: fmtNum(s.successes), fail: fmtNum(s.failures), ms: fmtMs(s.ewma_rtt_ms) })) + '</span><span>' + esc(t("up_health", { p: Math.round(Number(s.health_score || 0) * 100) + "%" })) + '</span>'
+    : '<span>' + esc(t("up_no_stats")) + '</span>';
+  return '<div class="up-card" data-up-id="' + esc(u.id) + '">' +
+    '<div class="up-card-top">' +
+      '<span class="badge proto-' + esc(u.protocol) + '">' + esc(protoLabel(u.protocol)) + '</span>' +
+      '<span class="status-dot ' + (h.cls === "green" ? "ok" : (h.cls === "amber" ? "warn" : (h.cls === "red" ? "bad" : ""))) + '"></span>' +
+      '<span class="addr">' + esc(u.address) + '</span>' +
+      '<div class="up-card-actions">' +
+        '<button type="button" class="mini-icon-btn" data-up-action="test" data-up-id="' + esc(u.id) + '" title="' + esc(t("up_test")) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h4l2-6 4 12 2-6h4"/></svg></button>' +
+        '<button type="button" class="mini-icon-btn" data-up-action="edit" data-up-id="' + esc(u.id) + '" title="' + esc(t("up_edit")) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M13.5 6.5l3 3"/></svg></button>' +
+        '<button type="button" class="mini-icon-btn danger" data-up-action="delete" data-up-id="' + esc(u.id) + '" title="' + esc(t("up_delete")) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="up-card-meta">' +
+      '<span>' + esc(t("up_bootstrap")) + ': <b>' + esc(u.bootstrap) + '</b></span>' +
+      '<span>' + esc(t("up_ecs")) + ': <b>' + (u.ecs ? t("lan_ecs_on") : t("lan_ecs_off")) + '</b></span>' +
+      '<span class="badge ' + (h.cls || "gray") + '" style="margin-left:auto">' + esc(h.label) + '</span>' +
+    '</div>' +
+    '<div class="up-card-stats">' + stats + '</div>' +
+  '</div>';
+}
+const PROTOCOL_PRESETS = {
+  domestic: [
+    { protocol:"doh", address:"https://dns.alidns.com/dns-query", bootstrap:"223.5.5.5:443", label:"AliDNS DoH" },
+    { protocol:"doh", address:"https://doh.pub/dns-query", bootstrap:"1.12.12.12:443", label:"DNSPod DoH" },
+    { protocol:"doh", address:"https://doh.360.cn/dns-query", bootstrap:"101.226.4.6:443", label:"360 DoH" },
+    { protocol:"dot", address:"dns.alidns.com", bootstrap:"223.5.5.5:853", label:"AliDNS DoT" },
+  ],
+  foreign: [
+    { protocol:"doh", address:"https://cloudflare-dns.com/dns-query", bootstrap:"1.1.1.1:443", label:"Cloudflare DoH" },
+    { protocol:"doh", address:"https://dns.google/dns-query", bootstrap:"8.8.8.8:443", label:"Google DoH" },
+    { protocol:"doh", address:"https://dns.quad9.net/dns-query", bootstrap:"9.9.9.9:443", label:"Quad9 DoH" },
+    { protocol:"doq", address:"dns.adguard-dns.com", bootstrap:"94.140.14.14:853", label:"AdGuard DoQ" },
+    { protocol:"dot", address:"cloudflare-dns.com", bootstrap:"1.1.1.1:853", label:"Cloudflare DoT" },
+  ]
+};
+function openUpstreamModal(existing) {
+  state.modalOpen = true;
+  const edit = !!existing;
+  const u = existing || { group: "domestic", protocol: "doh", address: "", bootstrap: "", ecs: true };
+  const modal = document.createElement("div");
+  modal.className = "modal-overlay";
+  modal.innerHTML =
+    '<div class="modal" role="dialog" aria-modal="true">' +
+      '<div class="modal-head"><h3>' + esc(t(edit ? "up_modal_edit" : "up_modal_add")) + '</h3>' +
+      '<button type="button" class="mini-icon-btn" data-modal-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
+      '<div class="modal-body">' +
+        '<form id="upstreamForm" autocomplete="off">' +
+          '<div class="form-grid">' +
+            '<div class="form-row"><label>' + esc(t("up_group")) + '</label><div class="seg" id="upGroupSeg">' +
+              '<button type="button" data-up-group="domestic" class="' + (u.group === "domestic" ? "active" : "") + '">' + esc(t("up_group_domestic")) + '</button>' +
+              '<button type="button" data-up-group="foreign" class="' + (u.group === "foreign" ? "active" : "") + '">' + esc(t("up_group_foreign")) + '</button>' +
+            '</div></div>' +
+            '<div class="form-row"><label for="upProtocol">' + esc(t("up_protocol")) + '</label><select class="input" id="upProtocol">' +
+              ['doh','doh3','dot','doq'].map(p => '<option value="' + p + '"' + (u.protocol === p ? " selected" : "") + '>' + esc(protoLabel(p)) + '</option>').join("") +
+            '</select></div>' +
+          '</div>' +
+          '<div class="form-row"><label for="upAddress">' + esc(t("up_address")) + '</label>' +
+            '<input class="input mono" id="upAddress" value="' + esc(u.address) + '" required spellcheck="false">' +
+            '<div class="help" id="upAddressHelp"></div>' +
+            '<div class="preset-chips" id="upPresetChips"></div>' +
+          '</div>' +
+          '<div class="form-row"><label for="upBootstrap">' + esc(t("up_bootstrap")) + '</label>' +
+            '<input class="input mono" id="upBootstrap" value="' + esc(u.bootstrap) + '" placeholder="' + esc(t("up_bootstrap_ph")) + '" spellcheck="false">' +
+            '<div class="help">' + esc(t("up_bootstrap_help")) + '</div>' +
+          '</div>' +
+          '<div class="setting-switch" style="border-bottom:0;padding-top:2px">' +
+            '<div><b>' + esc(t("up_ecs_label")) + '</b></div>' +
+            '<label class="switch"><input type="checkbox" id="upEcs"' + (u.ecs ? " checked" : "") + '><span class="track"></span></label>' +
+          '</div>' +
+          '<div class="test-result" id="upTestResult"></div>' +
+        '</form>' +
+      '</div>' +
+      '<div class="modal-foot">' +
+        '<button type="button" class="btn btn-ghost" id="upTestBtn">' + esc(t("up_test_btn")) + '</button>' +
+        '<div class="left"></div>' +
+        '<button type="button" class="btn btn-ghost" data-modal-close>' + esc(t("cancel")) + '</button>' +
+        '<button type="button" class="btn btn-primary" id="upSaveBtn">' + esc(t("up_save")) + '</button>' +
+      '</div>' +
+    '</div>';
+  const root = $("#modalRoot");
+  root.innerHTML = "";
+  root.appendChild(modal);
+  let group = u.group;
+  let protocol = u.protocol;
+  const addrInput = $("#upAddress", modal), help = $("#upAddressHelp", modal), chips = $("#upPresetChips", modal);
+  function refreshFormHints() {
+    const isDoh = protocol === "doh" || protocol === "doh3";
+    addrInput.placeholder = t(isDoh ? "up_address_ph_doh" : "up_address_ph_dot");
+    help.textContent = t(isDoh ? "up_address_help_doh" : "up_address_help_dot");
+    const presets = (PROTOCOL_PRESETS[group] || []).filter(p => p.protocol === protocol || (protocol === "doh3" && p.protocol === "doh"));
+    chips.innerHTML = presets.length ? '<span class="muted small" style="margin-right:4px">' + esc(t("up_presets")) + ':</span>' + presets.map((p, i) =>
+      '<button type="button" class="chip" data-preset="' + i + '">' + esc(p.label) + '</button>').join("") : "";
+    chips.querySelectorAll("[data-preset]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const p = presets[Number(btn.dataset.preset)];
+        addrInput.value = p.address; $("#upBootstrap", modal).value = p.bootstrap;
+      });
+    });
+  }
+  modal.querySelectorAll("[data-up-group]").forEach(btn => btn.addEventListener("click", () => {
+    group = btn.dataset.upGroup;
+    modal.querySelectorAll("[data-up-group]").forEach(b => b.classList.toggle("active", b === btn));
+    refreshFormHints();
+  }));
+  $("#upProtocol", modal).addEventListener("change", e => { protocol = e.target.value; refreshFormHints(); });
+  refreshFormHints();
+  const close = () => closeModal();
+  modal.querySelectorAll("[data-modal-close]").forEach(btn => btn.addEventListener("click", close));
+  modal.addEventListener("mousedown", e => { if (e.target === modal) close(); });
+  const formData = () => ({
+    id: edit ? existing.id : undefined,
+    group: group,
+    protocol: protocol,
+    address: addrInput.value.trim(),
+    bootstrap: $("#upBootstrap", modal).value.trim(),
+    ecs: $("#upEcs", modal).checked,
+  });
+  const testBox = $("#upTestResult", modal);
+  $("#upTestBtn", modal).addEventListener("click", async () => {
+    const body = formData();
+    if (!body.address) { testBox.className = "test-result show bad"; testBox.textContent = t("err_invalid_address"); return; }
+    const btn = $("#upTestBtn", modal);
+    setBusy(btn, true, t("up_testing"));
+    testBox.className = "test-result show pending"; testBox.textContent = t("up_testing");
+    try {
+      const res = await api("/api/upstreams/test", { method: "POST", body });
+      if (res.reachable) {
+        testBox.className = "test-result show ok";
+        testBox.textContent = t("toast_test_ok", { rcode: res.rcode, ms: res.latency_ms });
+      } else {
+        testBox.className = "test-result show bad";
+        testBox.textContent = t("toast_test_bad", { err: res.error || "unreachable" });
+      }
+    } catch (err) {
+      testBox.className = "test-result show bad"; testBox.textContent = errText(err);
+    } finally { setBusy(btn, false); }
+  });
+  $("#upSaveBtn", modal).addEventListener("click", async () => {
+    const body = formData();
+    if (!body.address) { testBox.className = "test-result show bad"; testBox.textContent = t("err_invalid_address"); return; }
+    const btn = $("#upSaveBtn", modal);
+    setBusy(btn, true, t("up_saving"));
+    try {
+      const res = await api("/api/upstreams", { method: "POST", body });
+      state.upstreamsData = Object.assign({}, res);
+      closeModal();
+      renderUpstreams();
+      toast(t("toast_saved"), "ok");
+      setTimeout(() => { loadUpstreams(true).catch(() => {}); }, 2600);
+    } catch (err) {
+      testBox.className = "test-result show bad"; testBox.textContent = errText(err);
+      setBusy(btn, false);
+    }
+  });
+  setTimeout(() => addrInput.focus(), 60);
+}
+function closeModal() {
+  state.modalOpen = false;
+  $("#modalRoot").innerHTML = "";
+}
+function openConfirmModal(title, body, confirmText, danger, onConfirm) {
+  state.modalOpen = true;
+  const modal = document.createElement("div");
+  modal.className = "modal-overlay";
+  modal.innerHTML = '<div class="modal" style="width:min(460px,100%)" role="dialog" aria-modal="true">' +
+    '<div class="modal-head"><h3>' + esc(title) + '</h3><button type="button" class="mini-icon-btn" data-modal-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
+    '<div class="modal-body"><p style="font-size:13px;color:var(--text-2)">' + esc(body) + '</p></div>' +
+    '<div class="modal-foot"><button type="button" class="btn btn-ghost" data-modal-close>' + esc(t("cancel")) + '</button>' +
+    '<button type="button" class="btn ' + (danger ? "btn-danger" : "btn-primary") + '" id="confirmActionBtn">' + esc(confirmText || t("confirm")) + '</button></div></div>';
+  $("#modalRoot").innerHTML = "";
+  $("#modalRoot").appendChild(modal);
+  modal.querySelectorAll("[data-modal-close]").forEach(btn => btn.addEventListener("click", closeModal));
+  modal.addEventListener("mousedown", e => { if (e.target === modal) closeModal(); });
+  $("#confirmActionBtn", modal).addEventListener("click", async () => {
+    const btn = $("#confirmActionBtn", modal);
+    btn.disabled = true;
+    try { await onConfirm(); } finally { btn.disabled = false; }
+  });
+}
+async function deleteUpstream(id) {
+  try {
+    const res = await api("/api/upstreams/delete", { method: "POST", body: { id } });
+    state.upstreamsData = res; closeModal(); renderUpstreams(); toast(t("toast_deleted"), "ok");
+    setTimeout(() => { loadUpstreams(true).catch(() => {}); }, 2600);
+  } catch (err) { closeModal(); toast(errText(err), "err"); }
+}
+async function testExistingUpstream(u) {
+  toast(t("up_testing"), "info");
+  try {
+    const res = await api("/api/upstreams/test", { method: "POST", body: { group: u.group, protocol: u.protocol, address: u.address, bootstrap: u.bootstrap, ecs: u.ecs } });
+    if (res.reachable) toast(t("toast_test_ok", { rcode: res.rcode, ms: res.latency_ms }), "ok");
+    else toast(t("toast_test_bad", { err: res.error || "unreachable" }), "err");
+  } catch (err) { toast(errText(err), "err"); }
+}
+
+/* ---------- update ---------- */
+async function loadUpdate() {
+  const data = await api("/api/update");
+  state.updateStatus = data.status;
+  state.updateArch = data.arch;
+  state.updatePlatform = data.platform || null;
+  state.updateLoaded = true;
+  renderUpdate();
+}
+function renderUpdate() {
+  const st = state.updateStatus;
+  $all("[data-i18n]").forEach(el => { if (el.closest("#page-update")) el.textContent = t(el.dataset.i18n); });
+  if (!st) return;
+  const winNoUpdate = state.updatePlatform === "windows";
+  const winNote = $("#updWindowsNote");
+  if (winNote) winNote.hidden = !winNoUpdate;
+  const updateSettingsCard = $("#updSettingsCard");
+  if (updateSettingsCard) updateSettingsCard.hidden = winNoUpdate;
+  const applyBtn0 = $("#applyUpdateBtn"), checkBtn0 = $("#checkUpdateBtn");
+  if (applyBtn0) applyBtn0.hidden = winNoUpdate;
+  if (checkBtn0) checkBtn0.hidden = winNoUpdate;
+  $("#updCurrent").textContent = st.current_version || state.overview && state.overview.version || "";
+  const latestLine = $("#updLatestLine"), metaLine = $("#updMetaLine");
+  if (st.has_update) latestLine.innerHTML = '<span class="badge blue" style="font-size:12px;padding:4px 9px">' + esc(t("upd_has_new", { version: st.latest_version })) + '</span>';
+  else if (st.latest_version) latestLine.innerHTML = '<span class="badge green" style="font-size:12px;padding:4px 9px">' + esc(t("upd_is_latest")) + '</span> <span class="muted small">v' + esc(st.latest_version) + '</span>';
+  else latestLine.innerHTML = '<span class="badge gray">' + esc(t("upd_latest_unknown")) + '</span>';
+  const bits = [];
+  if (state.updateArch) bits.push(t("upd_arch") + ": " + state.updateArch);
+  bits.push(st.last_check_ms ? t("upd_last_check", { time: fmtDateTime(st.last_check_ms) }) : t("upd_never_checked"));
+  metaLine.textContent = bits.join(" · ");
+  const errBox = $("#updError");
+  if (st.last_error) { errBox.textContent = st.last_error; errBox.hidden = false; } else { errBox.hidden = true; }
+  const notes = $("#updNotes");
+  if (st.release_notes) { notes.hidden = false; notes.innerHTML = '<b>' + esc(t("upd_notes_title")) + '</b>\n' + esc(st.release_notes); } else { notes.hidden = true; }
+  const applyBtn = $("#applyUpdateBtn");
+  applyBtn.disabled = !st.has_update || !!st.checking || !!st.applying;
+  applyBtn.innerHTML = st.has_update ? esc(t("install_update_new", { version: st.latest_version })) : esc(t("install_update"));
+  const checkBtn = $("#checkUpdateBtn");
+  checkBtn.disabled = !!st.checking || !!st.applying;
+  checkBtn.innerHTML = st.checking ? '<span class="spinner"></span><span>' + esc(t("checking")) + '</span>' : esc(t("check_update"));
+  const manifest = $("#updManifest");
+  if (document.activeElement !== manifest) manifest.value = st.manifest_url || "";
+  $("#updEnabled").checked = !!st.enabled;
+  $("#updAutoInstall").checked = !!st.auto_install;
+  $("#updRestartNotice").hidden = !st.restart_required;
+}
+async function checkUpdate() {
+  try {
+    const res = await api("/api/update/check", { method: "POST", body: {} });
+    state.updateStatus = res.status; renderUpdate();
+    toast(res.status.has_update ? t("upd_has_new", { version: res.status.latest_version }) : t("toast_up_to_date"), "ok");
+    refreshOverview().catch(() => {});
+  } catch (err) { toast(errText(err, "err_update_check_failed"), "err"); loadUpdate().catch(() => {}); }
+}
+async function applyUpdate() {
+  const st = state.updateStatus;
+  if (!st || !st.has_update) { toast(t("toast_up_to_date"), "info"); return; }
+  const btn = $("#applyUpdateBtn");
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span><span>' + esc(t("installing")) + '</span>';
+  try {
+    const res = await api("/api/update/apply", { method: "POST", body: {} });
+    state.updateStatus = res.status; renderUpdate();
+    toast(res.updated ? t("toast_update_installed") : t("toast_up_to_date"), "ok");
+    if (res.updated && res.status.restart_required) {
+      $("#updRestartNotice").hidden = false;
+      toast(t("toast_update_restarting"), "info");
+      pollForRestart();
+    } else {
+      setTimeout(() => { refreshOverview().catch(() => {}); }, 500);
+    }
+  } catch (err) { toast(errText(err, "err_update_apply_failed"), "err"); renderUpdate(); }
+}
+async function pollForRestart() {
+  if (state.updatePoll) clearInterval(state.updatePoll);
+  let tries = 0;
+  state.updatePoll = setInterval(async () => {
+    tries++;
+    if (tries > 45) { clearInterval(state.updatePoll); state.updatePoll = null; return; }
+    try {
+      const resp = await fetch("/api/session", { credentials: "same-origin" });
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data.authenticated === false) {
+          clearInterval(state.updatePoll); state.updatePoll = null;
+          state.updateStatus = null;
+          showLogin(t("toast_updated_relogin"));
+          updateLoginHint();
+        }
+      }
+    } catch (_) { /* still restarting */ }
+  }, 1500);
+}
+async function saveUpdateSettings(e) {
+  e.preventDefault();
+  const btn = $("#saveUpdateSettingsBtn");
+  const body = { enabled: $("#updEnabled").checked, manifest_url: $("#updManifest").value.trim(), auto_install: $("#updAutoInstall").checked };
+  if (!body.manifest_url && body.enabled) {
+    // 允许保存：仅手动检查；不强制报错
+  }
+  setBusy(btn, true, t("saving"));
+  try {
+    const res = await api("/api/update/settings", { method: "POST", body });
+    state.updateStatus = res.status; renderUpdate(); toast(t("toast_settings_saved"), "ok");
+  } catch (err) { toast(errText(err, "err_save_failed"), "err"); }
+  finally { setBusy(btn, false); }
+}
+
+/* ---------- settings / system ---------- */
+async function loadSystem() {
+  const data = await api("/api/system");
+  state.system = data;
+  if (data.update) { state.updateStatus = data.update; }
+  renderSettings();
+}
+function renderSettings() {
+  $all("[data-i18n]").forEach(el => { if (el.closest("#page-settings")) el.textContent = t(el.dataset.i18n); });
+  $all(".lang-switch button, #settingsLangSeg button").forEach(btn => btn.classList.toggle("active", btn.dataset.setLang === state.lang));
+  applyTheme();
+  const sys = state.system; if (!sys) return;
+  const h = sys.home || {};
+  const kv = [
+    [t("sys_version"), "v" + sys.version],
+    [t("sys_arch"), sys.arch],
+    [t("sys_uptime"), fmtDuration(sys.uptime_secs)],
+    [t("sys_dns"), h.listen + ":" + h.dns_port + " (UDP/TCP)"],
+    [t("sys_panel"), "http://" + h.panel_listen + ":" + h.panel_port],
+    [t("sys_lan"), (h.addresses && h.addresses.length) ? h.addresses.join(", ") : "—"],
+    [t("sys_data_dir"), h.data_dir],
+    [t("sys_config"), h.config_path],
+    [t("sys_settings"), h.settings_path],
+    [t("sys_rules"), t("sys_rules_val", { n: fmtNum(sys.counts && sys.counts.domestic_rules) })],
+    [t("sys_upstreams"), String(sys.counts ? sys.counts.upstreams : "—")],
+    [t("sys_querylog"), (sys.query_log && sys.query_log.enabled) ? t("sys_log_on", { n: fmtNum(sys.query_log.max_entries) }) : t("sys_log_off")],
+    [t("sys_update"), (sys.update && sys.update.enabled) ? (t("sys_upd_on") + " · " + ((sys.update.manifest_url) ? t("sys_upd_configured") : t("sys_upd_unconfigured"))) : t("sys_upd_off")],
+  ];
+  $("#sysInfo").innerHTML = kv.map(([k, v]) => '<div class="kv"><dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd></div>').join("");
+}
+
+/* ---------- config & debug（全平台共用） ---------- */
+function platformDisplay(platform) {
+  const p = String(platform || "").toLowerCase();
+  if (p === "windows") return "Windows";
+  if (p === "openwrt") return "OpenWrt";
+  if (p === "linux") return "Linux";
+  if (p === "macos") return "macOS";
+  return platform || "—";
+}
+function cfgKvHtml(rows) {
+  return rows.map(([k, v]) => '<div class="kv"><dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd></div>').join("");
+}
+function cfgWebUrl(sys) {
+  const h = (sys && sys.home) || {};
+  const port = Number(h.panel_port || 0);
+  if (port && Number(location.port) === port && location.protocol === "http:") return location.origin;
+  let host = String(h.panel_listen || "").trim();
+  if (!host || host === "0.0.0.0" || host === "::" || host === "[::]") host = location.hostname || "127.0.0.1";
+  if (host.includes(":") && !host.startsWith("[")) host = "[" + host + "]";
+  return "http://" + host + ":" + (port || "—");
+}
+function renderConfig() {
+  const sys = state.system;
+  const tab = $("#cfgToml");
+  if (!sys) return;
+  const plat = sys.platform || "linux";
+  const h = sys.home || {};
+  const isWin = plat === "windows";
+  $("#cfgPlatformBadge").textContent = platformDisplay(plat);
+  $("#cfgWebUrl").textContent = cfgWebUrl(sys);
+  $("#cfgRestartBtn").hidden = !isWin;
+  $("#cfgStartSub").textContent = isWin ? t("cfg_start_sub_windows") : t("cfg_start_sub_other");
+  const auto = sys.autostart || { supported: false, enabled: false };
+  const startRows = [
+    [t("cfg_platform"), platformDisplay(plat)],
+    [t("cfg_dns_listen"), (h.listen || "—") + ":" + (h.dns_port || "—") + " · UDP/TCP"],
+    [t("cfg_runtime"), isWin ? t("cfg_runtime_windows") : (plat === "openwrt" ? t("cfg_runtime_openwrt") : t("cfg_runtime_linux"))],
+    [t("cfg_autostart"), auto.supported ? (auto.enabled ? t("cfg_autostart_on") : t("cfg_autostart_off")) : t("cfg_autostart_managed")],
+  ];
+  $("#cfgStartKv").innerHTML = cfgKvHtml(startRows);
+  $("#cfgAutoRow").hidden = !auto.supported;
+  $("#cfgAutoHelp").textContent = t("cfg_autostart_help");
+  const cb = $("#cfgAutostart");
+  if (cb && !cb.dataset.busy) { cb.disabled = false; cb.checked = !!auto.enabled; }
+  $("#cfgPortNote").textContent = isWin ? t("cfg_win_port_note") : t("cfg_other_port_note");
+
+  const ql = sys.query_log || {};
+  const upd = sys.update || {};
+  const diagRows = [
+    [t("cfg_diag_version"), "v" + (sys.version || "—")],
+    [t("cfg_diag_arch"), sys.arch || "—"],
+    [t("cfg_diag_uptime"), fmtDuration(sys.uptime_secs)],
+    [t("cfg_diag_upstreams"), String(sys.counts && sys.counts.upstreams !== undefined ? sys.counts.upstreams : "—")],
+    [t("cfg_diag_rules"), t("sys_rules_val", { n: fmtNum(sys.counts && sys.counts.domestic_rules) })],
+    [t("cfg_diag_querylog"), ql.enabled ? t("sys_log_on", { n: fmtNum(ql.max_entries) }) : t("sys_log_off")],
+    [t("cfg_diag_update"), upd.enabled ? (t("sys_upd_on") + " · " + (upd.manifest_url ? t("sys_upd_configured") : t("sys_upd_unconfigured"))) : t("sys_upd_off")],
+    [t("cfg_diag_config"), h.config_path || "—"],
+  ];
+  $("#cfgDiagKv").innerHTML = cfgKvHtml(diagRows);
+
+  const logs = state.logs;
+  const lines = (logs && logs.lines) || [];
+  $("#cfgLogs").textContent = lines.length ? lines.join("\n") : t("cfg_logs_empty");
+  $("#cfgLogsMeta").textContent = logs ? t("cfg_logs_meta", { n: lines.length, source: logs.source || "memory-ring" }) : "";
+
+  if (state.config) {
+    $("#cfgConfigPath").textContent = state.config.config_path || h.config_path || "";
+    if (tab && !state.configDirty) tab.value = state.config.content || "";
+  } else if (tab && !tab.value) {
+    tab.value = t("cfg_config_loading");
+  }
+  const notice = $("#cfgRestartNotice");
+  const fields = state.configNeedsRestart || [];
+  if (fields.length) {
+    notice.hidden = false;
+    notice.innerHTML = '<b>!</b><span>' + esc(t("cfg_config_restart_fields", { fields: fields.join(", ") })) + '</span>';
+  } else {
+    notice.hidden = true;
+    notice.innerHTML = "";
+  }
+}
+async function loadConfigPage(opts) {
+  opts = opts || {};
+  const wantConfig = opts.fetchConfig !== false;
+  const results = await Promise.all([
+    api("/api/system"),
+    api("/api/logs?lines=300"),
+    wantConfig ? api("/api/config") : Promise.resolve(state.config),
+  ]);
+  state.system = results[0];
+  if (state.system.update) state.updateStatus = state.system.update;
+  state.logs = results[1];
+  if (wantConfig && results[2]) {
+    state.config = results[2];
+    state.configLoaded = true;
+    state.configDirty = false;
+    if (opts.resetNotice) state.configNeedsRestart = [];
+  }
+  renderConfig();
+}
+async function refreshConfigLogs() {
+  const btn = $("#cfgLogsRefresh");
+  setBusy(btn, true, t("loading"));
+  try {
+    state.logs = await api("/api/logs?lines=300");
+    renderConfig();
+  } catch (err) { toast(errText(err), "err"); }
+  finally { setBusy(btn, false); }
+}
+async function copyPlainText(text, okMsg) {
+  if (!text) return;
+  let done = false;
+  try { await navigator.clipboard.writeText(text); done = true; } catch (_) {}
+  if (!done) {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { done = document.execCommand("copy"); } catch (_) {}
+    ta.remove();
+  }
+  if (done) toast(okMsg || t("cfg_copy_done"), "ok");
+  else toast(t("err_unknown"), "err");
+}
+async function onAutostartChange() {
+  const cb = $("#cfgAutostart");
+  if (!cb) return;
+  const desired = !!cb.checked;
+  cb.dataset.busy = "1";
+  cb.disabled = true;
+  try {
+    const res = await api("/api/system/autostart", { method: "POST", body: { enabled: desired } });
+    if (state.system) state.system.autostart = res.autostart;
+    toast(t(desired ? "cfg_autostart_saved_on" : "cfg_autostart_saved_off"), "ok");
+  } catch (err) {
+    cb.checked = !desired;
+    toast(errText(err), "err");
+  } finally {
+    delete cb.dataset.busy;
+    cb.disabled = false;
+    renderConfig();
+  }
+}
+function restartServiceFromWeb() {
+  openConfirmModal(t("cfg_restart_confirm_title"), t("cfg_restart_confirm_body"), t("cfg_restart"), true, async () => {
+    const btn = $("#cfgRestartBtn");
+    setBusy(btn, true, t("cfg_restarting"));
+    try {
+      await api("/api/system/restart", { method: "POST", body: {} });
+      closeModal();
+      toast(t("cfg_restart_queued"), "ok");
+      setTimeout(() => location.reload(), 3200);
+    } catch (err) {
+      closeModal();
+      setBusy(btn, false);
+      toast(errText(err), "err");
+    }
+  });
+}
+async function saveConfigFromEditor() {
+  const btn = $("#cfgConfigSave");
+  const tab = $("#cfgToml");
+  const errBox = $("#cfgConfigError");
+  const content = tab.value;
+  errBox.hidden = true; errBox.innerHTML = "";
+  if (!content.trim()) { toast(t("err_config_empty"), "err"); return; }
+  setBusy(btn, true, t("saving"));
+  try {
+    const res = await api("/api/config", { method: "POST", body: { content } });
+    state.config = Object.assign({}, state.config || {}, { content });
+    state.configDirty = false;
+    state.configNeedsRestart = res.restart_required ? (res.restart_required_fields || []) : [];
+    renderConfig();
+    toast(res.restart_required ? t("cfg_config_saved_restart") : t("cfg_config_saved"), "ok");
+    setTimeout(() => {
+      if (state.page === "config" && !state.configDirty) loadConfigPage({ fetchConfig: false }).catch(() => {});
+    }, 2800);
+  } catch (err) {
+    const code = err && err.data && err.data.code;
+    const msg = (err && err.data && err.data.error) || errText(err);
+    const shown = (code && t("err_" + code) !== "err_" + code) && code !== "config_invalid" ? t("err_" + code) : msg;
+    errBox.innerHTML = '<b>!</b><span>' + esc(shown) + '</span>';
+    errBox.hidden = false;
+    toast(t("err_config_invalid"), "err");
+  } finally {
+    setBusy(btn, false);
+  }
+}
+async function reloadConfigFromDisk() {
+  const btn = $("#cfgConfigReload");
+  const run = async () => {
+    setBusy(btn, true, t("loading"));
+    try {
+      const cfg = await api("/api/config");
+      state.config = cfg;
+      state.configLoaded = true;
+      state.configDirty = false;
+      state.configNeedsRestart = [];
+      const errBox = $("#cfgConfigError");
+      errBox.hidden = true; errBox.innerHTML = "";
+      renderConfig();
+      toast(t("cfg_config_reloaded"), "ok");
+    } catch (err) { toast(errText(err), "err"); }
+    finally { setBusy(btn, false); }
+  };
+  if (state.configDirty) {
+    openConfirmModal(t("cfg_config_discard_title"), t("cfg_config_discard_body"), t("cfg_reload_file"), false, async () => {
+      closeModal();
+      await run();
+    });
+  } else {
+    await run();
+  }
+}
+
+async function changePassword(e) {
+  e.preventDefault();
+  const cur = $("#pwCurrent").value, nw = $("#pwNew").value, cf = $("#pwConfirm").value;
+  const msg = $("#pwMessage");
+  const fail = (key, text) => { msg.textContent = text || t(key); msg.hidden = false; };
+  if (nw.length < 6) return fail("pw_min_err");
+  if (nw !== cf) return fail("pw_match_err");
+  if (nw === cur) return fail("pw_same_err");
+  const btn = $("#pwSubmit");
+  setBusy(btn, true, t("saving_pw"));
+  try {
+    await api("/api/password", { method: "POST", body: { current_password: cur, new_password: nw } });
+    msg.hidden = true;
+    $("#pwCurrent").value = ""; $("#pwNew").value = ""; $("#pwConfirm").value = "";
+    state.defaultMustChange = false;
+    if (state.session) state.session.must_change_password = false;
+    $("#pwBanner").hidden = true;
+    toast(t("toast_pw_changed"), "ok");
+  } catch (err) {
+    const code = err && err.data && err.data.code;
+    if (code === "current_password_invalid") fail("pw_current_err");
+    else if (code === "invalid_new_password") fail("err_invalid_new_password");
+    else if (code === "same_password") fail("pw_same_err");
+    else fail(null, errText(err));
+  } finally { setBusy(btn, false); }
+}
+
+/* ---------- events ---------- */
+function bindEvents() {
+  // language
+  document.addEventListener("click", e => {
+    const langBtn = e.target.closest("[data-set-lang]");
+    if (langBtn) { setLang(langBtn.dataset.setLang); return; }
+    const themeOpt = e.target.closest("[data-theme-opt]");
+    if (themeOpt) { setTheme(themeOpt.dataset.themeOpt); return; }
+    const jump = e.target.closest("[data-jump]");
+    if (jump) { switchPage(jump.dataset.jump); return; }
+    const copy = e.target.closest("[data-copy]");
+    if (copy) { copyText(copy.dataset.copy); return; }
+    const pageBtn = e.target.closest("#sideNav .nav-item");
+    if (pageBtn) { switchPage(pageBtn.dataset.page); return; }
+    const qRow = e.target.closest("tr.q-row");
+    if (qRow) {
+      const id = Number(qRow.dataset.qid);
+      const detail = document.querySelector('tr.q-detail[data-qdetail="' + id + '"]');
+      if (detail) {
+        const willOpen = detail.hidden;
+        detail.hidden = !willOpen;
+        qRow.classList.toggle("expanded", willOpen);
+        if (willOpen) state.expanded.add(id); else state.expanded.delete(id);
+      }
+      return;
+    }
+  });
+  for (const id of ["themeBtn", "loginThemeBtn"]) {
+    const btn = document.getElementById(id);
+    if (btn) btn.addEventListener("click", () => {
+      const effective = document.documentElement.getAttribute("data-theme");
+      setTheme(effective === "dark" ? "light" : "dark");
+    });
+  }
+  if (window.matchMedia) {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    if (mq.addEventListener) mq.addEventListener("change", () => { if (state.theme === "auto") applyTheme(); });
+  }
+  // login
+  $("#loginEye").addEventListener("click", () => {
+    const p = $("#loginPass"); p.type = p.type === "password" ? "text" : "password";
+  });
+  $("#loginForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const box = $("#loginError"); box.hidden = true;
+    const btn = $("#loginSubmit");
+    const username = $("#loginUser").value.trim(), password = $("#loginPass").value;
+    setBusy(btn, true, t("logging_in"));
+    try {
+      const res = await api("/api/login", { method: "POST", body: { username, password } });
+      state.session = { username: res.username, must_change_password: !!res.must_change_password };
+      state.defaultMustChange = !!res.must_change_password;
+      showApp();
+      setBusy(btn, false);
+      await refreshOverview().catch(() => {});
+      await switchPage("dashboard");
+    } catch (err) {
+      setBusy(btn, false);
+      box.textContent = errText(err, "err_invalid_credentials");
+      box.hidden = false;
+    }
+  });
+  $("#logoutBtn").addEventListener("click", async () => {
+    try { await api("/api/logout", { method: "POST", body: {} }); } catch (_) {}
+    toast(t("toast_logged_out"), "info");
+    showLogin();
+  });
+  // dashboard copy + periodic security
+  // queries filters
+  let qTimer = null;
+  const debounceLoad = () => { clearTimeout(qTimer); qTimer = setTimeout(() => { loadQueries().catch(err => { if (err.status !== 401) toast(errText(err), "err"); }); }, 280); };
+  ["qSearch", "qClient"].forEach(id => document.getElementById(id).addEventListener("input", debounceLoad));
+  ["qType", "qRcode", "qSource"].forEach(id => document.getElementById(id).addEventListener("change", () => loadQueries().catch(err => { if (err.status !== 401) toast(errText(err), "err"); })));
+  $("#qRefresh").addEventListener("click", () => loadQueries().catch(err => { if (err.status !== 401) toast(errText(err), "err"); }));
+  $("#qAuto").addEventListener("change", e => { state.qAuto = e.target.checked; });
+  // upstream buttons
+  $("#addUpstreamBtn").addEventListener("click", () => openUpstreamModal(null));
+  $("#resetUpstreamsBtn").addEventListener("click", () => {
+    openConfirmModal(t("up_reset_title"), t("up_reset_body"), t("confirm"), false, async () => {
+      try {
+        const res = await api("/api/upstreams/reset", { method: "POST", body: {} });
+        state.upstreamsData = res; closeModal(); renderUpstreams(); toast(t("toast_reset"), "ok");
+        setTimeout(() => { loadUpstreams(true).catch(() => {}); }, 2600);
+      } catch (err) { closeModal(); toast(errText(err), "err"); }
+    });
+  });
+  document.addEventListener("click", e => {
+    const btn = e.target.closest("[data-up-action]");
+    if (!btn) return;
+    const id = btn.dataset.upId, action = btn.dataset.upAction;
+    const data = state.upstreamsData; if (!data) return;
+    const u = (data.upstreams || []).find(x => x.id === id); if (!u) return;
+    if (action === "edit") openUpstreamModal(u);
+    else if (action === "test") testExistingUpstream(u);
+    else if (action === "delete") {
+      openConfirmModal(t("up_delete_title"), t("up_delete_body", { addr: u.address }), t("up_delete"), true, async () => { await deleteUpstream(id); });
+    }
+  });
+  // update
+  $("#checkUpdateBtn").addEventListener("click", checkUpdate);
+  $("#applyUpdateBtn").addEventListener("click", applyUpdate);
+  // config & debug page
+  const cfgRestartBtn = $("#cfgRestartBtn");
+  if (cfgRestartBtn) cfgRestartBtn.addEventListener("click", restartServiceFromWeb);
+  const cfgAutostart = $("#cfgAutostart");
+  if (cfgAutostart) cfgAutostart.addEventListener("change", onAutostartChange);
+  const cfgToml = $("#cfgToml");
+  if (cfgToml) cfgToml.addEventListener("input", () => { state.configDirty = true; });
+  const cfgLogsRefresh = $("#cfgLogsRefresh");
+  if (cfgLogsRefresh) cfgLogsRefresh.addEventListener("click", refreshConfigLogs);
+  const cfgLogsCopy = $("#cfgLogsCopy");
+  if (cfgLogsCopy) cfgLogsCopy.addEventListener("click", () => copyPlainText(((state.logs && state.logs.lines) || []).join("\n"), t("cfg_copy_done")));
+  const cfgDiagCopy = $("#cfgDiagCopy");
+  if (cfgDiagCopy) cfgDiagCopy.addEventListener("click", () => copyPlainText(JSON.stringify(state.system || {}, null, 2), t("cfg_copy_done")));
+  const cfgConfigSave = $("#cfgConfigSave");
+  if (cfgConfigSave) cfgConfigSave.addEventListener("click", saveConfigFromEditor);
+  const cfgConfigReload = $("#cfgConfigReload");
+  if (cfgConfigReload) cfgConfigReload.addEventListener("click", reloadConfigFromDisk);
+  $("#updateSettingsForm").addEventListener("submit", saveUpdateSettings);
+  // settings
+  $("#passwordForm").addEventListener("submit", changePassword);
+  // modal escape
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && state.modalOpen) closeModal(); });
+  // resize charts
+  let rTimer = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(rTimer);
+    rTimer = setTimeout(() => { if (state.session && state.page === "dashboard" && state.overview) renderDashboard(); }, 160);
+  });
+}
+function startPolling() {
+  setInterval(() => {
+    if (!state.session || document.hidden) return;
+    if (state.page === "dashboard" && !state.modalOpen) refreshOverview().catch(() => {});
+    if (state.page === "upstreams" && !state.modalOpen) loadUpstreams(true).catch(() => {});
+    if (state.page === "settings") { loadSystem().catch(() => {}); }
+  }, 5000);
+  setInterval(() => {
+    if (!state.session || document.hidden) return;
+    if (state.page === "queries" && state.qAuto && !state.modalOpen) {
+      // 用户正在输入时跳过，避免打断
+      const active = document.activeElement;
+      if (active && (active.id === "qSearch" || active.id === "qClient")) return;
+      loadQueries().catch(() => {});
+    }
+  }, 3000);
+  setInterval(() => {
+    if (!state.session || document.hidden) return;
+    if (state.page === "update" && !state.updatePoll && !state.modalOpen) {
+      if (!state.updateStatus || state.updateStatus.checking || state.updateStatus.applying) return;
+      // 低频同步状态即可（避免覆盖用户正在编辑的清单输入框）
+      api("/api/update").then(res => {
+        const prev = JSON.stringify(state.updateStatus);
+        state.updateStatus = res.status;
+        if (res.platform) state.updatePlatform = res.platform;
+        if (JSON.stringify(res.status) !== prev) renderUpdate();
+      }).catch(() => {});
+    }
+  }, 12000);
+}
+
+/* ---------- boot ---------- */
+async function boot() {
+  // 初始语言/主题：localStorage > 系统语言 > 服务端默认
+  const savedLang = localStorage.getItem("nsgg_home_lang");
+  if (savedLang && I18N[savedLang]) state.lang = savedLang;
+  else {
+    const nav = (navigator.language || "zh-CN").toLowerCase();
+    state.lang = nav.startsWith("zh") ? "zh-CN" : "en";
+  }
+  state.theme = localStorage.getItem("nsgg_home_theme") || "auto";
+  bindEvents();
+  applyTheme();
+  try {
+    const sess = await api("/api/session");
+    if (!savedLang && sess.default_language && I18N[sess.default_language]) {
+      // 浏览器未保存过语言偏好时，以服务端 home.language 默认值为准
+      state.lang = sess.default_language;
+    }
+    state.defaultMustChange = !!sess.must_change_password;
+    if (sess.authenticated) {
+      state.session = { username: sess.username, must_change_password: !!sess.must_change_password };
+      state.version = sess.version;
+      applyI18nStatic();
+      showApp();
+      await refreshOverview().catch(() => {});
+      await switchPage("dashboard");
+    } else {
+      applyI18nStatic();
+      updateLoginHint();
+      showLogin();
+    }
+  } catch (err) {
+    applyI18nStatic();
+    showLogin(errText(err));
+  }
+  startPolling();
+}
+document.addEventListener("DOMContentLoaded", boot);
+</script>
+</body>
+</html>

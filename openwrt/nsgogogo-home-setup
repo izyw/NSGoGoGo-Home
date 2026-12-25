@@ -1,0 +1,140 @@
+#!/bin/sh
+# NSGoGoGo Home OpenWrt 集成脚本：配置 dnsmasq 将 DNS 转发给本程序，并还原真实客户端 IP。
+#
+# 用法：
+#   nsgogogo-home-setup apply    备份现有 dnsmasq 配置并应用转发（安装/升级时自动调用）
+#   nsgogogo-home-setup revert   恢复安装前的 dnsmasq 配置（卸载时自动调用）
+#   nsgogogo-home-setup status   查看当前转发/ECS/服务状态
+#
+# 说明：
+#   - dnsmasq 继续监听局域网 53 并处理 DHCP 与本地主机名；上游统一指向 127.0.0.1#<dns_port>。
+#   - 如果本机 dnsmasq 支持 addsubnet 选项（OpenWrt 24.10+），通过 UCI 设置 addsubnet=32,128；
+#     否则向 /etc/dnsmasq.conf 追加 add-subnet=32,128（dnsmasq 2.56+ 支持）。
+#   - 原配置备份到 /etc/nsgogogo-home/backup/，revert 时原样恢复。
+
+CONF=/etc/nsgogogo-home/config.toml
+BACKUP=/etc/nsgogogo-home/backup
+INIT=/etc/init.d/nsgogogo-home
+DNSMASQ_INIT=/etc/init.d/dnsmasq
+DNSMASQ_CONF=/etc/dnsmasq.conf
+
+log() { echo "[nsgogogo-home-setup] $*"; }
+warn() { echo "[nsgogogo-home-setup] 警告: $*" >&2; }
+
+config_dns_port() {
+	port="$(sed -n 's/^[[:space:]]*dns_port[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$CONF" 2>/dev/null | head -n 1)"
+	[ -n "$port" ] && echo "$port" || echo 5335
+}
+
+uci_dnsmasq_ready() {
+	command -v uci >/dev/null 2>&1 && uci -q get dhcp.@dnsmasq[0] >/dev/null 2>&1
+}
+
+backup_original() {
+	mkdir -p "$BACKUP"
+	if [ ! -f "$BACKUP/dhcp.config" ] && [ -f /etc/config/dhcp ]; then
+		cp /etc/config/dhcp "$BACKUP/dhcp.config"
+	fi
+	if [ ! -f "$BACKUP/state" ]; then
+		if [ -f "$DNSMASQ_CONF" ]; then
+			cp "$DNSMASQ_CONF" "$BACKUP/dnsmasq.conf"
+			echo "conf_existed=yes" > "$BACKUP/state"
+		else
+			echo "conf_existed=no" > "$BACKUP/state"
+		fi
+	fi
+}
+
+apply() {
+	port="$(config_dns_port)"
+	mkdir -p /etc/nsgogogo-home/data
+	chmod 750 /etc/nsgogogo-home/data 2>/dev/null || true
+
+	# 1) 启动本程序
+	if [ -x "$INIT" ]; then
+		"$INIT" enable 2>/dev/null || true
+		"$INIT" restart 2>/dev/null || "$INIT" start 2>/dev/null || true
+	fi
+
+	# 2) dnsmasq 转发
+	if uci_dnsmasq_ready; then
+		backup_original
+		uci -q delete dhcp.@dnsmasq[0].server || true
+		uci add_list dhcp.@dnsmasq[0].server="127.0.0.1#$port"
+		uci set dhcp.@dnsmasq[0].noresolv='1'
+		if grep -q 'addsubnet' "$DNSMASQ_INIT" 2>/dev/null; then
+			# OpenWrt 较新版本原生支持 addsubnet
+			uci set dhcp.@dnsmasq[0].addsubnet='32,128'
+		else
+			touch "$DNSMASQ_CONF"
+			if ! grep -q '^[[:space:]]*add-subnet=' "$DNSMASQ_CONF" 2>/dev/null; then
+				printf '\n# NSGoGoGo Home: pass client subnet (ECS) to local resolver for real client IP\nadd-subnet=32,128\n' >> "$DNSMASQ_CONF"
+			fi
+		fi
+		uci commit dhcp
+		if [ -x "$DNSMASQ_INIT" ]; then
+			"$DNSMASQ_INIT" restart 2>/dev/null || warning_dnsmasq_restart
+		else
+			warn "未找到 $DNSMASQ_INIT，请手动重启 dnsmasq"
+		fi
+		log "dnsmasq 已配置：所有上游 DNS 转发到 127.0.0.1#$port，并附带客户端 ECS（add-subnet=32,128）"
+		log "查询日志与统计中的客户端 IP 将由 ECS 还原为真实局域网 IP"
+	else
+		warn "未检测到可用的 OpenWrt UCI dnsmasq 配置；程序已在 127.0.0.1:$port 提供 DNS，请手动让 dnsmasq 转发到该端口"
+	fi
+}
+
+warning_dnsmasq_restart() {
+	warn "dnsmasq 重启失败，请执行 /etc/init.d/dnsmasq restart 并查看日志"
+}
+
+revert() {
+	if [ -f "$BACKUP/dhcp.config" ]; then
+		cp "$BACKUP/dhcp.config" /etc/config/dhcp
+		rm -f "$BACKUP/dhcp.config"
+	fi
+	if [ -f "$BACKUP/state" ]; then
+		if grep -q '^conf_existed=yes$' "$BACKUP/state" && [ -f "$BACKUP/dnsmasq.conf" ]; then
+			cp "$BACKUP/dnsmasq.conf" "$DNSMASQ_CONF"
+		elif grep -q '^conf_existed=no$' "$BACKUP/state" && [ -f "$DNSMASQ_CONF" ]; then
+			# 仅移除我们追加的 add-subnet 行；文件若为空则删除
+			grep -v '^[[:space:]]*add-subnet=32,128[[:space:]]*$' "$DNSMASQ_CONF" > "$DNSMASQ_CONF.nsgogogo.tmp" 2>/dev/null || true
+			if [ -f "$DNSMASQ_CONF.nsgogogo.tmp" ]; then
+				mv "$DNSMASQ_CONF.nsgogogo.tmp" "$DNSMASQ_CONF"
+			fi
+		fi
+		rm -f "$BACKUP/state" "$BACKUP/dnsmasq.conf"
+	fi
+	rmdir "$BACKUP" 2>/dev/null || true
+	if [ -x "$DNSMASQ_INIT" ]; then
+		"$DNSMASQ_INIT" restart 2>/dev/null || true
+	fi
+	log "已恢复安装前的 dnsmasq 配置"
+}
+
+status() {
+	port="$(config_dns_port)"
+	echo "配置文件: $CONF（DNS 端口 $port）"
+	if [ -x "$INIT" ]; then
+		"$INIT" status 2>/dev/null || echo "服务: 未运行"
+	else
+		echo "服务: 未找到 $INIT"
+	fi
+	if uci_dnsmasq_ready; then
+		echo "dnsmasq server: $(uci -q get dhcp.@dnsmasq[0].server 2>/dev/null || echo '(空)')"
+		echo "dnsmasq noresolv: $(uci -q get dhcp.@dnsmasq[0].noresolv 2>/dev/null || echo '(未设置)')"
+		echo "dnsmasq addsubnet: $(uci -q get dhcp.@dnsmasq[0].addsubnet 2>/dev/null || echo '(未设置)')"
+	fi
+	if [ -f "$DNSMASQ_CONF" ]; then
+		echo "/etc/dnsmasq.conf add-subnet: $(grep -c '^[[:space:]]*add-subnet=' "$DNSMASQ_CONF" 2>/dev/null || echo 0)"
+	fi
+	[ -d "$BACKUP" ] && echo "备份: $BACKUP（存在）" || echo "备份: 无（尚未应用或已恢复）"
+}
+
+case "${1:-status}" in
+	apply) apply ;;
+	revert) revert ;;
+	status) status ;;
+	*) echo "用法: $0 {apply|revert|status}" >&2; exit 1 ;;
+esac
+exit 0

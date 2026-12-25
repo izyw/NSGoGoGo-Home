@@ -1,0 +1,93 @@
+# Windows 版（x64）：小型启动窗口 + 全网页管理
+
+## 目标与形态（0.2.1）
+
+Windows 版不提供传统“软件主界面”，只保留：
+
+1. **小型原生启动窗口**（Win32，520×356，逻辑像素，高 DPI 自动缩放）：
+   - 绿色/红色状态：`● 服务运行中` / `● 正在启动服务…` / `● 服务已停止（退出码 N）`；
+   - 网页管理地址（只读输入框，可复制）与“打开网页”按钮；
+   - 网页端口输入框（默认 **3000**，被占用自动顺延）与“应用”按钮；
+   - “开机自启（登录 Windows 后自动启动）”复选框；
+   - “重启服务”按钮；
+   - 底部说明：所有 DNS、上游、缓存、ECS、日志、调试与完整配置都在网页中完成。
+2. **后台隐藏子进程**（同一个 exe，`--server --managed --config <config.toml>`，`CREATE_NO_WINDOW`，stdout/stderr 追加到 `logs\server.log`）：
+   - 由启动窗口用 stdin 管道管理生命周期；关闭窗口/重启时先关 stdin → 子进程优雅退出并保存缓存快照；
+   - 网页内“重启服务”由子进程退出码 **75** 通知启动窗口重新拉起；
+   - 同一个 exe 带 `--check` 可作为配置校验工具（Windows GUI 子系统下可从重定向或日志查看输出）。
+
+**不提供独立软件界面**：DNS 监听、上游管理、缓存、ECS、ACL、分流、hosts、查询日志、自动更新（Linux/OpenWrt）以及调试日志/配置编辑全部在网页“配置与调试”页完成。Windows 的“网页端口 + 开机自启”由小窗口管理（网页只读展示并隐藏不可用项），避免端口冲突与无管理员权限问题。
+
+## 默认路径与端口
+
+| 项目 | 默认值 |
+| --- | --- |
+| 配置/数据根目录 | `%LOCALAPPDATA%\NSGoGoGo Home\`（无需管理员写权限） |
+| 配置文件 | `%LOCALAPPDATA%\NSGoGoGo Home\config.toml`（首次启动自动生成） |
+| 数据目录 | `%LOCALAPPDATA%\NSGoGoGo Home\data\`（`admin.json`、`home-settings.json`、`cache.bin`） |
+| 日志 | `%LOCALAPPDATA%\NSGoGoGo Home\logs\server.log`；启动器诊断 `logs\launcher.log` |
+| 网页管理面板 | `http://127.0.0.1:3000`，**只监听 127.0.0.1**；3000 被占用则从 3000 起向后找第一个可用端口（3001、3002…），并把实际端口写回 `[home].panel_port`，`panel_listen` 固定 `127.0.0.1` |
+| 局域网 DNS | `0.0.0.0:53`（UDP/TCP，`[home].listen` / `dns_port`），网页内可改（需重启；配置校验拒绝 DNS 与网页端口相同） |
+| 管理员 | 首次登录 `admin` / `admin`，首次登录强制改密（`admin.json` 仅当前用户目录） |
+
+端口顺延在启动器 `ensure_config_and_port()` / 修改端口时执行：从目标端口起尝试 `TcpListener::bind(127.0.0.1:port)`，跳过与 DNS 端口相同的值；实际端口写入配置 `[home].panel_port` 后重启子进程。网页“完整配置”编辑器在 Windows 上拒绝修改 `home.panel_listen` / `home.panel_port`（错误码 `panel_managed_by_window`），提示到小窗口修改。
+
+开机自启：写入当前用户 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`（值 `NSGoGoGoHome` = `"<exe>" --config "<config>"`），登录 Windows 后自动启动小窗口，无需管理员权限；网页 `/api/system/autostart` 与启动窗口复选框共用同一实现（`src/autostart.rs`），调用 `reg.exe` 时 `CREATE_NO_WINDOW` 避免闪黑框。不支持系统级“未登录前”服务；个人桌面场景按登录自启实现。
+
+## Windows 数据面
+
+- **UDP**：`spawn_portable_udp_workers`（`src/home_dns.rs`）：每条线程一个阻塞 `std::net::UdpSocket::recv_from` 循环，复用 64 KiB 收包缓冲与回复缓冲；命中缓存走 `resolver.fast_udp_reply_into` 直接 `send_to`；慢路径交 Tokio `RequestCapture::handle_udp_to_bytes` 后从同一 socket 回包。Windows 默认启用；Linux/OpenWrt 默认仍用共享 socket + `recvmmsg/sendmmsg`。Linux 可设 `NSGG_PORTABLE_UDP=1` 强制走同一份代码做回归（0.2.1 已实测）。
+- **TCP**：与 Linux 相同的 `TcpListener::accept` + 每连接阻塞线程 + `TCP_NODELAY` + wire 快路径（0.2.1 在 Wine 下验证 release 版 53 端口 TCP 查询正常）。
+- **缓存**：与 0.2.0 相同的 wire-only 存储 + 惰性解码/日志；`persist_path` 默认 `data\cache.bin`；子进程优雅退出时保存、启动加载（Wine 实测 `cache snapshot loaded loaded=1`）。
+- **日志**：`logbuf::LogWriter` 同时写 stdout（启动器重定向到 `server.log`）与 384 KiB/1500 行内存环形缓冲；网页“实时日志”读取缓冲，全部平台共用。
+
+## 跨平台与打包
+
+- `Cargo.toml` 仅在 `cfg(windows)` 引入 `windows-sys 0.61`（Win32 GUI/Shell/GDI/HiDpi/Threading/Security 特性）；Linux/OpenWrt 构建不拉入该依赖。
+- Release 构建根属性：`#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]`（Release 为 Windows GUI 子系统，无控制台窗口）。
+- 构建/打包命令：
+
+```bash
+cd /root/.hermes/workspace/NSGoGoGo-Home
+CARGO_TARGET_DIR=/root/.hermes/workspace/NSGoGoGo/target CARGO_NET_OFFLINE=true ./scripts/build-windows.sh
+# 产物:
+#   dist/NSGoGoGo-Home-<ver>-windows-x86_64.zip (+ .sha256)
+#   dist/NSGoGoGo-Home-<ver>-windows-x86_64.json
+# zip 内: NSGoGoGo-Home.exe / install-windows.cmd / install-windows.ps1 / README-Windows.txt / LICENSE.txt
+```
+
+- 安装：`install-windows.cmd` 调用同目录 PowerShell 脚本，把 exe 复制到 `%LOCALAPPDATA%\Programs\NSGoGoGo Home\`、创建开始菜单快捷方式并启动小窗口；不写 Program Files/HKLM，无需管理员。也可直接双击 exe 便携运行。
+- Windows 版**暂不提供网页自动更新**：`Config::parse_str` 在 Windows 上强制关闭 `[update].enabled/auto_install`（日志 WARN）；`/api/update/check|apply|settings` 返回 `unsupported`，更新页显示手动下载新版 zip 覆盖 exe 的说明（配置/数据在 LocalAppData 不受影响）。
+- 首次启动若 Windows 防火墙弹窗，请允许“专用网络”；局域网其他设备需能访问本机 UDP/TCP 53。
+
+## 0.2.1 实测记录（Wine 10 + qemu-x86_64，Debian 13 arm64）
+
+测试机没有物理 Windows；在 Linux 上使用 **Wine 10 (amd64) + qemu-x86_64 binfmt + Xvfb** 运行真实 Windows PE 发布构建，完成了端到端验证。Wine 前缀无微软雅黑，窗口截图里中文显示为方框（缺字），真实 Windows 10/11 自带 Microsoft YaHei UI；布局/坐标/控件行为可验证，字体渲染需在真机确认。
+
+已实测：
+
+- PE：`Subsystem 00000002 (Windows GUI)`，11 MB；release `--server --check --config C:\test\config.toml` 退出 0，输出有效配置摘要（含“Windows 版暂不支持自动更新”提示）。
+- 首次启动（先占用 127.0.0.1:3000）：启动器在 Wine 的 `%LOCALAPPDATA%\NSGoGoGo Home\` 生成 `config.toml`（`panel_port = 3001`、`panel_listen = "127.0.0.1"`、Windows 转义 `data_dir`/`persist_path`），启动窗口标题 `NSGoGoGo Home`，`xwininfo` 520×356；子进程监听 `0.0.0.0:53` UDP/TCP 与 `127.0.0.1:3001`，`server.log` 记录 `portable_udp=true`。
+- 网页/API（3001）：登录成功；`/api/system` 返回 `platform=windows`、`panel_managed_by_launcher=true`、`autostart{mechanism:"hkcu-run",supported:true}`；`/api/logs` 返回日志环（含启动与 portable UDP 行）；`/api/config` 可读且含 3001/127.0.0.1。
+- 配置保存：追加注释保存成功且 `restart_required=false`；改 `panel_port=3010` 被拒 `panel_managed_by_window`；写坏 TOML 被拒 `config_invalid`；恢复原配置成功。
+- DNS：Windows 构建的 UDP 53 首次 `baidu.com` NOERROR 4 答案（qemu 下 127.8 ms），缓存命中 4.9 ms、91 B；TCP 首次 25.8 ms NOERROR 4 答案。
+- 开机自启：小窗口点击复选框 → `launcher.log`: `autostart set(true) ok`，`/api/system` 显示 `enabled=true`；再次点击 → `autostart set(false) ok`、`enabled=false`。此前还验证了 API 开关读写。
+- 网页“重启服务”：`/api/system/restart` 后子进程优雅退出（日志“收到退出信号，正在保存缓存快照并退出”）、重启加载 `cache snapshot loaded loaded=1`、新进程监听 3001，旧会话失效需重新登录；启动器在 ~1.5 s 内拉起新子进程。
+- **小窗口实际改端口**：xdotool 点击端口输入框输入 3002 并点“应用” → `launcher.log` 依次 `apply port: desired=3002 old_port=3001 … picked=3002`、`config written, restarting child`、`started child pid=… port=3002`，配置写为 3002，监听切换到 3002；随后输入被占用的 3000 → `picked=3001`，配置/监听回到 3001，符合“默认 3000，占用自动顺延”。
+- 退出/停止：启动器停止子进程通过关闭 stdin 触发优雅退出；网页重启路径已验证快照保存。
+
+未在物理 Windows 上验证/已知限制：
+
+- 真实 Windows 的字体/DPI（逻辑缩放按 `GetDpiForSystem/96` 处理，Wine 下 96 DPI）、Windows 防火墙弹窗、UAC/杀软提示、真实网卡多 IP、Windows 休眠/关机时的缓存快照（未处理 WM_QUERYENDSESSION）。
+- Wine 中 `xdotool windowclose` 不会产生 Win32 WM_CLOSE 确认框；小窗口“关闭确认（是否退出并停止 DNS）”逻辑经代码检查，未在 Wine 触发。
+- 网页内 Windows 自动更新未实现（按设计禁用）。
+- 无代码签名；SmartScreen 可能提示未知发布者，需“更多信息→仍要运行”。
+
+## 关键文件
+
+- `src/windows_app.rs`：Win32 启动窗口、配置/端口顺延与写回、子进程 stdin 生命周期、退出码 75 重启、HKCU 自启开关（调用 `autostart`）。
+- `src/autostart.rs`：`platform()`/`status()`/`set()`，Windows reg.exe 实现与命令行生成（非 Windows 返回 unsupported）。
+- `src/logbuf.rs`：内存日志环形缓冲 + `LogWriter`；所有平台共用。
+- `src/config.rs`：Windows 默认配置模板/路径、`update_home_panel_toml`、`pick_available_port`、Windows 禁用自动更新、纯函数单测。
+- `src/home_panel.rs` + `assets/home.html`：统一“配置与调试”页（见 `docs/unified-config-panel.md`）。
+- `windows/` 安装脚本/说明、`scripts/build-windows.sh` 打包脚本。

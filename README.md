@@ -1,0 +1,410 @@
+# NSGoGoGo Home
+
+面向家庭与小型局域网的**独立**加密 DNS 转发网关：局域网设备把 DNS 指向本机（UDP/TCP 53），
+本机按国内 / 国外域名分流，将查询通过 **DoH / DoH3 / DoT / DoQ** 加密转发到你设置的上游，
+并提供带账号登录、中英文切换、查询统计、查询日志和自动更新的可视化管理面板。
+
+- 版本：0.2.1
+- 可执行文件：`NSGoGoGo-Home`
+- 配置文件：`/etc/nsgogogo-home/config.toml`
+- 数据目录：`/var/lib/nsgogogo-home`
+- 默认面板：Linux/OpenWrt `http://<本机IP>:8080`；Windows `http://127.0.0.1:3000`（占用自动顺延），默认账号 `admin` / `admin`
+- Windows x64：`NSGoGoGo-Home.exe`（小型启动窗口 + 全网页管理；`%LOCALAPPDATA%\NSGoGoGo Home\config.toml`）
+- 许可：MIT
+
+> **独立软件说明**：NSGoGoGo Home 是与 NSGoGoGo 并行的独立项目与独立软件 —— 独立目录、独立二进制名、
+> 独立配置/数据目录、独立 systemd 服务与独立发布包；不内置在 NSGoGoGo 中，也不依赖 NSGoGoGo 运行。
+> 它复用了 NSGoGoGo 已验证的高性能解析内核（上游池、缓存、域名分流、ECS、隐私与统计组件），
+> 并按家庭网关的产品形态重构了入口（LAN 明文 53 → 加密上游）、认证与管理面板。
+
+---
+
+## 它解决什么问题
+
+普通家用路由器/设备发出的 DNS 查询是明文 UDP 53，容易被劫持或泄露；手动给每台设备配置 DoH 又很麻烦。
+NSGoGoGo Home 运行在局域网里的一台常开设备（软路由、NAS、树莓派、小主机或 Docker 宿主机）上：
+
+```
+局域网设备（DNS = 本机 IP）
+        │  普通 DNS（UDP/TCP 53）
+        ▼
+  NSGoGoGo Home ── 国内域名后缀表 ──► 国内上游（DoH / DoH3 / DoT / DoQ）
+        │             （10 万+ 条）
+        └──────── 其余域名 ────────► 国外上游（DoH / DoH3 / DoT / DoQ）
+```
+
+- 设备侧零配置：只要把 DNS 指向本机 IP（或在路由器 DHCP 里下发本机 IP）。
+- 链路侧全加密：出站只使用 DoH/DoH3/DoT/DoQ，并且每个上游都可以固定引导 IP（bootstrap），不依赖系统 DNS。
+- 分流可管理：面板里自由添加、编辑、删除国内与国外上游；保存后约 3 秒内热重载，无需重启。
+- 面板可观测：查询量、QPS、缓存命中率、延迟、热门域名、客户端排行、查询类型/响应码、最近查询日志与 CSV 导出。
+
+---
+
+## 功能特性
+
+| 模块 | 实现 |
+| --- | --- |
+| 局域网 DNS 入口 | UDP + TCP 监听（默认 `0.0.0.0:53`，可配），普通 DNS 请求直接进入转发处理器；不提供递归查询、不做明文出站 |
+| 加密上游 | DoH / DoH3 / DoT / DoQ；每组可配置多个上游，组内并发竞选、EWMA 健康分、失败降权、熔断、跨组回退与自适应 hedge |
+| 国内外分流 | 二进制内嵌约 10.7 万条国内域名后缀表（开箱即用）；也支持外部规则文件 + `router_overrides` 强制指定；国内 → `domestic` 组，其余 → `foreign` 组 |
+| 上游管理 | 面板自由增删改国内/国外上游：协议、地址、引导 IP（可自动解析一次）、ECS 开关、常用预设、在线测试连接；原子写入并热重载 |
+| 缓存 | 内存缓存（默认 100,000 条 / 64 MB），TTL 与负缓存、过期缓存策略（默认 `immediate` 秒回+后台刷新，可选 `verify`/`failure`）、singleflight、TTL 尾段预取、失败短缓存、可选快照持久化（SIGTERM/退出时落盘）；0.1.7 起 A/AAAA 命中走 **wire 模板快路径**；0.1.8 起 UDP 为 **共享阻塞 socket + OS 线程 + recvmmsg/sendmmsg 批 16**；0.1.9 起 TCP 为 **阻塞连接线程 + BufReader + TCP_NODELAY**；**0.2.0 起缓存 wire-only 存储**（不常驻 parsed `Message` 与日志摘要，慢路径/日志按需解码，无 EDNS 模板惰性派生；单条内存约 -70%，插入吞吐 +122%，日志仍异步+shedding） |
+| 账号登录 | 默认 `admin` / `admin`，PBKDF2-HMAC-SHA256 加盐哈希（100,000 次迭代）存于 `admin.json`（0600）；HttpOnly + SameSite=Lax 会话 Cookie（内存会话，重启失效）；登录失败节流；修改密码后其他会话失效 |
+| 面板安全 | 所有写操作要求 `X-Requested-With: nsgogogo-home` 头（CSRF 防护）；CSP、X-Frame-Options、nosniff 等响应头；面板与 DNS 端口分离 |
+| 中英文切换 | 登录页与整个管理面板均支持简体中文 / English，随时切换并记忆在浏览器；登录页默认语言可由 `home.language` 指定 |
+| 外观 | 浅色 / 深色 / 跟随系统主题 |
+| 统计与分析 | 累计查询量、当前 QPS、缓存命中率、平均延迟、P50/P95/P99、查询速率与命中率曲线（15 秒采样、保留 24 小时）；最近 2000 条查询的热门域名、客户端、查询类型、响应码、来源分布 |
+| 查询日志 | 内存环形缓冲（默认 2000 条，可配 10–5000），按域名/客户端/类型/响应码/来源筛选，行内展开应答详情（CNAME/A/AAAA/TTL/可选地理位置），CSV 导出；不落盘 |
+| 自动更新 | 版本清单（manifest）检查：手动检查 / 立即更新 + 每 24 小时自动检查；SHA-256 校验、tar 解包、原子替换（旧二进制保留为 `.previous`）并自动重启；面板可配置开关、清单地址与自动安装。Linux/OpenWrt 支持；**Windows 版暂不提供自动更新**（手动替换新版 exe，配置数据保留） |
+| 防护 | 默认 ACL 仅放行回环、RFC1918 私网、链路本地、ULA 与 CGNAT 网段；每 IP 令牌桶限速；前缀感知限速 + 动态封禁；拒绝 ANY/AXFR/IXFR；ACL 可配 |
+| 隐私 | 私有来源 IP 默认不向上游发送 ECS（避免泄露内网地址）；查询日志不写磁盘；关闭 `home` 内嵌地理位置查询（默认 `geo_enabled=false`） |
+| 本地 hosts | 兼容配置中的 `[[hosts]]` 静态 A/AAAA 记录（面板暂不提供编辑） |
+| 最快 IP 选路（可选） | `[fastest_ip] enabled=true`：对上游返回的多个 A/AAAA 并发 TCP 建连测速，最先连通的 IP 移到首位（reorder），其余候选保留；默认关闭（实测见 `docs/feature-evaluation-fastest-ip-lazy-cache.md`） |
+| 热重载 | 配置、`home-settings.json`、ACL allow_file、域名规则文件约 3 秒自动检测；面板保存立即触发；`SIGHUP` 立即重载；监听/端口/面板账号等启动项需重启 |
+| 跨架构 | x86_64 / aarch64 静态 musl 发布包，不依赖目标机 glibc；另提供 OpenWrt 版（`.ipk` / tar.gz，支持 x86_64、aarch64、armv7） |
+| OpenWrt 集成 | 独立 `openwrt/` 打包：procd 服务、dnsmasq 自动转发与还原、真实客户端 IP 还原（`add-subnet` ECS）、OpenWrt 默认配置与更新清单；详见 [`openwrt/README.openwrt.md`](openwrt/README.openwrt.md) |
+| Windows 版 | 单 exe：默认打开 520×356 Win32 小型启动窗口（状态、网页地址/打开网页、网页端口默认 `127.0.0.1:3000` 占用自动顺延、开机自启开关、重启服务）；后台无窗口子进程跑 DNS/面板；端口与自启在小窗口，其余全部在网页配置；详见 [`docs/windows.md`](docs/windows.md) |
+| 配置与调试（全平台统一） | 所有版本共用网页“配置与调试”页：平台/入口、4 个快捷入口、启动与访问、运行诊断、实时日志（内存环）、完整 `config.toml` 在线校验/保存/热重载/重启提示；Windows 显示开机自启开关与重启服务；详见 [`docs/unified-config-panel.md`](docs/unified-config-panel.md) |
+
+### 与 AdGuard Home 的定位对照（0.1.1）
+
+| 能力 | NSGoGoGo Home 0.1.1 |
+| --- | --- |
+| 局域网 53 入口 → 加密上游 | ✅ UDP/TCP 53 → DoH/DoH3/DoT/DoQ |
+| 国内外上游分开设置 | ✅ 国内 / 国外两组，自由增删改，内置国内后缀分流 |
+| 可视化面板 + 账号密码登录 | ✅ 默认 `admin` / `admin`，可改密 |
+| 中英文切换 | ✅ 登录页 + 面板 |
+| 自动更新 | ✅ 清单检查、自动/手动安装、校验与重启 |
+| 统计 / 分析 / 查询日志 | ✅ 概览图表、Top 排行、内存查询日志、CSV 导出 |
+| 广告/跟踪过滤、DNS rewrites、DHCP 服务器、面板 HTTPS | ❌ 未包含（本版本聚焦加密转发、分流、上游管理与可观测性） |
+| 局域网侧 DoH/DoT 服务端 | ❌ 面向普通设备的 53 入口；加密客户端可直接使用上游协议 |
+| 持久化查询日志文件 | ❌ 内存环形缓冲（重启清空），支持 CSV 导出 |
+
+> 说明：NSGoGoGo Home 的“转发”是由受信任的加密上游完成递归与 DNSSEC 校验，本程序负责入口、分流、
+> 缓存、ECS、加密出站与管理面板；它不运行明文 53 递归解析。
+
+---
+
+## 快速开始
+
+> 发布包下载与 SHA-256 校验文件见 [GitHub Releases](https://github.com/izyw/NSGoGoGo-Home/releases)。
+
+### 方式一：发布包安装（推荐）
+
+```bash
+# 按 CPU 架构选择：x86_64 或 aarch64
+tar xzf NSGoGoGo-Home-0.2.1-linux-x86_64.tar.gz
+cd NSGoGoGo-Home-0.2.1-linux-x86_64
+sudo ./install.sh
+```
+
+安装脚本会：
+
+1. 安装二进制到 `/usr/local/bin/NSGoGoGo-Home`；
+2. 首次安装时生成 `/etc/nsgogogo-home/config.toml`（已存在则保留），创建 `/var/lib/nsgogogo-home`；
+3. 写入并启用 systemd 服务 `nsgogogo-home.service`（授予 `CAP_NET_BIND_SERVICE` 绑定 53，不降低系统安全性）；
+4. 启动服务并打印面板地址与局域网 DNS 设置提示。
+
+可选参数：`./install.sh --dns-port 5353 --panel-port 8080 --no-start`，详见 `./install.sh --help`。
+
+**如果 53 端口被 `systemd-resolved` 占用**（Debian/Ubuntu 常见）：安装脚本会给出警告。可以二选一：
+
+```bash
+# 方案 A：关闭 resolved 的 stub listener（保留系统解析，需要重启 resolved）
+sudo sed -i 's/^#\?DNSStubListener=.*/DNSStubListener=no/' /etc/systemd/resolved.conf
+sudo systemctl restart systemd-resolved
+# 方案 B：改用非标准端口（然后需要把设备 DNS 指向本机时无法指定端口——不推荐，除非配合路由器端口转发）
+```
+
+### 首次使用
+
+1. 浏览器打开 `http://<本机局域网IP>:8080`，使用默认账号 **admin / admin** 登录；
+2. 按页面顶部提示到「设置」修改默认密码（至少 6 位）；
+3. 到「上游 DNS」确认/添加国内、国外上游（内置默认：AliDNS + DNSPod；Cloudflare + Google）；
+4. 把局域网设备的 DNS 设置为面板首页显示的**本机局域网 IP**（或在路由器 DHCP 的 DNS 选项中下发该 IP）；
+5. 到「查询日志」确认能看到设备查询记录与应答。
+
+> 确保系统防火墙放行 `53/udp` 与 `53/tcp`（局域网侧）以及 `8080/tcp`（面板侧，仅建议局域网可访问）。
+
+### 方式二：源码构建 / 开发运行
+
+```bash
+cargo build --release
+./target/release/NSGoGoGo-Home --config ./config/home.toml.example --check
+# 开发/非 root 测试时可复制示例配置并把 dns_port 改成高位端口（如 15353）
+./target/release/NSGoGoGo-Home --config /path/to/config.toml
+```
+
+首次启动会在数据目录生成：
+
+- `admin.json`：管理员账号（0600）；
+- `home-settings.json`：面板可编辑的国内外上游与自动更新项（0640）；
+- `cache.bin`：缓存快照（如配置了 `cache.persist_path`）。
+
+---
+
+## 管理面板
+
+| 页面 | 内容 |
+| --- | --- |
+| **概览** | 统计卡片（总查询量 / 当前 QPS / 缓存命中率 / 平均延迟）、局域网 DNS 设置提示（自动探测本机 IP，点击复制）、QPS 与缓存命中率曲线、热门域名、客户端排行、查询类型与响应码分布、上游健康状态 |
+| **查询日志** | 域名 / 客户端 / 类型 / 响应码 / 来源筛选；自动刷新；点击行展开应答详情（类型、值、TTL、可选地理位置）；导出 CSV |
+| **上游 DNS** | 国内上游、国外上游两栏；每张卡片展示协议、地址、引导 IP、ECS、健康度与最近成功/失败/延迟；支持添加（含常用预设与在线测试）、编辑、删除、恢复默认 |
+| **更新** | 当前版本、最新版本、上次检查时间、更新说明；检查更新 / 立即更新；自动更新开关、版本清单地址、自动安装开关；重启等待与重新登录提示 |
+| **设置** | 修改管理员密码；界面语言（中文 / English）；主题（跟随系统 / 浅色 / 深色）；系统信息（版本、架构、运行时长、DNS 与面板监听、局域网 IP、数据/配置/设置文件路径、规则数、上游数、查询日志状态、自动更新状态） |
+
+语言切换与主题保存在浏览器 `localStorage`。会话 Cookie 为 `HttpOnly; SameSite=Lax`，仅保存在内存，
+服务重启或将二进制更新重启后需重新登录。
+
+---
+
+## 配置说明
+
+完整示例见 [`config/home.toml.example`](config/home.toml.example)。常用项：
+
+```toml
+[home]
+listen = "0.0.0.0"         # 局域网 DNS 监听地址
+dns_port = 53              # 局域网 DNS 端口（UDP + TCP）
+panel_listen = "0.0.0.0"
+panel_port = 8080          # 管理面板端口（HTTP）
+data_dir = "/var/lib/nsgogogo-home"
+language = "zh-CN"         # 登录页默认语言：zh-CN / en
+
+[acl]
+allow = ["127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "100.64.0.0/10", "fc00::/7", "fe80::/10"]
+# 留空 = 不限制来源。若局域网使用其他网段（或公网 IPv6 SLAAC），请把对应网段加入 allow。
+
+[router]
+# domestic_files 留空 = 使用内嵌的 10 万+ 国内域名后缀表
+# domestic_files = ["/etc/nsgogogo-home/domestic-domains.txt"]
+default_route = "foreign"
+fallback = true
+
+[query_log]
+enabled = true
+max_entries = 2000
+geo_enabled = false
+
+[update]
+enabled = true
+manifest_url = ""          # 版本清单地址（latest.json），见下文
+auto_install = true
+interval_hours = 24
+# binary_path = "/usr/local/bin/NSGoGoGo-Home"   # 默认替换当前可执行文件
+restart = true
+```
+
+### 面板设置文件与热重载优先级
+
+- 面板保存的国内/国外上游列表与自动更新项写入 `data_dir/home-settings.json`。
+- 启动/热重载时，`Config::load` 先读取 `config.toml`，再应用 `home-settings.json`：
+  **设置文件中的 `upstreams` 与 `update`（enabled / manifest_url / auto_install）优先于 `config.toml` 中对应字段**。
+- 首次启动时若 `home-settings.json` 不存在，会用 `config.toml` 中的上游（或内置四个默认上游）生成该文件。
+- 修改 `hosts`、`router_overrides`、`acl`、`cache`、`ecs` 等非面板项请编辑 `config.toml`（约 3 秒热重载；监听端口、`data_dir`、`query_log.enabled` 等启动项需重启）。
+
+### 上游地址格式
+
+- **DoH / DoH3**：填写完整 `https://...` 地址，或只填主机名（自动补全 `https://<host>/dns-query`）；不允许 `http://`。
+- **DoT / DoQ**：填写主机名（如 `dns.alidns.com`、`cloudflare-dns.com`），真实连接地址由 `bootstrap` 决定。
+- **bootstrap**：`IP` 或 `IP:端口`（DoH 默认 443，DoT/DoQ 默认 853）。留空时由面板在保存前用系统 DNS 解析一次并写入固定 IP；当本机系统 DNS 不可用或上游域名特殊时，请手动填写。
+- 面板「测试连接」会对 `example.com` 发起 A 查询，返回 RCODE、延迟与应答。
+
+---
+
+## 自动更新
+
+### 清单格式（`latest.json`）
+
+构建脚本 `scripts/build-release.sh` 会自动生成 `dist/latest.json`：
+
+```json
+{
+  "version": "0.1.1",
+  "published_at": "2026-12-24T00:00:00Z",
+  "notes": "本次更新说明",
+  "platforms": {
+    "x86_64": {
+      "url": "https://example.com/nsgogogo-home/NSGoGoGo-Home-0.1.1-linux-x86_64.tar.gz",
+      "sha256": "<64 位十六进制>",
+      "binary_path": "NSGoGoGo-Home-0.1.1-linux-x86_64/NSGoGoGo-Home"
+    },
+    "aarch64": { "url": "...", "sha256": "...", "binary_path": "..." }
+  }
+}
+```
+
+### 发布新版本
+
+```bash
+# 1) 更新 CHANGELOG.md（顶部添加 `## <新版本> - <日期>` 与实际修改）
+# 2) 升版本、跑测试/clippy、构建双架构静态包（x86_64 + aarch64 musl）
+./scripts/release-next.sh
+# 或者不升版本只重新打包当前版本：
+UPDATE_BASE_URL=https://example.com/nsgogogo-home ./scripts/build-release.sh
+```
+
+`build-release.sh` 生成：
+
+- `dist/NSGoGoGo-Home-<版本>-linux-x86_64.tar.gz` / `.sha256`
+- `dist/NSGoGoGo-Home-<版本>-linux-aarch64.tar.gz` / `.sha256`
+- `dist/latest.json`（清单；`platforms.*.url` 使用环境变量 `UPDATE_BASE_URL` 作为前缀，默认占位
+  `https://your-domain.example/nsgogogo-home`，正式发布务必设置真实 HTTPS 地址）
+
+把 tarball 与 `latest.json` 放到任意可被本机访问的 HTTPS 静态站点，然后在面板「更新」页填入 `latest.json` 地址并保存：
+
+- 手动：点击「检查更新」→「立即更新」；
+- 自动：保持「启用自动更新」与「发现新版本后自动安装」开启，后台最多每 24 小时检查一次；
+- 同样可在 `config.toml` 的 `[update] manifest_url = "..."` 中预置。
+
+### 更新流程与安全
+
+1. 拉取清单（15 秒超时、最大 512 KB），比较语义版本（`latest > current` 才更新）；
+2. 按当前架构（`x86_64` / `aarch64`，兼容 `amd64` / `arm64` 键名）选择发布包；
+3. 下载（最大 128 MB、超时 180 秒），校验清单中的 `sha256`（不匹配直接拒绝）；
+4. `tar -xzf` 解压到 `data_dir/updates/`，定位 `NSGoGoGo-Home` 可执行文件（`binary_path` 限制相对路径，禁止 `..` / 绝对路径）；
+5. 旧二进制备份为 `<binary>.previous`，新二进制写为临时文件后 `rename` 原子替换（权限 0755）；
+6. 若替换的是当前运行的可执行文件且 `[update] restart = true`：约 0.9 秒后主进程 re-exec 新二进制；面板会话在内存中，因此需要重新登录。
+
+> 安全提醒：`sha256` 与清单来自同一个清单地址，**请使用 HTTPS 托管清单与发布包**；HTTP 只建议在本机/内网测试使用。
+> 更新需要服务运行用户对目标二进制所在目录有写权限（默认 systemd 以 root 运行，`/usr/local/bin` 可写）。
+
+---
+
+## Windows 版本（x64）
+
+Windows 版没有传统软件主界面，只有一个**小型启动窗口** + 全网页管理（详见 [`docs/windows.md`](docs/windows.md)）：
+
+1. 下载 `NSGoGoGo-Home-<版本>-windows-x86_64.zip` 并解压；直接双击 `NSGoGoGo-Home.exe` 可便携运行；或双击 `install-windows.cmd` 安装到 `%LOCALAPPDATA%\Programs\NSGoGoGo Home` 并建开始菜单快捷方式（均无需管理员权限）。
+2. 小窗口显示网页管理地址（默认 `http://127.0.0.1:3000`；**3000 被占用会从 3000 向后自动顺延**并显示实际端口）、“打开网页”、“网页端口 + 应用”、“开机自启（登录 Windows 后自动启动）”、“重启服务”。
+3. 网页首次登录 `admin` / `admin`，立即改密；左侧 **“配置与调试”** 页集中所有 DNS/上游/缓存/ECS/ACL/日志/调试设置，并可在“完整配置（config.toml）”中在线校验、保存、热重载；监听/缓存/查询日志等需重启的设置会提示并可用“重启服务”自动重启。
+4. 局域网设备把 DNS 指向这台 Windows 电脑的局域网 IP（程序默认监听 `0.0.0.0:53`，UDP/TCP）；首次启动如弹出 Windows 防火墙提示请允许“专用网络”，否则需手动放行 UDP/TCP 53 入站。管理面板只监听 `127.0.0.1`。
+5. 配置文件、管理员账号、上游/更新设置与缓存快照都在 `%LOCALAPPDATA%\NSGoGoGo Home\`（`config.toml`、`data\`、`logs\server.log`）；入口目录与程序目录分离，替换 exe 不会丢数据。开机自启写在当前用户 `HKCU\…\Run`（注册表 Run 项），无需管理员。
+6. **自动更新**：Windows 版暂不提供网页/自动更新（`/api/update/*` 返回 unsupported，更新页显示说明）；升级时退出小窗口并替换 `NSGoGoGo-Home.exe` 即可。
+
+构建/打包：`CARGO_TARGET_DIR=… CARGO_NET_OFFLINE=true ./scripts/build-windows.sh`（需要 Rust `x86_64-pc-windows-gnu` 目标与 `x86_64-w64-mingw32-gcc`），产物 `dist/NSGoGoGo-Home-<版本>-windows-x86_64.zip` + `.sha256` + JSON。
+
+## 配置与调试页（全平台统一）
+
+0.2.1 起，Windows/Linux/OpenWrt 共用同一个网页面板（`assets/home.html` 单文件，内嵌进二进制）：
+
+- 左侧“配置与调试”：统一配置中心横幅（平台、管理地址、Windows 重启服务）、快捷入口（上游 DNS / 查询日志 / 自动更新 / 账号与外观）、启动与访问（平台、DNS 监听、运行方式、开机自启开关/状态）、运行诊断（版本、架构、时长、上游数、规则数、日志、更新、配置路径、一键复制）、实时日志（内存环形缓冲，刷新/复制）、完整 `config.toml`（在线 TOML+业务校验、错误行号、改动提示、保存原子写回 0600、热重载、需要重启的字段提示）。
+- 新 API 与平台差异、重启/自启行为、测试记录见 [`docs/unified-config-panel.md`](docs/unified-config-panel.md)。
+- Linux/OpenWrt 不提供网页内重启（沿用 systemd/procd）和开机自启开关（由系统服务管理）；配置编辑器仍可修改监听/端口并提示重启。OpenWrt 重打包自动带上该页面。
+
+## OpenWrt 版本
+
+同一内核另有 OpenWrt 专用打包（x86_64 / aarch64 / armv7），见 [`openwrt/README.openwrt.md`](openwrt/README.openwrt.md)：
+
+- 安装包：`dist/openwrt/nsgogogo-home_<版本>-1_<OpenWrt架构>.ipk`（opkg）与 `NSGoGoGo-Home-<版本>-openwrt-<arch>.tar.gz`（apk 版 OpenWrt 25+ / 手动安装）；
+- 集成方式：dnsmasq 继续监听 LAN 53 并负责 DHCP/本地域名，把上游查询转发到 `127.0.0.1:5335`；`nsgogogo-home-setup apply` 自动备份并配置 dnsmasq，卸载时恢复；
+- 真实客户端 IP：dnsmasq `add-subnet=32,128` 附带完整 ECS，程序在 `home.trust_ecs_client=true` 且来源为回环时还原真实客户端 IP，用于 ACL/限速/查询日志；
+- 默认监听 `127.0.0.1:5335`、面板 `:8080`、数据 `/etc/nsgogogo-home/data`、缓存 2 万条 / 16 MB、不写 flash；
+- 暂不支持 MIPS/MIPSel 路由器（`ring` 无 MIPS 后端）；不提供 LuCI 应用（直接使用 Web 面板）。
+
+构建：`./openwrt/build-openwrt.sh [x86_64] [aarch64] [armv7]`（armv7 需要 `/opt/musl-cross/armv7l-linux-musleabihf-cross` 交叉工具链）。
+
+## 与 AdGuard Home 的对比
+
+完整的 0.1.1 vs AdGuard Home v1.0.3 功能与性能对比（不含广告过滤）见 [`docs/adguard-home-comparison.md`](docs/adguard-home-comparison.md)，原始基准数据见 [`docs/benchmarks/adguard-home-vs-home-0.1.1.json`](docs/benchmarks/adguard-home-vs-home-0.1.1.json)。
+
+## 性能基准（0.2.0）
+
+同一 4 vCPU ARM64 回环环境（19 个 TTL≥120s 域名缓存命中、1.1.1.1 上游，Home 默认含查询日志+统计+ECS，3 轮均值）：
+
+- **UDP（`dnsperf -m udp -c50 -T2`）**：q100 **251,034 QPS / 0.167ms**、q1000 **272,199 / 1.385ms**，全部 0 丢包、`UdpRcvbufErrors=0`；Unbound 4 线程均使用 4 MiB rcvbuf：q100 193,619/0.293ms、q1000 259,360/2.132ms（QPS +29.7%/+5.0%，延迟 -43.0%/-35.0%）。Unbound 默认 q1000 216,759/0.564ms 但每轮丢约 1,500 包。
+- **TCP（`dnsperf -m tcp -c20 -T2 -l6`）**：q20 **105,804 QPS / 0.085ms**、q200 **201,255 / 0.331ms**、q1000 **241,619 / 0.977ms**（0 丢包）；Unbound 4 线程 80,872/0.178ms、163,076/0.821ms、222,398/3.406ms → QPS +30.8%/+23.4%/+8.6%，延迟 -52.2%/-59.7%/-71.3%。
+- **缓存内存（0.2.0 新，`alloc-probe` 微基准，12,000 条 56% A/25% AAAA/19% TXT，1–4 记录，50% EDNS）**：**2,482.0→732.6 B/条（-70.5%）**；EDNS 条目派生无 EDNS 模板后 832.8B（-66.4%）；插入分配 **63.29→21.64/条**；插入吞吐 **144,856→321,464 条/秒（+121.9%）**；缓存命中延迟 **739.1→605.2ns（-18.1%）**。详见 [`docs/performance-cache-wire-0.2.0.md`](docs/performance-cache-wire-0.2.0.md) 与 [`docs/benchmarks/home-cache-wire-probe-0.2.0.json`](docs/benchmarks/home-cache-wire-probe-0.2.0.json)。
+- 更早版本对照：UDP 0.1.8 q1000 280,032/1.217ms（同机历史值，0.2.0 约 3% 波动但服务端/客户端 CPU 时间更低）；TCP 0.1.9 q20/q200/q1000 93,617/0.100、197,338/0.367、237,942/1.073ms；报告见 [`docs/performance-tcp-blocking-fastpath.md`](docs/performance-tcp-blocking-fastpath.md)、[`docs/performance-udp-blocking-batch.md`](docs/performance-udp-blocking-batch.md)。0.1.7 快路径见 [`docs/performance-fastpath.md`](docs/performance-fastpath.md)。
+
+## 安全与隐私
+
+- **默认密码**：`admin` / `admin`，首次登录后请立即在「设置」修改；面板会持续提示直到修改。
+- **面板暴露面**：默认 HTTP 监听 `0.0.0.0:8080`，仅建议在家庭内网使用；不要在不可信网络直接暴露 8080，可结合防火墙、反向代理（HTTPS + 更强认证）或 VPN 使用。
+- **DNS ACL**：默认仅允许私网/回环/链路本地/CGNAT 来源，避免变成开放解析器；若你的设备使用其他网段（例如公网 IPv6），请按需在 `[acl] allow` 中追加，或设置 `allow = []` 放开（会同时放开限速与 abuse 兜底）。
+- **ECS**：默认私有来源 IP 不会向上游发送 ECS；如你需要固定 ECS（例如运营商/CDN 调度），在 `[ecs] fallback_subnet` 中配置公网子网。`home.trust_ecs_client`（默认 false，仅 OpenWrt 模板开启）只信任回环来源的完整 ECS（/32、/128）用于还原客户端 IP，客户端 ECS 仍会被剥离后重新生成。
+- **查询日志**：仅在内存中保存最近 2000 条（可配），不写磁盘；地理位置查询默认关闭（开启后会向 `geo_endpoint` 发送应答 IP）。极端高 QPS 压测下日志线程会自动 shedding（丢弃/抽样）以保护 DNS 延迟，家庭正常流量完整记录。
+- **更新校验**：SHA-256 校验 + 相对路径限制；建议 HTTPS 清单。
+- **升级降级**：当前版本未实现包签名验证（仅哈希校验），用于个人/家庭场景；对供应链安全要求高的场景请自行签名校验发布包后再手动安装。
+
+---
+
+## 架构与代码结构
+
+```
+NSGoGoGo-Home/
+├── Cargo.toml / Cargo.lock      # 独立 crate：nsgogogo-home，二进制 NSGoGoGo-Home
+├── src/
+│   ├── main.rs                  # 启动：明文 DNS 入口 + 面板 + 自动更新 + 热重载编排
+│   ├── home_dns.rs              # 局域网 UDP/TCP 53：共享阻塞 UDP + 每连接阻塞 TCP 线程，慢路径回 hickory
+│   ├── home_panel.rs            # 管理面板 HTTP 服务、会话/登录节流、全部 /api/*、统计采集
+│   ├── home_settings.rs         # home-settings.json 模型、校验、bootstrap 解析、配置合并
+│   ├── auth.rs                  # admin.json：PBKDF2 密码哈希、默认账号、改密
+│   ├── update.rs                # 版本清单、下载校验、解包替换、后台自动更新调度
+│   ├── util.rs                  # hex / sha256 / 时间
+│   ├── upstream.rs / resolver.rs / cache.rs / router.rs / ecs.rs / hosts.rs / views.rs / metrics.rs / querylog.rs / acl.rs / privacy.rs / secure.rs
+│   │                            # 复用自 NSGoGoGo 的高性能解析内核与安全组件（本项目内自带源码）
+│   └── ...（保留的兼容模块：tunnel/acme/旧 panel/health 等，当前 Home 启动路径未启用）
+├── assets/home.html             # 单文件面板（内联 CSS/JS，无外部依赖，支持中英文）
+├── assets/logo.svg
+├── config/home.toml.example     # 示例配置
+├── rules/domestic-domains.txt   # 国内域名后缀表（同时编译进二进制作为默认）
+├── scripts/
+│   ├── install.sh               # 发布包安装脚本（二进制/systemd/配置）
+│   ├── build-release.sh         # 双架构静态 musl 打包 + latest.json 清单
+│   ├── build-windows.sh         # Windows x64 打包（zip + sha256 + JSON）
+│   └── release-next.sh          # 升版本 + 测试 + clippy + 打包
+├── systemd/nsgogogo-home.service
+├── docs/design.md               # 设计说明、API 列表、热重载与更新细节
+└── vendor/                      # hickory 本地最小补丁（DoH3 并发/HTTP 错误处理）
+```
+
+**独立性与复用**：Home 项目内包含所需的解析内核源码（非路径依赖 NSGoGoGo），可单独构建、发布、安装与升级；
+NSGoGoGo 项目的改动不会自动进入 Home，反之亦然。二者的版本号、配置文件、端口与发布物互不共享。
+
+### 数据流
+
+1. 设备 → 本机 `:53`（UDP/TCP）→ `ForwardHandler`（ACL / 限速 / 协议校验）→ `Resolver`。
+2. `Resolver` 计算缓存键（含 View/ECS 语义）、查缓存；命中且新鲜直接返回；即将过期按策略预取或 stale verify。
+3. 未命中 → 按域名路由（`router_overrides` > 国内后缀表 > 默认 `foreign`）→ 对应上游组（`domestic` / `foreign`）。
+4. 上游组内并发/加权竞选（默认最多 2 个并发）、熔断与降权、跨组回退（`router.fallback`）；ECS 按私有/公网来源处理。
+5. 响应写回缓存与查询日志（内存）并返回设备；内置 `[[hosts]]` 命中时直接应答不发上游。
+
+更细的设计、全部管理 API 与状态机见 [`docs/design.md`](docs/design.md)。
+
+---
+
+## 测试与验证
+
+```bash
+cargo test --locked                # 79+ 单元测试
+cargo clippy --all-targets -- -D warnings
+```
+
+开发/发布验证包括：
+
+- 单元测试：认证（默认账号/改密/拒绝弱密码）、设置校验与 bootstrap 解析、更新包校验/解包/替换/备份、
+  路由/缓存/ECS/ACL/查询日志/面板会话与限流等；
+- 端到端（本机高位端口）：
+  - UDP/TCP 明文 DNS 查询 → 加密上游（DoH）解析成功，国内外域名分别命中对应上游组；
+  - 面板登录（默认账号/错误密码/CSRF/登录节流）、会话、修改密码；
+  - 上游新增（自动解析 bootstrap）、非法地址拒绝、删除保护、恢复默认、测试连接、热重载后新上游产生成功统计；
+  - 查询日志筛选、应答详情、CSV 导出；
+  - 本地清单服务器手动检查/安装更新（SHA-256 校验、解包、替换、`.previous` 备份），以及自动更新在数秒内完成；
+  - 浏览器验证登录、中英文切换、各页面与弹窗、添加/删除上游、查询展开、深色主题。
+
+本次交付的实测记录见 [`docs/verification.md`](docs/verification.md)。
+
+---
+
+## 已知限制
+
+- 当前版本（0.1.1）不包含广告/跟踪过滤、家长控制、DHCP 服务、DoH/DoT 局域网服务端、面板 HTTPS、持久化查询日志文件；OpenWrt 版暂不支持 MIPS/MIPSel 路由器且不提供 LuCI 应用（直接使用内置 Web 面板）。
+- 面板默认按 HTTP 明文提供（与 AdGuard Home 初始安装类似），请仅在可信局域网使用，或放在 HTTPS 反代/VPN 之后。
+- 自动更新依赖系统 `tar` 命令解包（Linux 通常自带）；更新包未做代码签名，仅校验 SHA-256。
+- 查询日志与图表采样仅在内存中，重启后清空。
+- 绝大多数家用/小型局域网场景可直接使用；若局域网大量使用公网 IPv6，请记得把该网段加入 `[acl] allow`。
+
+## License
+
+MIT（见 [`LICENSE`](LICENSE)）。

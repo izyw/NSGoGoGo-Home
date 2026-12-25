@@ -1,0 +1,1955 @@
+//! NSGoGoGo Home 可视化管理面板：账号会话登录、中英文界面、上游管理、统计与查询日志、自动更新。
+//!
+//! 使用轻量 HTTP/1.1 服务（与 NSGoGoGo 面板同样零框架依赖），默认监听 0.0.0.0:8080。
+
+use std::collections::{HashMap, VecDeque};
+use std::net::{IpAddr, SocketAddr};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use anyhow::{Context, Result};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::net::TcpListener;
+use tokio::sync::{Mutex as AsyncMutex, Notify};
+use tracing::{debug, info, warn};
+
+use crate::auth::{AdminStore, random_token, validate_new_password};
+use crate::config::Config;
+use crate::ecs::EcsSettings;
+use crate::home_settings::{
+    HomeSettings, HomeUpdateSettings, HomeUpstream, default_upstreams, normalize_upstream,
+    resolve_bootstrap,
+};
+use crate::querylog::{QueryEntry, QueryLog};
+use crate::resolver::Resolver;
+use crate::update::{UpdateManager, UpdateStatus, current_arch};
+use crate::util::unix_ms;
+
+const HOME_HTML: &str = include_str!("../assets/home.html");
+const HOME_LOGO: &str = include_str!("../assets/logo.svg");
+const SESSION_COOKIE: &str = "nsgogogo_home_session";
+const SESSION_TTL_MS: u64 = 7 * 24 * 3600 * 1000;
+const MAX_BODY_BYTES: usize = 256 * 1024;
+
+const CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+#[derive(Debug, Clone)]
+pub struct HomeInfo {
+    pub service: &'static str,
+    pub version: &'static str,
+    pub listen: String,
+    pub dns_port: u16,
+    pub panel_listen: String,
+    pub panel_port: u16,
+    pub data_dir: PathBuf,
+    pub language: String,
+    pub config_path: PathBuf,
+    pub settings_path: PathBuf,
+}
+
+#[derive(Debug, Clone)]
+pub struct Session {
+    username: String,
+    expires_ms: u64,
+}
+
+/// 内存会话存储（服务重启后需重新登录）。
+pub struct SessionStore {
+    inner: Mutex<HashMap<String, Session>>,
+}
+
+impl Default for SessionStore {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl SessionStore {
+    pub fn new() -> Self {
+        Self {
+            inner: Mutex::new(HashMap::new()),
+        }
+    }
+
+    pub fn create(&self, username: &str) -> String {
+        let token = random_token()
+            .unwrap_or_else(|_| format!("{:x}{:x}", rand::random::<u64>(), rand::random::<u64>()));
+        let now = unix_ms();
+        let mut map = self
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        map.retain(|_, session| session.expires_ms > now);
+        map.insert(
+            token.clone(),
+            Session {
+                username: username.to_string(),
+                expires_ms: now + SESSION_TTL_MS,
+            },
+        );
+        token
+    }
+
+    pub fn validate(&self, token: &str) -> Option<Session> {
+        let now = unix_ms();
+        let mut map = self
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let session = map.get(token)?.clone();
+        if session.expires_ms <= now {
+            map.remove(token);
+            return None;
+        }
+        // 滑动续期：剩余不足一半时延长。
+        if session.expires_ms - now < SESSION_TTL_MS / 2
+            && let Some(entry) = map.get_mut(token)
+        {
+            entry.expires_ms = now + SESSION_TTL_MS;
+        }
+        Some(session)
+    }
+
+    pub fn remove(&self, token: &str) {
+        self.inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .remove(token);
+    }
+
+    pub fn remove_others(&self, keep: &str) {
+        let mut map = self
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        map.retain(|token, _| token == keep);
+    }
+}
+
+#[derive(Default)]
+struct Attempt {
+    fails: u32,
+    window_start_ms: u64,
+    locked_until_ms: u64,
+}
+
+/// 登录失败节流：同一 IP 10 分钟内失败 5 次锁定 60 秒。
+pub struct LoginGuard {
+    attempts: Mutex<HashMap<IpAddr, Attempt>>,
+}
+
+impl Default for LoginGuard {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl LoginGuard {
+    pub fn new() -> Self {
+        Self {
+            attempts: Mutex::new(HashMap::new()),
+        }
+    }
+
+    pub fn locked_secs(&self, ip: IpAddr) -> Option<u64> {
+        let now = unix_ms();
+        let map = self
+            .attempts
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        map.get(&ip).and_then(|attempt| {
+            (attempt.locked_until_ms > now).then(|| (attempt.locked_until_ms - now).div_ceil(1000))
+        })
+    }
+
+    pub fn record_failure(&self, ip: IpAddr) -> u64 {
+        const WINDOW_MS: u64 = 10 * 60 * 1000;
+        const MAX_FAILS: u32 = 5;
+        const LOCK_MS: u64 = 60 * 1000;
+        let now = unix_ms();
+        let mut map = self
+            .attempts
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let attempt = map.entry(ip).or_default();
+        if attempt.locked_until_ms > now {
+            return (attempt.locked_until_ms - now).div_ceil(1000);
+        }
+        if attempt.window_start_ms == 0 || now.saturating_sub(attempt.window_start_ms) > WINDOW_MS {
+            attempt.fails = 0;
+            attempt.window_start_ms = now;
+        }
+        attempt.fails = attempt.fails.saturating_add(1);
+        if attempt.fails >= MAX_FAILS {
+            attempt.fails = 0;
+            attempt.window_start_ms = now;
+            attempt.locked_until_ms = now + LOCK_MS;
+            return LOCK_MS / 1000;
+        }
+        0
+    }
+
+    pub fn record_success(&self, ip: IpAddr) {
+        self.attempts
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .remove(&ip);
+    }
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct HistorySample {
+    pub ts_ms: u64,
+    pub queries_total: u64,
+    pub cache_hits: u64,
+    pub cache_misses: u64,
+    pub qps: f64,
+    pub hit_rate: f64,
+    pub servfail: u64,
+}
+
+const HISTORY_INTERVAL_SECS: u64 = 15;
+const HISTORY_MAX_POINTS: usize = 5_760;
+
+pub struct StatsCollector {
+    samples: Mutex<VecDeque<HistorySample>>,
+}
+
+impl StatsCollector {
+    pub fn new() -> Arc<Self> {
+        Arc::new(Self {
+            samples: Mutex::new(VecDeque::with_capacity(HISTORY_MAX_POINTS)),
+        })
+    }
+
+    fn push(&self, sample: HistorySample) {
+        let mut samples = self
+            .samples
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        while samples.len() >= HISTORY_MAX_POINTS {
+            samples.pop_front();
+        }
+        samples.push_back(sample);
+    }
+
+    pub fn samples_for(&self, minutes: u64, max_points: usize) -> Vec<HistorySample> {
+        let cutoff = unix_ms().saturating_sub(minutes.max(1) * 60_000);
+        let samples = self
+            .samples
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let recent: Vec<HistorySample> = samples
+            .iter()
+            .filter(|sample| sample.ts_ms >= cutoff)
+            .cloned()
+            .collect();
+        if recent.len() <= max_points || max_points == 0 {
+            return recent;
+        }
+        // 等宽分桶取平均，控制前端渲染点数。
+        let bucket_ms = (minutes.max(1) * 60_000) / max_points as u64;
+        if bucket_ms == 0 {
+            return recent;
+        }
+        let mut out: Vec<HistorySample> = Vec::with_capacity(max_points);
+        let mut bucket_start = recent[0].ts_ms;
+        let mut acc: Vec<HistorySample> = Vec::new();
+        for sample in recent {
+            if sample.ts_ms >= bucket_start + bucket_ms && !acc.is_empty() {
+                out.push(avg_samples(&acc));
+                acc.clear();
+                bucket_start = sample.ts_ms;
+            }
+            acc.push(sample);
+        }
+        if !acc.is_empty() {
+            out.push(avg_samples(&acc));
+        }
+        out
+    }
+}
+
+fn avg_samples(samples: &[HistorySample]) -> HistorySample {
+    let n = samples.len() as f64;
+    let last = samples.last().unwrap();
+    HistorySample {
+        ts_ms: last.ts_ms,
+        queries_total: last.queries_total,
+        cache_hits: last.cache_hits,
+        cache_misses: last.cache_misses,
+        qps: samples.iter().map(|s| s.qps).sum::<f64>() / n,
+        hit_rate: samples.iter().map(|s| s.hit_rate).sum::<f64>() / n,
+        servfail: last.servfail,
+    }
+}
+
+#[derive(Clone)]
+pub struct HomePanelState {
+    pub resolver: Arc<Resolver>,
+    pub query_log: Option<Arc<QueryLog>>,
+    pub admin: Arc<AdminStore>,
+    pub sessions: Arc<SessionStore>,
+    pub login_guard: Arc<LoginGuard>,
+    pub settings_guard: Arc<AsyncMutex<()>>,
+    pub update: Arc<UpdateManager>,
+    pub base_config: Arc<Config>,
+    pub info: Arc<HomeInfo>,
+    pub stats: Arc<StatsCollector>,
+    pub started: Instant,
+    pub reload_notify: Arc<Notify>,
+}
+
+impl HomePanelState {
+    pub fn spawn_stats_collector(&self) {
+        let state = self.clone();
+        tokio::spawn(async move {
+            let mut ticker = tokio::time::interval(Duration::from_secs(HISTORY_INTERVAL_SECS));
+            ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            let mut last = state.resolver.metrics.snapshot();
+            let mut last_at = Instant::now();
+            loop {
+                ticker.tick().await;
+                let now = state.resolver.metrics.snapshot();
+                let elapsed = last_at.elapsed().as_secs_f64().max(0.1);
+                let delta_queries = now.queries_total.saturating_sub(last.queries_total);
+                let delta_hits = (now.cache_hits + now.cache_stale_hits)
+                    .saturating_sub(last.cache_hits + last.cache_stale_hits);
+                let delta_lookups = (now.cache_hits + now.cache_misses + now.cache_stale_hits)
+                    .saturating_sub(last.cache_hits + last.cache_misses + last.cache_stale_hits);
+                let sample = HistorySample {
+                    ts_ms: unix_ms(),
+                    queries_total: now.queries_total,
+                    cache_hits: now.cache_hits + now.cache_stale_hits,
+                    cache_misses: now.cache_misses,
+                    qps: delta_queries as f64 / elapsed,
+                    hit_rate: if delta_lookups > 0 {
+                        delta_hits as f64 / delta_lookups as f64
+                    } else {
+                        0.0
+                    },
+                    servfail: now.servfail,
+                };
+                state.stats.push(sample);
+                last = now;
+                last_at = Instant::now();
+            }
+        });
+    }
+}
+
+// ---------------------------------------------------------------------------
+// HTTP 解析与响应
+// ---------------------------------------------------------------------------
+
+struct Req {
+    method: String,
+    path: String,
+    query: String,
+    headers: HashMap<String, String>,
+    body: Vec<u8>,
+    close: bool,
+}
+
+impl Req {
+    fn header(&self, name: &str) -> Option<&str> {
+        self.headers
+            .get(&name.to_ascii_lowercase())
+            .map(String::as_str)
+    }
+
+    fn cookie(&self, name: &str) -> Option<String> {
+        let header = self.header("cookie")?;
+        for part in header.split(';') {
+            let Some((key, value)) = part.trim().split_once('=') else {
+                continue;
+            };
+            if key.trim() == name {
+                return Some(value.trim().to_string());
+            }
+        }
+        None
+    }
+
+    fn query_param(&self, key: &str) -> Option<String> {
+        for pair in self.query.split('&') {
+            let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
+            if name == key {
+                return Some(percent_decode(value));
+            }
+        }
+        None
+    }
+
+    fn json<T: for<'de> Deserialize<'de>>(&self) -> std::result::Result<T, HttpResponse> {
+        if self.body.is_empty() {
+            return Err(api_error(400, "bad_request", "请求体为空"));
+        }
+        serde_json::from_slice(&self.body)
+            .map_err(|err| api_error(400, "bad_json", &format!("请求 JSON 无效: {err}")))
+    }
+}
+
+fn percent_decode(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'%' if i + 2 < bytes.len() => {
+                let hi = hex_val(bytes[i + 1]);
+                let lo = hex_val(bytes[i + 2]);
+                if let (Some(hi), Some(lo)) = (hi, lo) {
+                    out.push((hi << 4) | lo);
+                    i += 3;
+                    continue;
+                }
+                out.push(bytes[i]);
+                i += 1;
+            }
+            b'+' => {
+                out.push(b' ');
+                i += 1;
+            }
+            byte => {
+                out.push(byte);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn hex_val(c: u8) -> Option<u8> {
+    match c {
+        b'0'..=b'9' => Some(c - b'0'),
+        b'a'..=b'f' => Some(c - b'a' + 10),
+        b'A'..=b'F' => Some(c - b'A' + 10),
+        _ => None,
+    }
+}
+
+struct HttpResponse {
+    status: u16,
+    content_type: String,
+    body: Vec<u8>,
+    extra_headers: Vec<(String, String)>,
+}
+
+impl HttpResponse {
+    fn new(status: u16, content_type: &str, body: Vec<u8>) -> Self {
+        Self {
+            status,
+            content_type: content_type.to_string(),
+            body,
+            extra_headers: Vec::new(),
+        }
+    }
+
+    fn header(mut self, name: &str, value: &str) -> Self {
+        self.extra_headers
+            .push((name.to_string(), value.to_string()));
+        self
+    }
+}
+
+fn json_resp(status: u16, value: &Value) -> HttpResponse {
+    HttpResponse::new(
+        status,
+        "application/json; charset=utf-8",
+        value.to_string().into_bytes(),
+    )
+}
+
+fn api_error(status: u16, code: &str, message: &str) -> HttpResponse {
+    json_resp(
+        status,
+        &json!({"ok": false, "code": code, "error": message}),
+    )
+}
+
+fn reason(status: u16) -> &'static str {
+    match status {
+        200 => "OK",
+        204 => "No Content",
+        400 => "Bad Request",
+        401 => "Unauthorized",
+        403 => "Forbidden",
+        404 => "Not Found",
+        405 => "Method Not Allowed",
+        409 => "Conflict",
+        413 => "Payload Too Large",
+        429 => "Too Many Requests",
+        500 => "Internal Server Error",
+        502 => "Bad Gateway",
+        503 => "Service Unavailable",
+        _ => "Error",
+    }
+}
+
+async fn read_request<S: AsyncRead + Unpin>(
+    stream: &mut S,
+    buf: &mut Vec<u8>,
+) -> Result<Option<Req>> {
+    let mut chunk = [0u8; 4096];
+    let header_end = loop {
+        if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+            break pos;
+        }
+        if buf.len() > 16 * 1024 {
+            anyhow::bail!("请求头过大");
+        }
+        let n = tokio::time::timeout(Duration::from_secs(15), stream.read(&mut chunk))
+            .await
+            .context("读取请求头超时")??;
+        if n == 0 {
+            if buf.is_empty() {
+                return Ok(None);
+            }
+            anyhow::bail!("连接在请求头完成前关闭");
+        }
+        buf.extend_from_slice(&chunk[..n]);
+    };
+    let head_end = header_end + 4;
+    let head = String::from_utf8_lossy(&buf[..header_end]).into_owned();
+    buf.drain(..head_end);
+
+    let mut lines = head.split("\r\n");
+    let first = lines.next().unwrap_or("");
+    let mut parts = first.split_whitespace();
+    let method = parts.next().unwrap_or("").to_ascii_uppercase();
+    if method.is_empty() {
+        anyhow::bail!("请求行缺少方法");
+    }
+    let target = parts.next().unwrap_or("/");
+    let version = parts.next().unwrap_or("HTTP/1.1");
+    let (path, query) = target.split_once('?').unwrap_or((target, ""));
+    let mut headers = HashMap::new();
+    for line in lines {
+        let Some((key, value)) = line.split_once(':') else {
+            continue;
+        };
+        headers.insert(key.trim().to_ascii_lowercase(), value.trim().to_string());
+    }
+    let mut close = version.eq_ignore_ascii_case("HTTP/1.0");
+    if let Some(connection) = headers.get("connection") {
+        let lower = connection.to_ascii_lowercase();
+        if lower.split(',').any(|part| part.trim() == "close") {
+            close = true;
+        } else if lower.split(',').any(|part| part.trim() == "keep-alive") {
+            close = false;
+        }
+    }
+    let content_length = match headers.get("content-length") {
+        Some(value) => value
+            .parse::<usize>()
+            .map_err(|_| anyhow::anyhow!("Content-Length 不合法"))?,
+        None => 0,
+    };
+    if content_length > MAX_BODY_BYTES {
+        anyhow::bail!("请求体过大");
+    }
+    let mut body = Vec::with_capacity(content_length);
+    if !buf.is_empty() {
+        let take = content_length.min(buf.len());
+        body.extend_from_slice(&buf[..take]);
+        buf.drain(..take);
+    }
+    while body.len() < content_length {
+        let n = tokio::time::timeout(Duration::from_secs(15), stream.read(&mut chunk))
+            .await
+            .context("读取请求体超时")??;
+        if n == 0 {
+            anyhow::bail!("请求体不完整");
+        }
+        body.extend_from_slice(&chunk[..n]);
+        if body.len() > content_length {
+            let extra = body.split_off(content_length);
+            buf.extend_from_slice(&extra);
+        }
+    }
+    Ok(Some(Req {
+        method,
+        path: percent_decode(path),
+        query: query.to_string(),
+        headers,
+        body,
+        close,
+    }))
+}
+
+fn render_response(resp: &HttpResponse, close: bool) -> Vec<u8> {
+    let mut out = Vec::with_capacity(resp.body.len() + 512);
+    out.extend_from_slice(
+        format!(
+            "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: {}\r\nConnection: {}\r\n",
+            resp.status,
+            reason(resp.status),
+            resp.content_type,
+            resp.body.len(),
+            CSP,
+            if close { "close" } else { "keep-alive" }
+        )
+        .as_bytes(),
+    );
+    for (name, value) in &resp.extra_headers {
+        out.extend_from_slice(format!("{name}: {value}\r\n").as_bytes());
+    }
+    out.extend_from_slice(b"\r\n");
+    out.extend_from_slice(&resp.body);
+    out
+}
+
+// ---------------------------------------------------------------------------
+// 服务与路由
+// ---------------------------------------------------------------------------
+
+pub async fn serve(listen: SocketAddr, state: HomePanelState) -> Result<()> {
+    let listener = TcpListener::bind(listen)
+        .await
+        .with_context(|| format!("绑定 Web 管理面板失败: {listen}"))?;
+    info!(%listen, "NSGoGoGo Home web panel listening (HTTP)");
+    loop {
+        let (stream, peer) = match listener.accept().await {
+            Ok(pair) => pair,
+            Err(err) => {
+                warn!(%err, "面板 accept 失败");
+                tokio::time::sleep(Duration::from_millis(50)).await;
+                continue;
+            }
+        };
+        let state = state.clone();
+        tokio::spawn(async move {
+            handle_connection(stream, peer.ip(), state).await;
+        });
+    }
+}
+
+async fn handle_connection<S: AsyncRead + AsyncWrite + Unpin>(
+    mut stream: S,
+    peer: IpAddr,
+    state: HomePanelState,
+) {
+    let mut buf = Vec::with_capacity(4096);
+    loop {
+        let req = match read_request(&mut stream, &mut buf).await {
+            Ok(Some(req)) => req,
+            Ok(None) => return,
+            Err(err) => {
+                debug!(%peer, %err, "面板请求解析失败");
+                let resp = api_error(400, "bad_request", &err.to_string());
+                let _ = stream.write_all(&render_response(&resp, true)).await;
+                return;
+            }
+        };
+        let close = req.close;
+        let resp = route(&req, &state, peer).await;
+        if stream
+            .write_all(&render_response(&resp, close))
+            .await
+            .is_err()
+        {
+            return;
+        }
+        let _ = stream.flush().await;
+        if close {
+            return;
+        }
+    }
+}
+
+fn session_token(req: &Req) -> Option<String> {
+    req.cookie(SESSION_COOKIE)
+}
+
+async fn route(req: &Req, state: &HomePanelState, peer: IpAddr) -> HttpResponse {
+    if req.method == "OPTIONS" {
+        return HttpResponse::new(204, "text/plain", Vec::new());
+    }
+    // 所有写操作要求自定义头（跨站表单无法携带，配合 SameSite=Lax 防 CSRF）。
+    if req.method == "POST" && req.header("x-requested-with") != Some("nsgogogo-home") {
+        return api_error(403, "forbidden", "缺少 X-Requested-With 请求头");
+    }
+    let path = req.path.as_str();
+    match (req.method.as_str(), path) {
+        ("GET", "/") | ("GET", "/index.html") => {
+            return HttpResponse::new(
+                200,
+                "text/html; charset=utf-8",
+                HOME_HTML.as_bytes().to_vec(),
+            );
+        }
+        ("GET", "/logo.svg") => {
+            return HttpResponse::new(200, "image/svg+xml", HOME_LOGO.as_bytes().to_vec());
+        }
+        ("GET", "/favicon.ico") => {
+            return HttpResponse::new(204, "image/x-icon", Vec::new());
+        }
+        ("GET", "/api/health") => {
+            return json_resp(
+                200,
+                &json!({
+                    "ok": true,
+                    "status": "ok",
+                    "service": "NSGoGoGo Home",
+                    "version": state.info.version,
+                }),
+            );
+        }
+        ("GET", "/api/session") => {
+            let session = session_token(req).and_then(|token| state.sessions.validate(&token));
+            let account = state.admin.snapshot();
+            return json_resp(
+                200,
+                &json!({
+                    "ok": true,
+                    "service": "NSGoGoGo Home",
+                    "version": state.info.version,
+                    "authenticated": session.is_some(),
+                    "username": session.as_ref().map(|s| s.username.clone()),
+                    "must_change_password": account.must_change,
+                    "default_language": state.info.language,
+                }),
+            );
+        }
+        ("POST", "/api/login") => return handle_login(req, state, peer).await,
+        ("POST", "/api/logout") => {
+            if let Some(token) = session_token(req) {
+                state.sessions.remove(&token);
+            }
+            return json_resp(200, &json!({"ok": true}))
+                .header("Set-Cookie", &clear_session_cookie());
+        }
+        _ => {}
+    }
+
+    // 以下接口全部要求已登录。
+    let token = session_token(req);
+    let session = token
+        .as_deref()
+        .and_then(|token| state.sessions.validate(token));
+    let Some(session) = session else {
+        return api_error(401, "unauthorized", "请先登录");
+    };
+
+    match (req.method.as_str(), path) {
+        ("POST", "/api/password") => {
+            handle_change_password(req, state, &session, token.as_deref()).await
+        }
+        ("GET", "/api/overview") => handle_overview(state),
+        ("GET", "/api/history") => handle_history(req, state),
+        ("GET", "/api/queries") => handle_queries(req, state),
+        ("GET", "/api/queries/export") => handle_queries_export(state),
+        ("GET", "/api/upstreams") => handle_upstreams(state),
+        ("POST", "/api/upstreams") => handle_upstream_save(req, state).await,
+        ("POST", "/api/upstreams/delete") => handle_upstream_delete(req, state).await,
+        ("POST", "/api/upstreams/reset") => handle_upstream_reset(state).await,
+        ("POST", "/api/upstreams/test") => handle_upstream_test(req, state).await,
+        ("GET", "/api/update") => json_resp(
+            200,
+            &json!({
+                "ok": true,
+                "arch": current_arch(),
+                "platform": crate::autostart::platform(),
+                "status": state.update.snapshot(),
+            }),
+        ),
+        ("POST", "/api/update/check") => handle_update_check(state).await,
+        ("POST", "/api/update/apply") => handle_update_apply(state).await,
+        ("POST", "/api/update/settings") => handle_update_settings(req, state).await,
+        ("GET", "/api/system") => handle_system(state),
+        ("GET", "/api/system/autostart") => handle_autostart_get(state),
+        ("POST", "/api/system/autostart") => handle_autostart_set(req, state),
+        ("POST", "/api/system/restart") => handle_restart(),
+        ("GET", "/api/config") => handle_config_get(state),
+        ("POST", "/api/config") => handle_config_save(req, state),
+        ("GET", "/api/logs") => handle_logs(req),
+        _ => {
+            if path.starts_with("/api/") {
+                api_error(404, "not_found", "接口不存在")
+            } else {
+                HttpResponse::new(404, "text/plain; charset=utf-8", b"not found\n".to_vec())
+            }
+        }
+    }
+}
+
+fn session_cookie(token: &str) -> String {
+    format!(
+        "{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={}",
+        SESSION_TTL_MS / 1000
+    )
+}
+
+fn clear_session_cookie() -> String {
+    format!("{SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0")
+}
+
+async fn handle_login(req: &Req, state: &HomePanelState, peer: IpAddr) -> HttpResponse {
+    if let Some(secs) = state.login_guard.locked_secs(peer) {
+        return api_error(
+            429,
+            "too_many_attempts",
+            &format!("尝试次数过多，请在 {secs} 秒后重试"),
+        )
+        .header("Retry-After", &secs.to_string());
+    }
+    #[derive(Deserialize)]
+    struct LoginReq {
+        username: String,
+        password: String,
+    }
+    let body: LoginReq = match req.json() {
+        Ok(body) => body,
+        Err(resp) => return resp,
+    };
+    let username = body.username.trim();
+    if !state.admin.verify(username, &body.password) {
+        let locked = state.login_guard.record_failure(peer);
+        // 轻微延迟降低暴力尝试速度（不阻塞其他连接）。
+        tokio::time::sleep(Duration::from_millis(120)).await;
+        if locked > 0 {
+            return api_error(
+                429,
+                "too_many_attempts",
+                &format!("尝试次数过多，请在 {locked} 秒后重试"),
+            )
+            .header("Retry-After", &locked.to_string());
+        }
+        return api_error(401, "invalid_credentials", "用户名或密码错误");
+    }
+    state.login_guard.record_success(peer);
+    let token = state.sessions.create(username);
+    let account = state.admin.snapshot();
+    info!(%peer, username = %account.username, "管理面板登录成功");
+    json_resp(
+        200,
+        &json!({
+            "ok": true,
+            "authenticated": true,
+            "username": account.username,
+            "must_change_password": account.must_change,
+            "version": state.info.version,
+        }),
+    )
+    .header("Set-Cookie", &session_cookie(&token))
+}
+
+async fn handle_change_password(
+    req: &Req,
+    state: &HomePanelState,
+    session: &Session,
+    token: Option<&str>,
+) -> HttpResponse {
+    #[derive(Deserialize)]
+    struct PasswordReq {
+        current_password: String,
+        new_password: String,
+    }
+    let body: PasswordReq = match req.json() {
+        Ok(body) => body,
+        Err(resp) => return resp,
+    };
+    if !state
+        .admin
+        .verify(&session.username, &body.current_password)
+    {
+        return api_error(400, "current_password_invalid", "当前密码不正确");
+    }
+    if let Err(err) = validate_new_password(&body.new_password) {
+        return api_error(400, "invalid_new_password", &err.to_string());
+    }
+    if body.new_password == body.current_password {
+        return api_error(400, "same_password", "新密码不能与当前密码相同");
+    }
+    match state
+        .admin
+        .change_password(&body.current_password, &body.new_password)
+    {
+        Ok(()) => {
+            if let Some(token) = token {
+                state.sessions.remove_others(token);
+            }
+            info!(username = %session.username, "管理员密码已修改");
+            json_resp(
+                200,
+                &json!({
+                    "ok": true,
+                    "must_change_password": false,
+                    "message": "密码已更新",
+                }),
+            )
+        }
+        Err(err) => api_error(500, "password_change_failed", &err.to_string()),
+    }
+}
+
+fn handle_overview(state: &HomePanelState) -> HttpResponse {
+    let metrics = state.resolver.metrics.snapshot();
+    let latency = state.resolver.metrics.request_latency.snapshot();
+    let upstream_stats = state.resolver.pool.load_full().stats();
+    let settings =
+        match HomeSettings::load_or_from_config(&state.info.settings_path, &state.base_config) {
+            Ok(settings) => settings,
+            Err(err) => return api_error(500, "settings_invalid", &err.to_string()),
+        };
+    let (buffer_total, newest_id, entries) = state
+        .query_log
+        .as_ref()
+        .map(|log| log.entries_owned(2000))
+        .unwrap_or((0, 0, Vec::<QueryEntry>::new()));
+    let analytics = compute_analytics(&entries);
+    let cache_lookups = metrics.cache_hits + metrics.cache_misses + metrics.cache_stale_hits;
+    let cache_hit_rate = if cache_lookups > 0 {
+        (metrics.cache_hits + metrics.cache_stale_hits) as f64 / cache_lookups as f64
+    } else {
+        0.0
+    };
+    let upstream_rows: Vec<Value> = settings
+        .upstreams
+        .iter()
+        .map(|up| {
+            let live = upstream_stats.iter().find(|stat| stat.name == up.name);
+            json!({
+                "id": up.id,
+                "name": up.name,
+                "group": up.group,
+                "protocol": up.protocol,
+                "address": up.address,
+                "bootstrap": up.bootstrap,
+                "ecs": up.ecs,
+                "stats": live,
+            })
+        })
+        .collect();
+    let samples = state.stats.samples_for(60, 120);
+    let update = state.update.snapshot();
+    let account = state.admin.snapshot();
+    json_resp(
+        200,
+        &json!({
+            "ok": true,
+            "service": "NSGoGoGo Home",
+            "version": state.info.version,
+            "server_time_ms": unix_ms(),
+            "uptime_secs": state.started.elapsed().as_secs(),
+            "totals": {
+                "queries": metrics.queries_total,
+                "cache_hits": metrics.cache_hits + metrics.cache_stale_hits,
+                "cache_misses": metrics.cache_misses,
+                "cache_hit_rate": cache_hit_rate,
+                "refused": metrics.refused + metrics.acl_refused + metrics.rate_limited + metrics.prefix_limited + metrics.dynamically_blocked,
+                "servfail": metrics.servfail,
+                "upstream_failures": metrics.upstream_failures,
+                "local_hosts_hits": metrics.local_hosts_hits,
+            },
+            "latency": latency,
+            "analytics": analytics,
+            "rules": {
+                "domestic": state.resolver.router.load().len(),
+                "overrides": state.resolver.router.load().override_count(),
+            },
+            "query_log": {
+                "enabled": state.query_log.is_some(),
+                "buffer_total": buffer_total,
+                "newest_id": newest_id,
+                "max_entries": state.query_log.as_ref().map(|log| log.max_entries()).unwrap_or(0),
+                "geo_enabled": state.query_log.as_ref().map(|log| log.geo_enabled()).unwrap_or(false),
+            },
+            "upstreams": upstream_rows,
+            "history": samples,
+            "history_interval_secs": HISTORY_INTERVAL_SECS,
+            "update": update,
+            "account": {
+                "username": account.username,
+                "must_change_password": account.must_change,
+            },
+            "dns": {
+                "listen": state.info.listen,
+                "port": state.info.dns_port,
+                "addresses": local_addresses(),
+            },
+        }),
+    )
+}
+
+fn compute_analytics(entries: &[QueryEntry]) -> Value {
+    let mut domains: HashMap<&str, u64> = HashMap::new();
+    let mut clients: HashMap<&str, u64> = HashMap::new();
+    let mut qtypes: HashMap<&str, u64> = HashMap::new();
+    let mut rcodes: HashMap<&str, u64> = HashMap::new();
+    let mut sources: HashMap<&str, u64> = HashMap::new();
+    for entry in entries {
+        *domains.entry(entry.qname.as_str()).or_default() += 1;
+        *clients.entry(entry.client_ip.as_str()).or_default() += 1;
+        *qtypes.entry(entry.qtype.as_str()).or_default() += 1;
+        *rcodes.entry(entry.rcode.as_str()).or_default() += 1;
+        *sources.entry(entry.source).or_default() += 1;
+    }
+    let top = |map: HashMap<&str, u64>, n: usize| -> Vec<Value> {
+        let mut vec: Vec<(&str, u64)> = map.into_iter().collect();
+        vec.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+        vec.into_iter()
+            .take(n)
+            .map(|(name, count)| json!({"name": name, "count": count}))
+            .collect()
+    };
+    json!({
+        "sample_size": entries.len(),
+        "top_domains": top(domains, 10),
+        "top_clients": top(clients, 10),
+        "qtypes": top(qtypes, 8),
+        "rcodes": top(rcodes, 8),
+        "sources": top(sources, 8),
+    })
+}
+
+fn handle_history(req: &Req, state: &HomePanelState) -> HttpResponse {
+    let minutes = req
+        .query_param("minutes")
+        .and_then(|v| v.parse::<u64>().ok())
+        .unwrap_or(60)
+        .clamp(1, 24 * 60);
+    let max_points = req
+        .query_param("max_points")
+        .and_then(|v| v.parse::<usize>().ok())
+        .unwrap_or(240)
+        .clamp(10, 2000);
+    let samples = state.stats.samples_for(minutes, max_points);
+    json_resp(
+        200,
+        &json!({
+            "ok": true,
+            "minutes": minutes,
+            "sample_interval_secs": HISTORY_INTERVAL_SECS,
+            "samples": samples,
+        }),
+    )
+}
+
+fn handle_queries(req: &Req, state: &HomePanelState) -> HttpResponse {
+    let Some(log) = &state.query_log else {
+        return json_resp(
+            200,
+            &json!({
+                "ok": true,
+                "enabled": false,
+                "geo_enabled": false,
+                "max_entries": 0,
+                "buffer_total": 0,
+                "newest_id": 0,
+                "total": 0,
+                "entries": [],
+                "message": "查询日志未启用",
+            }),
+        );
+    };
+    let limit = req
+        .query_param("limit")
+        .and_then(|v| v.parse::<usize>().ok())
+        .unwrap_or(200)
+        .clamp(1, 2000);
+    let search = req
+        .query_param("search")
+        .map(|v| v.trim().to_ascii_lowercase())
+        .unwrap_or_default();
+    let client = req
+        .query_param("client")
+        .map(|v| v.trim().to_string())
+        .unwrap_or_default();
+    let qtype = req
+        .query_param("type")
+        .map(|v| v.trim().to_ascii_uppercase())
+        .unwrap_or_default();
+    let rcode = req
+        .query_param("rcode")
+        .map(|v| v.trim().to_ascii_uppercase())
+        .unwrap_or_default();
+    let source = req
+        .query_param("source")
+        .map(|v| v.trim().to_string())
+        .unwrap_or_default();
+    let (buffer_total, newest_id, entries) = log.entries_owned(log.max_entries());
+    let filtered: Vec<QueryEntry> = entries
+        .into_iter()
+        .filter(|entry| {
+            (search.is_empty() || entry.qname.to_ascii_lowercase().contains(&search))
+                && (client.is_empty() || entry.client_ip.contains(&client))
+                && (qtype.is_empty() || entry.qtype.eq_ignore_ascii_case(&qtype))
+                && (rcode.is_empty() || entry.rcode.eq_ignore_ascii_case(&rcode))
+                && (source.is_empty() || entry.source.eq_ignore_ascii_case(&source))
+        })
+        .collect();
+    let total = filtered.len();
+    let entries: Vec<QueryEntry> = filtered.into_iter().take(limit).collect();
+    json_resp(
+        200,
+        &json!({
+            "ok": true,
+            "enabled": true,
+            "geo_enabled": log.geo_enabled(),
+            "max_entries": log.max_entries(),
+            "buffer_total": buffer_total,
+            "newest_id": newest_id,
+            "total": total,
+            "entries": entries,
+        }),
+    )
+}
+
+fn csv_escape(value: &str) -> String {
+    if value.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", value.replace('"', "\"\""))
+    } else {
+        value.to_string()
+    }
+}
+
+fn handle_queries_export(state: &HomePanelState) -> HttpResponse {
+    let mut out =
+        String::from("timestamp_ms,client_ip,qname,qtype,rcode,latency_ms,source,answers,error\n");
+    if let Some(log) = &state.query_log {
+        let (_, _, entries) = log.entries_owned(log.max_entries());
+        for entry in entries {
+            let answers = entry
+                .answers
+                .iter()
+                .map(|answer| {
+                    format!(
+                        "{} {} {} {}",
+                        answer.name, answer.rtype, answer.ttl, answer.value
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("; ");
+            out.push_str(&format!(
+                "{},{},{},{},{},{:.2},{},{},{}\n",
+                entry.ts_ms,
+                csv_escape(&entry.client_ip),
+                csv_escape(&entry.qname),
+                csv_escape(&entry.qtype),
+                csv_escape(&entry.rcode),
+                entry.latency_ms,
+                csv_escape(entry.source),
+                csv_escape(&answers),
+                csv_escape(entry.error.as_deref().unwrap_or("")),
+            ));
+        }
+    }
+    HttpResponse::new(200, "text/csv; charset=utf-8", out.into_bytes()).header(
+        "Content-Disposition",
+        "attachment; filename=\"nsgogogo-home-queries.csv\"",
+    )
+}
+
+fn upstreams_json(state: &HomePanelState, settings: &HomeSettings) -> Value {
+    let stats = state.resolver.pool.load_full().stats();
+    let rows: Vec<Value> = settings
+        .upstreams
+        .iter()
+        .map(|up| {
+            let live = stats.iter().find(|stat| stat.name == up.name);
+            json!({
+                "id": up.id,
+                "name": up.name,
+                "group": up.group,
+                "protocol": up.protocol,
+                "address": up.address,
+                "bootstrap": up.bootstrap,
+                "ecs": up.ecs,
+                "stats": live,
+            })
+        })
+        .collect();
+    json!({
+        "ok": true,
+        "upstreams": rows,
+        "presets": upstream_presets(),
+    })
+}
+
+fn upstream_presets() -> Value {
+    json!([
+        {"id": "alidns_doh", "group": "domestic", "protocol": "doh", "address": "https://dns.alidns.com/dns-query", "bootstrap": "223.5.5.5:443", "label": "AliDNS 阿里 DoH"},
+        {"id": "dnspod_doh", "group": "domestic", "protocol": "doh", "address": "https://doh.pub/dns-query", "bootstrap": "1.12.12.12:443", "label": "DNSPod 腾讯 DoH"},
+        {"id": "dns360_doh", "group": "domestic", "protocol": "doh", "address": "https://doh.360.cn/dns-query", "bootstrap": "101.226.4.6:443", "label": "360 安全 DNS DoH"},
+        {"id": "alidns_dot", "group": "domestic", "protocol": "dot", "address": "dns.alidns.com", "bootstrap": "223.5.5.5:853", "label": "AliDNS 阿里 DoT"},
+        {"id": "cloudflare_doh", "group": "foreign", "protocol": "doh", "address": "https://cloudflare-dns.com/dns-query", "bootstrap": "1.1.1.1:443", "label": "Cloudflare DoH"},
+        {"id": "google_doh", "group": "foreign", "protocol": "doh", "address": "https://dns.google/dns-query", "bootstrap": "8.8.8.8:443", "label": "Google DoH"},
+        {"id": "quad9_doh", "group": "foreign", "protocol": "doh", "address": "https://dns.quad9.net/dns-query", "bootstrap": "9.9.9.9:443", "label": "Quad9 DoH"},
+        {"id": "adguard_doq", "group": "foreign", "protocol": "doq", "address": "dns.adguard-dns.com", "bootstrap": "94.140.14.14:853", "label": "AdGuard DNS DoQ"},
+        {"id": "cloudflare_dot", "group": "foreign", "protocol": "dot", "address": "cloudflare-dns.com", "bootstrap": "1.1.1.1:853", "label": "Cloudflare DoT"}
+    ])
+}
+
+fn load_settings(state: &HomePanelState) -> std::result::Result<HomeSettings, String> {
+    HomeSettings::load_or_from_config(&state.info.settings_path, &state.base_config)
+        .map_err(|err| err.to_string())
+}
+
+fn handle_upstreams(state: &HomePanelState) -> HttpResponse {
+    match load_settings(state) {
+        Ok(settings) => json_resp(200, &upstreams_json(state, &settings)),
+        Err(err) => api_error(500, "settings_invalid", &err),
+    }
+}
+
+fn settings_error_code(err: &str) -> &'static str {
+    if err.contains("国内上游") || err.contains("国外上游") {
+        "last_in_group"
+    } else if err.contains("重复") {
+        "duplicate"
+    } else if err.contains("引导") || err.contains("bootstrap") {
+        "invalid_bootstrap"
+    } else if err.contains("地址")
+        || err.contains("主机名")
+        || err.contains("URL")
+        || err.contains("https://")
+    {
+        "invalid_address"
+    } else if err.contains("协议") {
+        "invalid_protocol"
+    } else {
+        "invalid_settings"
+    }
+}
+
+async fn persist_settings(
+    state: &HomePanelState,
+    settings: &HomeSettings,
+) -> std::result::Result<(), HttpResponse> {
+    if let Err(err) = settings.validate() {
+        return Err(api_error(400, settings_error_code(&err), &err));
+    }
+    if let Err(err) = settings.save(&state.info.settings_path) {
+        return Err(api_error(500, "save_failed", &err.to_string()));
+    }
+    state.reload_notify.notify_one();
+    Ok(())
+}
+
+async fn handle_upstream_save(req: &Req, state: &HomePanelState) -> HttpResponse {
+    #[derive(Deserialize)]
+    struct SaveReq {
+        #[serde(default)]
+        id: Option<String>,
+        group: String,
+        protocol: String,
+        address: String,
+        #[serde(default)]
+        bootstrap: Option<String>,
+        #[serde(default)]
+        ecs: Option<bool>,
+    }
+    let body: SaveReq = match req.json() {
+        Ok(body) => body,
+        Err(resp) => return resp,
+    };
+    let mut candidate = HomeUpstream {
+        id: body.id.clone().unwrap_or_default().trim().to_string(),
+        name: String::new(),
+        group: body.group.trim().to_ascii_lowercase(),
+        protocol: body.protocol.trim().to_ascii_lowercase(),
+        address: body.address.trim().to_string(),
+        bootstrap: body.bootstrap.unwrap_or_default().trim().to_string(),
+        ecs: body.ecs.unwrap_or(true),
+    };
+    if !matches!(candidate.group.as_str(), "domestic" | "foreign") {
+        return api_error(
+            400,
+            "invalid_group",
+            "分组只能是国内（domestic）或国外（foreign）",
+        );
+    }
+    let normalized = match normalize_upstream(&candidate) {
+        Ok(up) => up,
+        Err(err) => {
+            let code = settings_error_code(&err);
+            return api_error(400, code, &err);
+        }
+    };
+    candidate = normalized;
+    candidate.bootstrap = match resolve_bootstrap(&candidate).await {
+        Ok(value) => value,
+        Err(err) => return api_error(400, "invalid_bootstrap", &err),
+    };
+
+    let _guard = state.settings_guard.lock().await;
+    let mut settings = match load_settings(state) {
+        Ok(settings) => settings,
+        Err(err) => return api_error(500, "settings_invalid", &err),
+    };
+    let existing_index = if candidate.id.is_empty() {
+        None
+    } else {
+        match settings.upstreams.iter().position(|u| u.id == candidate.id) {
+            Some(index) => Some(index),
+            None => return api_error(404, "not_found", "未找到要修改的上游"),
+        }
+    };
+    match existing_index {
+        Some(index) => {
+            let preserve = settings.upstreams[index].clone();
+            candidate.id = preserve.id;
+            candidate.name = preserve.name;
+            settings.upstreams[index] = candidate.clone();
+        }
+        None => {
+            let id = crate::home_settings::new_id(&settings.upstreams);
+            candidate.id = id.clone();
+            candidate.name = id;
+            settings.upstreams.push(candidate.clone());
+        }
+    }
+    if let Err(resp) = persist_settings(state, &settings).await {
+        return resp;
+    }
+    info!(
+        id = %candidate.id,
+        group = %candidate.group,
+        protocol = %candidate.protocol,
+        address = %candidate.address,
+        "上游配置已保存，触发热重载"
+    );
+    let mut payload = upstreams_json(state, &settings);
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert("saved".to_string(), json!(candidate));
+        obj.insert("message".to_string(), json!("已保存，正在热重载"));
+    }
+    json_resp(200, &payload)
+}
+
+async fn handle_upstream_delete(req: &Req, state: &HomePanelState) -> HttpResponse {
+    #[derive(Deserialize)]
+    struct DeleteReq {
+        id: String,
+    }
+    let body: DeleteReq = match req.json() {
+        Ok(body) => body,
+        Err(resp) => return resp,
+    };
+    let _guard = state.settings_guard.lock().await;
+    let mut settings = match load_settings(state) {
+        Ok(settings) => settings,
+        Err(err) => return api_error(500, "settings_invalid", &err),
+    };
+    let Some(index) = settings
+        .upstreams
+        .iter()
+        .position(|u| u.id == body.id.trim())
+    else {
+        return api_error(404, "not_found", "未找到要删除的上游");
+    };
+    let group = settings.upstreams[index].group.clone();
+    let group_count = settings
+        .upstreams
+        .iter()
+        .filter(|u| u.group == group)
+        .count();
+    if group_count <= 1 {
+        return api_error(400, "last_in_group", "每个分组至少需要保留一个上游");
+    }
+    let removed = settings.upstreams.remove(index);
+    if let Err(resp) = persist_settings(state, &settings).await {
+        return resp;
+    }
+    info!(id = %removed.id, group = %removed.group, "上游已删除，触发热重载");
+    let mut payload = upstreams_json(state, &settings);
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert("deleted".to_string(), json!(removed.id));
+        obj.insert("message".to_string(), json!("已删除，正在热重载"));
+    }
+    json_resp(200, &payload)
+}
+
+async fn handle_upstream_reset(state: &HomePanelState) -> HttpResponse {
+    let _guard = state.settings_guard.lock().await;
+    let mut settings = match load_settings(state) {
+        Ok(settings) => settings,
+        Err(err) => return api_error(500, "settings_invalid", &err),
+    };
+    settings.upstreams = default_upstreams();
+    if let Err(resp) = persist_settings(state, &settings).await {
+        return resp;
+    }
+    info!("上游列表已恢复默认预设，触发热重载");
+    let mut payload = upstreams_json(state, &settings);
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert("message".to_string(), json!("已恢复默认上游，正在热重载"));
+    }
+    json_resp(200, &payload)
+}
+
+async fn handle_upstream_test(req: &Req, state: &HomePanelState) -> HttpResponse {
+    #[derive(Deserialize)]
+    struct TestReq {
+        group: String,
+        protocol: String,
+        address: String,
+        #[serde(default)]
+        bootstrap: Option<String>,
+        #[serde(default)]
+        ecs: Option<bool>,
+    }
+    let body: TestReq = match req.json() {
+        Ok(body) => body,
+        Err(resp) => return resp,
+    };
+    let group = body.group.trim().to_ascii_lowercase();
+    let mut candidate = HomeUpstream {
+        id: "test".into(),
+        name: "test".into(),
+        group: if group == "foreign" {
+            "foreign".into()
+        } else {
+            "domestic".into()
+        },
+        protocol: body.protocol.trim().to_ascii_lowercase(),
+        address: body.address.trim().to_string(),
+        bootstrap: body.bootstrap.unwrap_or_default().trim().to_string(),
+        ecs: body.ecs.unwrap_or(true),
+    };
+    candidate = match normalize_upstream(&candidate) {
+        Ok(up) => up,
+        Err(err) => {
+            let code = settings_error_code(&err);
+            return api_error(400, code, &err);
+        }
+    };
+    let bootstrap = match resolve_bootstrap(&candidate).await {
+        Ok(value) => value,
+        Err(err) => return api_error(400, "invalid_bootstrap", &err),
+    };
+    let name = "home-test-upstream".to_string();
+    let (url, host) = match candidate.protocol.as_str() {
+        "doh" | "doh3" => (Some(candidate.address.clone()), None),
+        _ => (None, Some(candidate.address.clone())),
+    };
+    let upstream_cfg = crate::config::UpstreamConfig {
+        name: name.clone(),
+        protocol: candidate.protocol.clone(),
+        url,
+        host,
+        bootstrap: bootstrap.clone(),
+        ecs: candidate.ecs,
+        timeout_ms: 4000,
+    };
+    let groups = crate::config::GroupsConfig {
+        domestic: vec![name.clone()],
+        foreign: vec![name.clone()],
+        custom: HashMap::new(),
+    };
+    let ecs = match EcsSettings::from_config(&state.base_config.ecs) {
+        Ok(ecs) => ecs.with_enabled(false),
+        Err(err) => return api_error(500, "internal_error", &err.to_string()),
+    };
+    let pool = match crate::upstream::UpstreamPool::new(
+        std::slice::from_ref(&upstream_cfg),
+        &groups,
+        ecs,
+        &state.base_config.performance,
+    ) {
+        Ok(pool) => pool,
+        Err(err) => return api_error(400, "invalid_upstream", &err.to_string()),
+    };
+    let name_result = hickory_server::proto::rr::Name::from_ascii("example.com.");
+    let Ok(qname) = name_result else {
+        return api_error(500, "internal_error", "测试域名无效");
+    };
+    let mut msg = hickory_server::proto::op::Message::new(
+        rand::random::<u16>(),
+        hickory_server::proto::op::MessageType::Query,
+        hickory_server::proto::op::OpCode::Query,
+    );
+    msg.add_query(hickory_server::proto::op::Query::query(
+        qname,
+        hickory_server::proto::rr::RecordType::A,
+    ));
+    msg.metadata.recursion_desired = true;
+    let started = Instant::now();
+    let result = tokio::time::timeout(
+        Duration::from_secs(8),
+        pool.query_group(
+            "domestic",
+            &msg,
+            "127.0.0.1"
+                .parse::<IpAddr>()
+                .unwrap_or(IpAddr::from([127, 0, 0, 1])),
+        ),
+    )
+    .await;
+    match result {
+        Ok(Ok(response)) => {
+            let latency_ms = (started.elapsed().as_secs_f64() * 1000.0 * 10.0).round() / 10.0;
+            let rcode = format!("{:?}", response.metadata.response_code).to_ascii_uppercase();
+            let answers: Vec<String> = response
+                .answers
+                .iter()
+                .filter(|record| record.record_type() != hickory_server::proto::rr::RecordType::OPT)
+                .take(3)
+                .map(|record| format!("{} {}", record.record_type(), record.data))
+                .collect();
+            let answer_count = response
+                .answers
+                .iter()
+                .filter(|record| record.record_type() != hickory_server::proto::rr::RecordType::OPT)
+                .count();
+            let ok = rcode == "NOERROR";
+            json_resp(
+                200,
+                &json!({
+                    "ok": true,
+                    "reachable": ok,
+                    "latency_ms": latency_ms,
+                    "rcode": rcode,
+                    "answer_count": answer_count,
+                    "answers": answers,
+                    "bootstrap": bootstrap,
+                    "address": candidate.address,
+                }),
+            )
+        }
+        Ok(Err(err)) => json_resp(
+            200,
+            &json!({
+                "ok": true,
+                "reachable": false,
+                "error": err.to_string(),
+                "bootstrap": bootstrap,
+                "address": candidate.address,
+            }),
+        ),
+        Err(_) => json_resp(
+            200,
+            &json!({
+                "ok": true,
+                "reachable": false,
+                "error": "测试查询超时（8 秒）",
+                "bootstrap": bootstrap,
+                "address": candidate.address,
+            }),
+        ),
+    }
+}
+
+async fn handle_update_check(state: &HomePanelState) -> HttpResponse {
+    if cfg!(windows) {
+        return api_error(
+            400,
+            "unsupported",
+            "Windows 版暂不支持网页自动更新，请手动下载新版 Windows 压缩包替换 NSGoGoGo-Home.exe",
+        );
+    }
+    match state.update.check_now().await {
+        Ok(status) => json_resp(200, &json!({"ok": true, "status": status})),
+        Err(err) => api_error(400, "update_check_failed", &err),
+    }
+}
+
+async fn handle_update_apply(state: &HomePanelState) -> HttpResponse {
+    if cfg!(windows) {
+        return api_error(
+            400,
+            "unsupported",
+            "Windows 版暂不支持网页自动更新，请手动下载新版 Windows 压缩包替换 NSGoGoGo-Home.exe",
+        );
+    }
+    match state.update.apply_now().await {
+        Ok((status, updated)) => json_resp(
+            200,
+            &json!({
+                "ok": true,
+                "updated": updated,
+                "status": status,
+                "message": if updated { "更新已安装" } else { "当前已是最新版本" },
+            }),
+        ),
+        Err(err) => api_error(400, "update_apply_failed", &err),
+    }
+}
+
+async fn handle_update_settings(req: &Req, state: &HomePanelState) -> HttpResponse {
+    if cfg!(windows) {
+        let _ = (req, state);
+        return api_error(
+            400,
+            "unsupported",
+            "Windows 版暂不支持网页自动更新设置；请手动下载新版 Windows 压缩包更新",
+        );
+    }
+    #[derive(Deserialize)]
+    struct UpdateSettingsReq {
+        enabled: bool,
+        #[serde(default)]
+        manifest_url: String,
+        auto_install: bool,
+    }
+    let body: UpdateSettingsReq = match req.json() {
+        Ok(body) => body,
+        Err(resp) => return resp,
+    };
+    let manifest_url = body.manifest_url.trim().to_string();
+    if !manifest_url.is_empty() {
+        let Ok(parsed) = manifest_url.parse::<reqwest::Url>() else {
+            return api_error(400, "invalid_url", "更新清单地址格式无效");
+        };
+        if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
+            return api_error(
+                400,
+                "invalid_url",
+                "更新清单地址必须是 http:// 或 https:// 地址",
+            );
+        }
+    }
+    let _guard = state.settings_guard.lock().await;
+    let mut settings = match load_settings(state) {
+        Ok(settings) => settings,
+        Err(err) => return api_error(500, "settings_invalid", &err),
+    };
+    settings.update = Some(HomeUpdateSettings {
+        enabled: body.enabled,
+        manifest_url: manifest_url.clone(),
+        auto_install: body.auto_install,
+    });
+    if let Err(resp) = persist_settings(state, &settings).await {
+        return resp;
+    }
+    state
+        .update
+        .set_config(body.enabled, &manifest_url, body.auto_install);
+    json_resp(
+        200,
+        &json!({
+            "ok": true,
+            "status": state.update.snapshot(),
+            "message": "自动更新设置已保存",
+        }),
+    )
+}
+
+fn handle_system(state: &HomePanelState) -> HttpResponse {
+    let cfg = &state.base_config;
+    let router = state.resolver.router.load();
+    let upstream_count = state.resolver.pool.load_full().names().len();
+    json_resp(
+        200,
+        &json!({
+            "ok": true,
+            "service": "NSGoGoGo Home",
+            "version": state.info.version,
+            "arch": current_arch(),
+            "started_at_ms": unix_ms().saturating_sub(state.started.elapsed().as_millis() as u64),
+            "uptime_secs": state.started.elapsed().as_secs(),
+            "home": {
+                "listen": state.info.listen,
+                "dns_port": state.info.dns_port,
+                "panel_listen": state.info.panel_listen,
+                "panel_port": state.info.panel_port,
+                "data_dir": state.info.data_dir,
+                "language": state.info.language,
+                "config_path": state.info.config_path,
+                "settings_path": state.info.settings_path,
+                "addresses": local_addresses(),
+            },
+            "counts": {
+                "domestic_rules": router.len(),
+                "router_overrides": router.override_count(),
+                "upstreams": upstream_count,
+                "hosts": cfg.hosts.len(),
+            },
+            "query_log": {
+                "enabled": state.query_log.is_some(),
+                "max_entries": state.query_log.as_ref().map(|log| log.max_entries()).unwrap_or(0),
+                "geo_enabled": state.query_log.as_ref().map(|log| log.geo_enabled()).unwrap_or(false),
+            },
+            "update": state.update.snapshot(),
+            "platform": crate::autostart::platform(),
+            "autostart": crate::autostart::status(&state.info.config_path),
+            "panel_managed_by_launcher": cfg!(windows),
+            "config_path": state.info.config_path,
+        }),
+    )
+}
+
+
+fn handle_autostart_get(state: &HomePanelState) -> HttpResponse {
+    json_resp(
+        200,
+        &json!({
+            "ok": true,
+            "autostart": crate::autostart::status(&state.info.config_path),
+            "platform": crate::autostart::platform(),
+        }),
+    )
+}
+
+fn handle_autostart_set(req: &Req, state: &HomePanelState) -> HttpResponse {
+    #[derive(Deserialize)]
+    struct AutostartReq {
+        enabled: bool,
+    }
+    let body: AutostartReq = match req.json() {
+        Ok(body) => body,
+        Err(resp) => return resp,
+    };
+    match crate::autostart::set(body.enabled, &state.info.config_path) {
+        Ok(status) => json_resp(200, &json!({"ok": true, "autostart": status})),
+        Err(err) => api_error(400, "autostart_failed", &err),
+    }
+}
+
+fn handle_restart() -> HttpResponse {
+    #[cfg(windows)]
+    {
+        // 先让响应发送给浏览器，再通知主循环优雅收尾；启动器收到退出码 75 后自动重新拉起服务。
+        tokio::spawn(async {
+            tokio::time::sleep(std::time::Duration::from_millis(350)).await;
+            crate::request_restart();
+            crate::request_shutdown();
+        });
+        json_resp(
+            200,
+            &json!({"ok": true, "message": "服务正在重启，稍候刷新页面即可"}),
+        )
+    }
+    #[cfg(not(windows))]
+    {
+        api_error(
+            400,
+            "unsupported",
+            "当前平台不支持在网页内重启服务；请通过 systemd、procd 或系统服务管理器重启 NSGoGoGo Home",
+        )
+    }
+}
+
+fn handle_config_get(state: &HomePanelState) -> HttpResponse {
+    let path = &state.info.config_path;
+    match std::fs::read_to_string(path) {
+        Ok(content) => json_resp(
+            200,
+            &json!({
+                "ok": true,
+                "content": content,
+                "config_path": path,
+                "platform": crate::autostart::platform(),
+                "panel_managed_by_launcher": cfg!(windows),
+            }),
+        ),
+        Err(err) => api_error(
+            500,
+            "config_read_failed",
+            &format!("读取配置文件失败（{}）: {err}", path.display()),
+        ),
+    }
+}
+
+/// 修改后必须重启才生效的配置字段（用于网页提示“重启服务”）。
+fn restart_required_fields(old: &Config, new: &Config) -> Vec<&'static str> {
+    let mut fields = Vec::new();
+    let mut check = |changed: bool, name: &'static str| {
+        if changed {
+            fields.push(name);
+        }
+    };
+    check(old.home.listen != new.home.listen, "home.listen");
+    check(old.home.dns_port != new.home.dns_port, "home.dns_port");
+    check(
+        old.home.panel_listen != new.home.panel_listen,
+        "home.panel_listen",
+    );
+    check(
+        old.home.panel_port != new.home.panel_port,
+        "home.panel_port",
+    );
+    check(old.home.data_dir != new.home.data_dir, "home.data_dir");
+    check(
+        old.home.trust_ecs_client != new.home.trust_ecs_client,
+        "home.trust_ecs_client",
+    );
+    check(
+        old.home.udp_workers != new.home.udp_workers,
+        "home.udp_workers",
+    );
+    check(
+        old.home.settings_file != new.home.settings_file,
+        "home.settings_file",
+    );
+    check(
+        old.cache.max_entries != new.cache.max_entries
+            || old.cache.min_ttl_secs != new.cache.min_ttl_secs
+            || old.cache.max_ttl_secs != new.cache.max_ttl_secs
+            || old.cache.stale_secs != new.cache.stale_secs
+            || old.cache.stale_policy != new.cache.stale_policy
+            || old.cache.stale_verify_timeout_ms != new.cache.stale_verify_timeout_ms
+            || old.cache.stale_reply_ttl_secs != new.cache.stale_reply_ttl_secs
+            || old.cache.detailed_metrics != new.cache.detailed_metrics
+            || old.cache.max_bytes != new.cache.max_bytes
+            || old.cache.persist_path != new.cache.persist_path
+            || old.cache.persist_interval_secs != new.cache.persist_interval_secs,
+        "cache",
+    );
+    check(
+        old.query_log.enabled != new.query_log.enabled
+            || old.query_log.max_entries != new.query_log.max_entries
+            || old.query_log.geo_enabled != new.query_log.geo_enabled
+            || old.query_log.geo_endpoint != new.query_log.geo_endpoint
+            || old.query_log.geo_cache_secs != new.query_log.geo_cache_secs,
+        "query_log",
+    );
+    fields
+}
+
+fn handle_config_save(req: &Req, state: &HomePanelState) -> HttpResponse {
+    #[derive(Deserialize)]
+    struct ConfigSaveReq {
+        content: String,
+    }
+    let body: ConfigSaveReq = match req.json() {
+        Ok(body) => body,
+        Err(resp) => return resp,
+    };
+    if body.content.len() > 200 * 1024 {
+        return api_error(400, "config_too_large", "配置文件过大（上限 200 KiB）");
+    }
+    if body.content.trim().is_empty() {
+        return api_error(400, "config_empty", "配置文件内容不能为空");
+    }
+    let path = &state.info.config_path;
+    let base = path.parent().unwrap_or_else(|| Path::new("."));
+    let parsed = match Config::parse_str(&body.content, base, false) {
+        Ok(cfg) => cfg,
+        Err(err) => {
+            return api_error(
+                400,
+                "config_invalid",
+                &format!("配置校验失败：{err:#}"),
+            );
+        }
+    };
+    if cfg!(windows)
+        && (parsed.home.panel_port != state.base_config.home.panel_port
+            || parsed.home.panel_listen != state.base_config.home.panel_listen)
+    {
+        return api_error(
+            400,
+            "panel_managed_by_window",
+            "Windows 版的网页端口与监听地址由桌面小型启动窗口管理，请在启动窗口中修改。",
+        );
+    }
+    let restart_required = restart_required_fields(&state.base_config, &parsed);
+    // 保留原始文本（注释/顺序），原子写入；权限与配置文件一致。
+    if let Err(err) = crate::secure::write_atomic(path, body.content.as_bytes(), 0o600) {
+        return api_error(
+            500,
+            "config_write_failed",
+            &format!("写入配置文件失败（{}）: {err:#}", path.display()),
+        );
+    }
+    // 触发配置热重载（上游、ACL、ECS、路由、hosts 等立即生效）。
+    state.reload_notify.notify_one();
+    json_resp(
+        200,
+        &json!({
+            "ok": true,
+            "restart_required": !restart_required.is_empty(),
+            "restart_required_fields": restart_required,
+            "message": if restart_required.is_empty() {
+                "配置已保存并热重载"
+            } else {
+                "配置已保存；监听/缓存/日志等设置需要重启服务后生效"
+            },
+        }),
+    )
+}
+
+fn handle_logs(req: &Req) -> HttpResponse {
+    let lines = req
+        .query_param("lines")
+        .and_then(|v| v.trim().parse::<usize>().ok())
+        .unwrap_or(200)
+        .clamp(1, 1000);
+    let entries = crate::logbuf::tail(lines);
+    json_resp(
+        200,
+        &json!({
+            "ok": true,
+            "lines": entries,
+            "count": entries.len(),
+            "source": "memory-ring",
+        }),
+    )
+}
+
+/// 列出本机非回环地址，供面板提示局域网设备应填写的 DNS 地址。
+pub fn local_addresses() -> Vec<String> {
+    let mut out = Vec::new();
+    if let Ok(output) = std::process::Command::new("hostname").arg("-I").output()
+        && output.status.success()
+    {
+        for token in String::from_utf8_lossy(&output.stdout).split_whitespace() {
+            if token.parse::<IpAddr>().is_ok_and(|ip| !ip.is_loopback())
+                && !out.contains(&token.to_string())
+            {
+                out.push(token.to_string());
+            }
+        }
+    }
+    if out.is_empty() {
+        // 通过 UDP connect 获取默认出口网卡 IP（不会真正发包）。
+        if let Ok(socket) = std::net::UdpSocket::bind("0.0.0.0:0")
+            && socket.connect("8.8.8.8:80").is_ok()
+            && let Ok(addr) = socket.local_addr()
+            && !addr.ip().is_loopback()
+        {
+            out.push(addr.ip().to_string());
+        }
+    }
+    out
+}
+
+/// 给更新管理器一个持有状态的小工具（供 main 在测试/脚本中直接使用）。
+pub fn update_status_json(status: &UpdateStatus) -> Value {
+    json!(status)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn session_store_lifecycle() {
+        let store = SessionStore::new();
+        let token = store.create("admin");
+        assert_eq!(store.validate(&token).unwrap().username, "admin");
+        let other = store.create("admin");
+        store.remove_others(&token);
+        assert!(store.validate(&token).is_some());
+        assert!(store.validate(&other).is_none());
+        store.remove(&token);
+        assert!(store.validate(&token).is_none());
+    }
+
+    #[test]
+    fn login_guard_locks_after_failures() {
+        let guard = LoginGuard::new();
+        let ip: IpAddr = "192.168.1.50".parse().unwrap();
+        for _ in 0..4 {
+            assert_eq!(guard.record_failure(ip), 0);
+            assert!(guard.locked_secs(ip).is_none());
+        }
+        assert_eq!(guard.record_failure(ip), 60);
+        assert!(guard.locked_secs(ip).is_some());
+        guard.record_success(ip);
+        assert!(guard.locked_secs(ip).is_none());
+    }
+
+    #[test]
+    fn percent_decode_handles_utf8_and_plus() {
+        assert_eq!(percent_decode("baidu.com"), "baidu.com");
+        assert_eq!(percent_decode("a%2Bb+c"), "a+b c");
+        assert_eq!(percent_decode("%E4%B8%AD%E6%96%87"), "中文");
+    }
+}

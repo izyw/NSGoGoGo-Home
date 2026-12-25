@@ -1,0 +1,149 @@
+# NSGoGoGo Home 更新日志
+
+## 0.2.1 - 2026-12-25
+
+新增 **Windows x64 版**（桌面小型启动窗口 + 全网页配置），并把“配置与调试”做成所有版本共用的统一网页面板（OpenWrt 重打包后同样生效）。
+
+- **Windows 版（`src/windows_app.rs`、`src/autostart.rs`）**：单 exe 两形态——默认打开 520×356 Win32 小型启动窗口；随后以 `--server --managed --config …` 拉起无窗口后台子进程（`CREATE_NO_WINDOW`、stdout/stderr 追加 `logs\server.log`、stdin 管道控制生命周期）。小窗口提供：服务状态、`http://127.0.0.1:<port>` 只读地址+“打开网页”、网页端口输入+“应用”、开机自启勾选、重启服务；关闭确认后优雅停止子进程并保存缓存。所有 DNS/上游/缓存/ECS/日志/调试/完整配置均在网页完成。
+- **默认 127.0.0.1:3000 + 占用自动顺延**：首次启动在 `%LOCALAPPDATA%\NSGoGoGo Home\` 生成 `config.toml`（`panel_listen="127.0.0.1"`、`panel_port=3000`、Windows 路径 `data_dir`/`persist_path`）；启动与应用端口时从目标端口起探测可用 TCP 端口（跳过 DNS 端口），把实际端口写回 `[home].panel_port`（`update_home_panel_toml` 保留注释/其他配置）；网页完整配置编辑器拒绝改 `panel_listen/panel_port`（`panel_managed_by_window`），统一由小窗口管理。开机自启写入当前用户 `HKCU\…\Run`（`reg.exe`，无管理员权限；登录 Windows 后自动启动小窗口）。
+- **Windows 数据面**：`home_dns.rs` 新增可移植阻塞 UDP worker 线程（`recv_from` + `fast_udp_reply_into` 命中直回 / 慢路径 Tokio `handle_udp_to_bytes` 同 socket 回包），Windows 默认启用；Linux 设 `NSGG_PORTABLE_UDP=1` 可强制同路径回归；Linux/OpenWrt 默认仍为共享 socket + `recvmmsg/sendmmsg`。TCP 沿用每连接阻塞线程+wire 快路径。日志通过 `logbuf::LogWriter` 同时写 stdout（Windows 重定向到 `server.log`）与 384 KiB/1500 行内存环，全平台共用。
+- **全平台统一“配置与调试”页（`assets/home.html` + `home_panel.rs`）**：左侧导航新增页面，含统一配置中心横幅（平台徽章/管理地址/Windows 重启服务）、4 个快捷入口（上游/查询日志/更新/账号与外观）、启动与访问（平台、DNS 监听、运行方式、开机自启状态/开关）、运行诊断（版本/架构/运行时长/上游/规则/日志/更新/配置路径，一键复制）、实时日志（刷新/复制）、完整 `config.toml` 编辑器（200 KiB 限制、TOML+业务校验、错误行号、改 dirty 确认、原子写 0600、保存后热重载、`restart_required_fields` 黄色提示）。中英双语、浅色/深色/跟随系统、响应式。
+- **新 API**：`GET/POST /api/config`、`GET /api/logs?lines=N`、`GET/POST /api/system/autostart`、`POST /api/system/restart`（仅 Windows，子进程退出码 75 由启动器重新拉起）；`/api/system` 增 `platform/autostart/panel_managed_by_launcher/config_path`；`/api/update` 增 `platform`。Windows 上 `[update].enabled/auto_install` 强制关闭，`/api/update/{check,apply,settings}` 返回 400 `unsupported`，更新页显示手动替换说明（Linux/OpenWrt 不变）。保持原有会话、CSRF `X-Requested-With`、CSP 与 API 认证。
+- **跨平台补丁**：沿用 0.2.0 跨平台 `write_atomic/replace_file`；`windows-sys 0.61` 仅 `cfg(windows)` 依赖；Release 为 Windows GUI 子系统；`cargo test --locked` **100 passed**，Linux 与 Windows 目标 `clippy -D warnings` 均通过。
+- **Windows 打包**：新增 `scripts/build-windows.sh`（x86_64-pc-windows-gnu release 构建、`dist/NSGoGoGo-Home-<ver>-windows-x86_64.zip` + `.sha256` + JSON 记录），zip 含 exe、`install-windows.cmd`/`install-windows.ps1`（复制到 `%LOCALAPPDATA%\Programs\NSGoGoGo Home`、建开始菜单快捷方式、启动小窗口，无需管理员）、`README-Windows.txt`、`LICENSE.txt`；文档 `docs/windows.md`、`docs/unified-config-panel.md`。
+- **验证**：Linux API/浏览器/单测/回归；Windows 发布构建在 **Wine 10(amd64)+qemu-x86_64+Xvfb** 实测：首次启动 3000 被占 → 自动 3001；窗口 520×356；`portable_udp=true`；UDP/TCP 53 与网页 API 正常；配置热保存/拒绝改网页端口/非法 TOML；小窗口实际输入 3002 重启生效，再输入被占用的 3000 自动顺延 3001；小窗口与 API 开关开机自启成功；网页 `/api/system/restart` 退出码 75 重启并加载缓存快照。Wine 缺中文字体仅影响截图显示；物理 Windows 真机字体/DPI/防火墙/关机快照未验证（见 `docs/windows.md`）。
+
+## 0.2.0 - 2026-12-24
+
+缓存改为 **wire-only 存储 + 惰性日志摘要**（借鉴 Cloudflare 1.1.1.1 2026-08 的 DNS 缓存内存优化），单条缓存内存约降 70%，插入吞吐翻倍、命中延迟继续下降；DNS 协议与性能无回退。
+
+- **wire-only 缓存（`src/cache.rs`）**：`CachedEntry` 删除常驻解析 `Message` 与预构建 `LogSummary`，只保存 canonical wire（`StoredWire::Template`，异常布局回退 `Raw`）。慢路径/过期/peek/持久化/权重按需 `Message::from_vec` 解码；无 EDNS 模板改为 `OnceLock` 首次遇到无 EDNS 客户端时派生并复用；持久化仍写 wire 字节、格式兼容旧快照。
+- **紧凑 `WireTemplate`（`src/fastpath.rs`）**：TTL 偏移 `Box<[(usize,u32)]>` → `Box<[(u16,u32)]>`（每偏移 16→8B），`question_end: u16`，拒绝 >65535 字节报文；`from_wire_boxed` 复用已分配缓冲区避免插入时 clone；新增 `bytes()/decode_message()/without_edns()`。
+- **日志摘要惰性化（`src/querylog.rs`）**：删除 `LogSummary`/`summarize_response`；命中快路径只向日志队列传 `Arc<WireTemplate>`，后台线程真正记录命中时才解码 wire、扣减 TTL、格式化；不开日志时零摘要内存。`FastCacheHit` 不再携带摘要。
+- **分配测量工具（仅测试特性）**：新增 `alloc-probe` Cargo 特性与 `src/alloc_probe.rs` 计数分配器、`src/cache_bench.rs` 合成流量基准（56% A / 25% AAAA / 19% TXT、1–4 记录、50% EDNS）；默认构建零开销。
+- **微基准（12,000 条，同机 release 测试构建，单线程）**：每条内存 **2,482.0→732.6B（-70.5%）**；EDNS 条目全部派生无 EDNS 模板后 **832.8B（-66.4%）**；插入分配次数 **63.29→21.64/条（-65.8%）**；插入吞吐 **144,856→321,464 条/秒（+121.9%）**；缓存命中延迟 **739.1→605.2ns（-18.1%）**。
+- **实际 DNS 命中性能（4 vCPU ARM64，19 域名，3 轮均值，Home 默认日志+统计+ECS，全部 0 丢包）**：UDP q100 **251,034 QPS / 0.167ms**、q1000 **272,199 / 1.385ms**（Unbound4 4MiB：193,619/0.293、259,360/2.132 → QPS +29.7%/+5.0%，延迟 -43.0%/-35.0%）；TCP q20 **105,804 / 0.085ms**、q200 **201,255 / 0.331ms**、q1000 **241,619 / 0.977ms**（Unbound4：80,872/0.178、163,076/0.821、222,398/3.406 → QPS +30.8%/+23.4%/+8.6%，延迟 -52.2%/-59.7%/-71.3%）。
+- **验证**：`cargo test --locked` **92 passed**；默认与 `alloc-probe` 特性下 clippy 均无警告。真实服务差分：A/AAAA/CNAME/MX、负应答、EDNS DO、混合大小写、跨 EDNS 有无模板（AR/OPT 正确）、ECS/ACL、TCP pipelined/慢路径、协议边界、SIGTERM 快照（133B）与重启命中、面板日志与 TTL 全部通过。报告 `docs/performance-cache-wire-0.2.0.md`；数据 `docs/benchmarks/home-cache-wire-*.json`。
+
+## 0.1.9 - 2026-12-24
+
+TCP 数据面改用阻塞连接线程 + wire 快路径，低并发与饱和吞吐/延迟全面反超 Unbound 4 线程。
+
+- **TCP 阻塞数据面（`src/home_dns.rs`）**：Tokio `TcpListener` 只负责 accept；每连接转换为阻塞 `std::net::TcpStream` 并设置 `TCP_NODELAY`、4 MiB 收发缓冲、读超时 5s/写超时 10s 后启动独立线程（`MAX_TCP_CONNECTIONS=256`、512 KiB 栈、非法源/超限拒绝、accept 错误 10ms 退避）；连接线程用 16 KiB `BufReader` 读取 2 字节长度+报文，复用 query/reply/frame 缓冲区；命中直接写 2 字节长度+wire 响应（单次 write），保持 pipelined 顺序。
+- **TCP 缓存命中 wire 快路径**：`Resolver::fast_tcp_reply[_into]` 复用 UDP `try_fast_reply_into`（视图/hosts/隧道/EDNS padding/ECS/预取/ACL/限速/日志/指标一致）；`fastpath::build_fast_reply_into_limit` 支持 TCP 65535 上限（UDP 保持 512/EDNS 限制）；命中零堆分配（除既有 CacheKey/Arc）。
+- **慢路径完整保留**：vendor hickory 新增 `Server::capture_handle() -> RequestCapture<T>` 与 `RequestCapture::handle_tcp_to_bytes`（调用原 `ServerContext::handle_request` + 带 protocol 的 `CaptureResponseHandler`，TCP 编码）、`RequestHandler::fast_tcp_response[_into]` 及 `handle_tcp` hook；Home 连接线程慢查询投递 Tokio 处理并按顺序写回，畸形容错/FORMERR/REFUSED/ACL/日志/Resolver/EDNS 语义不变。
+- **实测（4 vCPU ARM64 空闲环境，19 域名缓存命中，1.1.1.1，`dnsperf -m tcp -c20 -T2 -l6`，3 轮均值）**：Home 默认 **q20 93,617 QPS / 0.100ms、q200 197,338 QPS / 0.367ms、q1000 237,942 QPS / 1.073ms**（全部 0 丢包）；Unbound 4 线程 73,997/0.197ms、156,178/0.890ms、214,635/3.689ms → Home QPS **+26.5%/+26.4%/+10.9%**，延迟 **-49.2%/-58.8%/-70.9%**。较 0.1.8 旧 TCP（36,781/0.393、104,503/1.674、183,165/4.964）q20/q200/q1000 QPS +154.5%/+88.8%/+29.9%。UDP 同机构建复测 q1000 281,723 QPS / 1.392ms / 0 lost（无回退）。
+- **验证**：`cargo test --locked` **87 passed**；clippy 无警告。TCP 冷/热、AAAA、CNAME、MX 慢路径、负响应、EDNS DO、混合大小写、ANY REFUSED、截断 FORMERR、12 条 pipelined 顺序、OpenWrt trust ECS + ACL 10.0.0.88/32 全部通过；面板查询日志记录 TCP client_ip/source cache；SIGTERM exit 0 + cache.bin 133B。报告 `docs/performance-tcp-blocking-fastpath.md`；数据 `docs/benchmarks/home-tcp-blocking-*.json`。
+
+## 0.1.8 - 2026-12-24
+
+UDP 数据面从 Tokio 异步 socket 改为共享阻塞 socket + OS 线程 + recvmmsg/sendmmsg，追平并全面反超 Unbound 4 线程（含饱和延迟）。
+
+- **数据面重构**：Home 仅绑定一个阻塞式 UDP socket（4 MiB 收/发缓冲），`home.udp_workers`（默认自动 1–4，可配 1–8）个独立 OS 线程共享同一 socket 阻塞收包；内核按到达实时唤醒等待线程，消除 SO_REUSEPORT 固定四元组哈希导致的 worker 冷热不均与 Tokio 异步调度/唤醒延迟。
+- **批量收发**：每线程 `recvmmsg(MSG_WAITFORONE)` 最多批收 16 包 → 同步快路径 `fast_udp_response_into` 写入线程复用输出缓冲（命中零分配）→ `sendmmsg` 批量回包；系统调用次数大幅下降。
+- **慢路径零语义变化**：快路径返回 None（缓存未命中/AAAA 以外类型/Views/hosts/隧道/EDNS padding/混合 ECS/异常报文/拒绝等）时，原始报文交回 Tokio 运行时，经 hickory 原有 `ServerContext::handle_request` 完整解码/ACL/日志/解析/错误响应流水线，新增 `CaptureResponseHandler` 捕获 `MessageResponse::encode(Protocol::Udp)` 字节后从同一个 socket 发回。TCP 仍走原 hickory listener。
+- **实测（4 vCPU ARM64 回环、19 域名 TTL≥120s 预热命中、1.1.1.1 上游、`dnsperf -m udp -c50 -T2`）**：
+  - **q100：Home 默认（查询日志+统计+ECS）平均 249,578 QPS / avg 0.167 ms**（3 轮范围 245,192–254,187 QPS、0.164–0.171 ms，0 丢包）；Unbound4 默认 193,866 QPS / 0.288 ms；Unbound4 4 MiB rcvbuf 200,093 QPS / 0.278 ms。Home 较 Unbound4 默认 +28.8% QPS、延迟 -42%。
+  - **q1000：Home 默认平均 280,032 QPS / avg 1.217 ms**（278,290–282,570 QPS、1.117–1.272 ms，0 lost，`UdpRcvbufErrors=0`）；Unbound4 4 MiB rcvbuf（0 丢包）平均 257,298 QPS / avg 2.158 ms → Home **+8.8% QPS、延迟 -43.6%**。
+  - **Unbound 默认配置的“低延迟”来源确认**：q1000 下 Unbound 平均 214,296 QPS / 0.562 ms，但 3 轮分别丢 1,586/1,610/1,608 包（0.12%，5s 超时，wall 10.6–10.9 s），与内核 `UdpRcvbufErrors` 增量逐次完全一致；即 212 KiB 默认接收缓冲溢出丢弃导致队列变短。给 Unbound 配 4 MiB rcvbuf 后丢包为 0、avg 延迟升至 2.158 ms。同 0 丢包条件下 Home 吞吐更高且延迟更低。
+- **验证**：`cargo test --locked` **87 passed**；`cargo clippy --locked --all-targets -- -D warnings` 无警告。协议/语义：冷热 A/AAAA/CNAME/MX（慢路径）/负响应/EDNS DO 一致、混合大小写 question 原样；OpenWrt trust_ecs_client + ACL 10.0.0.88/32：完整 ECS 冷 3.98ms/热 0.21ms NOERROR，无 ECS/部分 ECS REFUSED(rcode 5)，面板日志 client_ip=10.0.0.88、source=cache；畸形报文 FORMERR/静默、QR=1 忽略、ANY REFUSED、TCP 正常、SIGTERM 退出码 0 且缓存快照 133B 落盘。报告 `docs/performance-udp-blocking-batch.md`；原始数据 `docs/benchmarks/home-blocking-udp-*.json`、`home-udp-batch-scaling-0.1.8.json`。
+
+## 0.1.7 - 2026-12-24
+
+UDP 缓存命中快路径 P0–P3：紧凑日志、wire 模板缓存、同步 UDP 直发与命中路径去克隆。
+
+- **P0 查询日志零整包 clone**：`LogEvent::Query` 改为紧凑 `(rcode, CompactAnswer{Name, RecordType, ttl, RData})`，后台线程格式化；缓存命中日志使用缓存条目预构建的 `LogSummary`（`Arc<[QueryAnswer]>`）共享投递；过载时日志线程自动 shedding（批量积压 ≥64 或队列满 → 丢弃积压/短时丢弃新日志，热路径仅一次 `AtomicBool` 读取），避免极端压测下日志格式化抢占 DNS CPU；家庭正常流量完整记录。
+- **P1 wire 模板缓存**：`CachedEntry` 预编码无 EDNS / 带 EDNS 两份 wire 模板（含 TTL 偏移表）与日志摘要；命中时只复制模板并修补 ID、flags、客户端 question 原始字节与 TTL，不再 clone `Message`/遍历扣 TTL/重新编码；不满足条件（非 A/AAAA、EDNS padding、预取、View/hosts/隧道、ECS 混合分组、异常模板等）自动回退原路径。
+- **P2 UDP 同步快路径**：vendored `hickory-server` 的 `RequestHandler` 新增 `fast_udp_response` 默认方法，`handle_udp` 在收包后先同步调用；命中通过新增 `UdpStream::send_raw` 直接发送，跳过每包 Tokio spawn 与 hickory 解码/重建/编码。ACL、限速、指标、查询日志、trust_ecs_client 完整 ECS（/32、/128）均在快路径内保留；限速阈值达到“有效无限”（qps/burst ≥ 5,000,000 且无 abuse）时跳过令牌桶锁。
+- **P3 热路径细节**：qname 在栈缓冲区小写并零堆分配解析，Name 移入 CacheKey 不 clone；`now_ms()` 延后到日志入队后；日志线程/条目命中计数已统一。
+- **实测（4 vCPU ARM64 回环，19 域名缓存命中，1.1.1.1 上游）**：Home 0.1.7 默认（日志+统计+ECS）**UDP 218,420 QPS / TCP 158,685 QPS**（0 lost，100% NOERROR）；0.1.6 旧版 140,188 / 138,807（UDP +55.8%、TCP +14.3%）。同机对照：Unbound 4 线程 UDP 213,763 / TCP 169,746，Unbound 1 线程 UDP 174,641 / TCP 73,261，dnsmasq 106,556 / 41,245。Home 0.1.7 精简版 TCP 173,453 略高于 Unbound 4 线程；UDP 默认已超过 Unbound 4 线程约 2.2%、Unbound 1 线程约 25%。
+- **正确性**：`cargo test --locked` **86 passed**；clippy 无警告；冷/热响应语义对照覆盖 A/AAAA/CNAME/MX/负缓存/EDNS/DO/混合大小写；OpenWrt trust_ecs_client + ACL 仅允许 10.0.0.88/32：完整 ECS 冷 3.61ms / 命中 0.20ms NOERROR、无 ECS REFUSED，面板日志 client_ip=10.0.0.88、source=cache。报告 `docs/performance-fastpath.md`，原始数据 `docs/benchmarks/home-fastpath-*.json`。
+
+## 0.1.6 - 2026-12-23
+
+按实测结论精简最快 IP 选路：**移除 `only` 与 `top2` 模式，固定只保留 `reorder`**。
+
+- 移除配置字段 `[fastest_ip] mode` 及 `FastestIpMode` 枚举；`fastest_ip.enabled=true` 时行为固定为：并发 TCP 建连测速选最先成功 IP，**移到 A/AAAA 首位，其余候选全部保留**（CNAME 等记录也保留）。
+- 删除只保留单个 IP（only）和只保留最快两个 IP（top2）的分支、相关单测与文档配置项；`probe_fastest_candidate` 恢复单结果实现，`apply_fastest_to_answers` 只做 reorder。
+- 兼容性：TOML 默认忽略未知字段，旧配置中残留的 `mode = "top2"`/`mode = "only"` 不会导致启动失败，但会被忽略并一律按 `reorder` 执行；模板已移除 `mode` 行，建议顺手删除。
+- 测试：`cargo test --locked` **81 passed**（移除 only 1 个、top2 2 个模式单测；保留 reorder 与未知 IP 单测）；`cargo clippy --locked --all-targets -- -D warnings` 无警告；旧 0.1.5 `mode="top2"` 配置实测可正常启动并按 reorder 返回完整候选（4 个 baidu IP，最快置首）。
+
+## 0.1.5 - 2026-12-23
+
+最快 IP 选路新增 `top2` 冗余模式并设为启用该功能时的默认方式（回应“返回两个 IP、留冗余”的设计）。
+
+- **`mode = "top2"`（新默认）**：按 TCP 建连完成顺序取**最快 2 个不同 IP**（最快在前、第二个作为备份），只保留这 2 个 A/AAAA 记录；若预算内只测通 1 个，则按上游原顺序补足第 2 个；探测不足/全失败保持原应答。探测会等到第 2 个成功 IP 或 `timeout_ms` 预算耗尽；随后结果随 DNS 缓存复用（命中不探测）。`reorder`（全部保留仅置前）与 `only`（仅留最快）仍可选，但 `only` 仍不建议。
+- **实测（上游 223.5.5.5，0.1.5 候选）**：
+  - `baidu.com`：返回 `111.63.65.103, 111.63.65.247`（仅保留 2 个最快握手 IP，剔除 `124.237.177.164`/`110.242.74.102` 两个约 180ms 的跨网慢 IP），冷查询 **84.2 ms**，缓存命中 **0.28 ms**；
+  - `www.bilibili.com`：第一返回 `164.52.44.50`、第二 `164.52.47.54`（7 个候选中的两个最快握手 IP），冷查询 **51.0 ms**；
+  - `www.jd.com`：两个快 IP，冷查询 11.6 ms；`www.taobao.com` 两个 IP，冷查询 6.0 ms；`www.163.com` 两个 IP，冷查询 5.8 ms。
+- **冗余的实际作用与边界**：返回两个 IP 解决的是**可用性冗余**——首选 IP 挂了/超时，客户端还能试第二个；但它**不解决“握手快 ≠ 实际首字节/吞吐快”**：本次实测 `baidu.com` 的 `.103` TCP 握手 63.8ms 最快但 TTFB 352.6ms（`.247` 握手 65.8ms、TTFB 277.7ms），top2 仍把 `.103` 排第一；如果客户端只用第一个且它虽慢但未超时，不会自动切到第二个。要更准确只能做 TLS/HTTP TTFB 级探测（代价是冷查询从约 80ms 涨到 200ms+ 且消耗更多连接），暂不做；因此整个 `[fastest_ip]` 仍默认关闭。
+- 测试：`cargo test --locked` **84 passed**（新增 top2 两个单测：保留两个最快并保留 CNAME、仅测通 1 个时按原顺序补足）；`cargo clippy --locked --all-targets -- -D warnings` 无警告；`config/home.toml.example` 与 `openwrt/config.toml` 的 `mode` 改为 `"top2"` 并更新注释。
+
+## 0.1.4 - 2026-12-23
+
+基于实测新增“最快 IP 选路”（可选）并强化过期缓存策略；两项功能均先做对照测试再决定。
+
+- **新增可选最快 IP 选路 `[fastest_ip]`（默认关闭）**：受 SmartDNS `speed-check` 启发，对上游返回的多个同类型 A/AAAA 候选并发 TCP 连接探测（默认端口 `[443, 80]`、总预算 300 ms、最多 8 个候选），**最先成功建连的 IP 胜出**（等价最低 TCP 建连延迟），超时/全部失败则不修改应答；支持 `mode = "reorder"`（最快 IP 置前、保留其余，默认）与 `"only"`（只保留最快 IP，类似 SmartDNS）。仅作用于上游新鲜应答与后台刷新结果，命中缓存不再探测；探测结果随 DNS 缓存复用；跳过私有/保留地址；面板暂不提供开关（配置文件开启，热重载生效）。
+  - 实测（本机 4 vCPU ARM64，上游阿里 DoH）：`baidu.com` 原始顺序首 IP 的 TCP/443 约 170 ms，最快候选约 61–65 ms；开启后 reorder 把 `111.63.65.103` 排到首位（冷查询 85.6 ms，缓存命中 0.27 ms），only 返回 `111.63.65.247`（冷查询 82.3 ms，缓存命中 0.26 ms）；`www.taobao.com` 同质 IP 场景仅增加约 2–3 ms 冷查询开销。另测 SmartDNS Release48.5：`tcp:443`/`ping` 同样能从 `baidu.com` 的 4 个 IP（60–174 ms）中选出 60–65 ms 的 IP（`bilibili.com` 选中最快 40 ms，其余场景收益小），证明机制有效但对同质 IP 场景收益有限，故默认关闭、按需开启。
+- **过期缓存秒回（lazy cache）评估与采用**：Home 已有 `stale_policy`（immediate/failure/verify）+ `stale_secs` + 后台刷新，MosDNS 的 `lazy_cache_ttl` 等价于 Home 的 `stale_policy="immediate"`。实测（TTL=1s 强制过期 + 上游改为不可达）：旧默认 `verify` 在过期查询上等待 **201.5 ms** 才回旧值，`immediate` 仅 **0.41 ms** 返回旧值且后台刷新（TTL=30）；MosDNS v5.3.4 lazy cache 为 0.2–0.4 ms。故把 Home 默认 `stale_policy` 从 `verify` 改为 **`immediate`**（仍可显式配回 `verify` 优先新鲜度），模板同步更新。
+- **缓存快照（cache dump）评估与补强**：Home 已有 `cache.persist_path` 周期快照（独立版示例默认开启、OpenWrt 默认关闭避免写 flash）；实测停服重启后在上游不可达时仍 0.23 ms 命中缓存。发现并修复缺口：Home 原先只处理 Ctrl-C、收到 **SIGTERM**（systemd/procd 停止）不会落盘；现在增加 SIGTERM 优雅退出，立即保存缓存快照并以退出码 0 结束，实测重启后上游不可达仍 0.26 ms 命中；与 MosDNS 在 SIGTERM 时保存 dump 的行为对齐（MosDNS 实测 lazy 过期条目也可随 dump 恢复，Home 仅持久化未过期条目，符合其“重启后仍是新鲜缓存”定位）。
+- **测试**：`cargo test --locked` **82 passed**（新增最快 IP reorder/only/未知 IP 三个单测）；`cargo clippy --locked --all-targets -- -D warnings` 无警告；配置校验覆盖 `fastest_ip` 端口/超时/候选数；E2E 验证最快 IP、默认 immediate 过期秒回、SIGTERM 快照重启命中。
+- **文档**：新增 `docs/feature-evaluation-fastest-ip-lazy-cache.md`（测试方法、数据、决策）；原始数据在 `docs/benchmarks/fastest-ip-*.json` 与 `docs/benchmarks/cache-lazy-*.json`；配置模板 `config/home.toml.example`、`openwrt/config.toml` 增加 `[fastest_ip]` 与 `stale_policy = "immediate"`。
+
+## 0.1.3 - 2026-12-23
+
+性能机制优化：UDP 多 socket 收包分片 + 查询日志异步化，并补齐 SmartDNS/MosDNS 对比结论。
+
+- **UDP SO_REUSEPORT 多 worker（`home.udp_workers`，默认 `0`=自动按 CPU 核数取 1–4）**：`home_dns.rs` 为局域网明文 UDP 绑定多个 `SO_REUSEPORT` socket（每个 2 MiB 收包缓冲，受内核上限限制），由 hickory 为每个 socket 启动独立读循环，按四元组分摊收包，消除单 UDP 读循环瓶颈；绑定失败自动回退单 socket。TCP 保持单监听。
+- **查询日志异步化**：热路径不再做字符串格式化、应答字段序列化、全局互斥锁写入，只把轻量事件（查询名/类型、应答克隆、来源、耗时）`try_send` 到有界队列，由独立 `nsgg-qlog` 后台线程完成字段格式化与环形缓冲写入；队列满时丢弃新日志并计数（正常家庭流量为 0）；API 读取前 `flush()` 保证最新记录可见。实测 200 万+ 压测查询全部入队，`newest_id` 与查询总数一致、无丢弃。
+- **实测提升（4 vCPU ARM64 Neoverse-N1 同机回环，同一上游 1.1.1.1，19 个域名，cache 命中，dnsperf 8s UDP / 6s TCP，查询日志和统计保持开启）**：
+  - Home 0.1.3：**UDP 146,931 QPS / TCP 141,760 QPS**；单客户端 P50 0.061 ms；RSS 约 35→39 MB；100% NOERROR、0 丢包；
+  - 对比同轮：MosDNS v5.3.4 UDP 102,832 / TCP 114,061 QPS；SmartDNS 48.5 UDP 82,617 / TCP 72,988 QPS；0.1.2 旧版 UDP 85,802 / TCP 145,272 QPS（旧版 UDP 受单 socket + 同步查询日志限制）。
+  - 相比旧版 UDP 提升约 **71%**，UDP/TCP 吞吐均超过 MosDNS 与 SmartDNS；单客户端缓存延迟略高于 SmartDNS（0.051 ms vs 0.061 ms），但低于 MosDNS（0.067 ms）。
+- **借鉴清单（详见 `docs/smartdns-mosdns-comparison.md`）**：近期已实现/本次实现的是多 socket 分片与异步日志；SmartDNS/MosDNS 的优势机制（最快 IP 测速、ECS 按上游 `-subnet`、多虚拟监听、lazy cache/serve-expired、hosts/redirect/arbitrary/reverse_lookup、ipset/nftset、Prometheus 指标、插件流水线）已整理为后续路线，不在本次性能补丁中全部引入。
+- **测试**：`cargo test --locked` 79 passed；`cargo clippy --locked --all-targets -- -D warnings` 无警告；独立版与 OpenWrt 全架构重新打包。
+
+## 0.1.2 - 2026-12-23
+
+修复上游返回越界 ECS scope 时响应不被缓存、并在每次查询重复回源的问题。
+
+- **ECS scope 上限修复**：部分上游（实测 1.1.1.1、223.5.5.5 场景）会在请求携带 ECS `/24` 等前缀时返回更大的 scope（例如 scope=32）。旧逻辑按 RFC 7871 视为异常并拒绝缓存，同时输出 `response ECS scope invalid; not cached`，导致同一客户端前缀的请求每次重新回源。现在改为：
+  - 将越界 scope 钳制到发送前缀（`scope.min(sent)`），只按原客户端前缀建立缓存键，不会放宽到更粗子网；
+  - 写入缓存前移除响应中上游回显的 ECS 选项，避免向客户端回显非法 scope 或泄露其他子网信息；
+  - 正常更短 scope 的跨子网共享缓存行为保持不变；
+  - 移除 resolver 中会误把所有不可缓存响应（SERVFAIL、TTL 过低等）都记录成 “response ECS scope invalid; not cached” 的告警，改为静默跳过不可缓存响应。
+- **测试**：`cache::tests::ecs_scope_shared_cache_and_overlong_scope_clamped` 覆盖越界 scope 钳制、同前缀命中、不回显非法 ECS；`cargo test --locked` 79 passed（单测总数不变，重写原拒绝缓存断言）；`cargo clippy --locked --all-targets -- -D warnings` 通过。
+- **文档与产物**：README、docs/design.md、docs/verification.md 同步说明；重新构建 x86_64/aarch64 独立版与 OpenWrt x86_64/aarch64/armv7 发布包。
+
+## 0.1.1 - 2026-12-23
+
+新增 **OpenWrt 版本**（与独立版同一内核，独立打包）与 dnsmasq 转发器真实客户端 IP 还原。
+
+- **OpenWrt 支持（新目录 `openwrt/`）**：新增 procd 服务脚本 `nsgogogo-home.init`、dnsmasq 集成/还原脚本 `nsgogogo-home-setup`（`apply` / `revert` / `status`）、OpenWrt 默认配置（监听 `127.0.0.1:5335`，面板 `0.0.0.0:8080`，数据 `/etc/nsgogogo-home/data`，缓存 2 万条 / 16 MB 且不写 flash，查询日志 1000 条，默认不自动安装更新）、opkg `postinst`/`prerm`、通用 tar 安装脚本与 OpenWrt 说明文档。
+- **dnsmasq 集成**：`nsgogogo-home-setup apply` 备份原有 `/etc/config/dhcp` 与 `/etc/dnsmasq.conf`，设置 `noresolv=1`、清空原 `server` 并加入 `127.0.0.1#5335`，新版本 dnsmasq 通过 UCI `addsubnet=32,128`、旧版本通过 `/etc/dnsmasq.conf` 追加 `add-subnet=32,128` 发送客户端 ECS；卸载/`revert` 原样恢复 dnsmasq 配置。dnsmasq 继续负责 LAN 53、DHCP 与 `.lan` 本地域名。
+- **真实客户端 IP 还原（`home.trust_ecs_client`，默认 false）**：仅当请求来自回环地址且携带完整 ECS（IPv4 /32 或 IPv6 /128）时，用其中的客户端 IP 作为有效来源（ACL、限速、缓存分区、查询日志）；客户端 ECS 仍会在出站前被剥离并重新生成，不会原样泄露。OpenWrt 默认配置开启该选项。
+- **OpenWrt 构建与产物**：新增 `openwrt/build-openwrt.sh`、`openwrt/mk-ipk.py`，构建静态 musl x86_64 / aarch64 / armv7 二进制并生成：
+  - `.ipk`：`nsgogogo-home_<版本>-1_{x86_64,aarch64_cortex-a53/a55/a72/aarch64_generic,arm_cortex-a7_neon-vfpv4/a15_neon-vfpv4}.ipk`（含 control/postinst/prerm/conffiles 与 OpenWrt 布局数据）；
+  - 通用安装/自动更新 tar.gz：`NSGoGoGo-Home-<版本>-openwrt-{x86_64,aarch64,armv7}.tar.gz`；
+  - OpenWrt 更新清单 `dist/openwrt/latest.json`（platforms 键 x86_64/aarch64/armv7）与 `sha256sums.txt`。
+- **架构识别**：`current_arch()` 支持 armv7（OpenWrt `arm_cortex-a7` 等）与 mipsel 标识；自动更新平台匹配新增 armv7/armv7l/arm_cortex-a7_neon-vfpv4 与 mipsel/mipsel_24kc 别名。**MIPS/MIPSel 暂不提供二进制**：`rustls` 使用的 `ring` 加密库不支持 MIPS 后端，无法交叉编译；文档已注明。
+- **文档**：新增 `openwrt/README.openwrt.md`（支持架构、dnsmasq 原理、ipk/tar 安装、手动配置、排错、自动更新、资源说明），主 README 增加 OpenWrt 章节与产物说明；`docs/verification.md` 增加 OpenWrt 构建与 ECS 客户端还原验证记录。
+- **测试**：`cargo test --locked` 79 passed（新增 `effective_client_ip` 回环 ECS 信任/拒绝与完整前缀测试）；`cargo clippy --all-targets -- -D warnings` 无警告；构建 x86_64 / aarch64 / armv7 静态包；OpenWrt 配置 + ECS 端到端验证查询日志客户端 IP 还原；ipk 结构（ar 成员、control、conffiles、data 权限）与安装脚本语法均已校验。
+
+## 0.1.0 - 2026-12-23
+
+首个独立版本（NSGoGoGo Home，独立项目/二进制/配置/服务/发布包，不内置在 NSGoGoGo 中）。
+
+- **局域网明文 DNS 入口**：新增 UDP/TCP 53 监听（`home.listen` / `home.dns_port`），普通设备把 DNS 指向本机即可通过 DoH/DoH3/DoT/DoQ 加密上游解析；复用 NSGoGoGo 转发处理器、ACL、限速、缓存、ECS、域名分流内核。
+- **可视化面板与账号登录**：新增管理面板（默认 `0.0.0.0:8080` HTTP）；默认账号 `admin / admin`，PBKDF2-HMAC-SHA256（100,000 次迭代、16 字节随机盐）存于 `data_dir/admin.json`（0600）；会话 Cookie `HttpOnly; SameSite=Lax`（内存会话）；登录失败节流（10 分钟 5 次锁 60 秒）；改密后其他会话失效；写操作校验 `X-Requested-With: nsgogogo-home` 防 CSRF；CSP 等安全响应头。
+- **中英文面板**：登录页 + 概览/查询日志/上游 DNS/更新/设置全部支持简体中文与 English 实时切换并记忆在浏览器；支持浅色/深色/跟随系统主题；内置自绘 SVG 图表与响应式布局（单文件无外部依赖）。
+- **国内/国外上游管理**：面板两栏管理 `domestic` / `foreign` 上游，支持 DoH / DoH3 / DoT / DoQ、常用预设、地址自动补全（DoH 只填主机名自动补 `https://…/dns-query`）、引导 IP 留空自动解析一次后固化、ECS 开关、在线测试（`example.com` A 查询）、编辑/删除（每组至少保留一个）/恢复默认；原子写入 `data_dir/home-settings.json`，保存后约 3 秒内热重载（面板保存立即触发）。
+- **统计与分析**：概览展示累计查询量、当前 QPS、缓存命中率、平均延迟与 P50/P95/P99；15 秒采样的查询速率与缓存命中率曲线（保留 24 小时）；最近 2000 条查询的热门域名、客户端、查询类型、响应码与来源分布；自动探测本机局域网 IP 并支持点击复制。
+- **查询日志**：内存环形缓冲（默认 2000 条，可配 10–5000）；按域名/客户端/类型/响应码/来源筛选；行内展开应答记录（CNAME/A/AAAA/TTL/可选地理标签）；3 秒自动刷新；CSV 导出（含时间戳、客户端、域名、类型、RCODE、耗时、来源、应答）；不写磁盘。
+- **自动更新**：支持版本清单（JSON）检查与安装；手动「检查更新 / 立即更新」；后台定时检查（默认 24 小时）并在 `auto_install=true` 时自动下载、SHA-256 校验、`tar` 解包、原子替换二进制（旧文件备份为 `.previous`），替换当前可执行文件后自动 re-exec 重启并提示重新登录；面板可配置启用开关、清单地址与自动安装。安全限制：下载 128 MB 上限、清单 512 KB、`binary_path` 禁止目录穿越；清单格式与打包脚本生成的 `dist/latest.json` 一致。
+- **内嵌国内规则**：`Router` 在未配置规则文件时加载编译进二进制的 10.7 万条国内域名后缀表；仍支持外部 `domestic_files` 与 `router_overrides` 热重载。
+- **热重载**：约 3 秒检测 `config.toml`、`home-settings.json`、ACL allow_file、规则文件变化并完整重建上游池/路由/ACL/hosts/Views/ECS/性能参数；支持 `SIGHUP` 与面板通知立即生效。
+- **独立配置与目录**：配置 `/etc/nsgogogo-home/config.toml`、数据 `/var/lib/nsgogogo-home`、默认端口 DNS 53 + 面板 8080、systemd 服务 `nsgogogo-home.service`（`CAP_NET_BIND_SERVICE` 绑定 53，`Restart=always`，`ProtectSystem=strict` + 白名单可写路径）。
+- **发布与安装**：新增 `scripts/install.sh`（安装二进制/生成配置/systemd/局域网提示）、`scripts/build-release.sh`（x86_64 + aarch64 静态 musl 包 + `.sha256` + `dist/latest.json` 清单）、`scripts/release-next.sh`（升版本/测试/clippy/打包）；新增 `systemd/nsgogogo-home.service`、`config/home.toml.example`、`README.md`、`docs/design.md`、`docs/verification.md`。
+- **质量**：`cargo test --locked` 78 passed；`cargo clippy --all-targets -- -D warnings` 无警告；本机高位端口端到端验证 UDP/TCP DNS、国内外分流、浏览器交互（中英文/主题/弹窗/查询展开）、上游热重载、手动与自动更新（含 SHA-256 校验与 `.previous` 备份）、密码修改与错误凭据。

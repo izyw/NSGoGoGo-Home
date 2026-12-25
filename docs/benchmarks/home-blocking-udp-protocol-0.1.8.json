@@ -1,0 +1,40 @@
+{
+  "short": {
+    "timeout": true
+  },
+  "truncated_question": {
+    "len": 12,
+    "rcode": 1,
+    "an": 0,
+    "id": 9
+  },
+  "qr_set": {
+    "timeout": true
+  },
+  "any": {
+    "len": 27,
+    "rcode": 5,
+    "an": 0,
+    "id": 7
+  },
+  "udp_normal": {
+    "len": 100,
+    "rcode": 0,
+    "an": 4,
+    "id": 7
+  },
+  "udp_hit": {
+    "len": 91,
+    "rcode": 0,
+    "an": 4,
+    "id": 8
+  },
+  "tcp": {
+    "len": 100,
+    "rcode": 0,
+    "an": 4
+  },
+  "sigterm_exit": 0,
+  "persist_exists": true,
+  "persist_bytes": 133
+}
