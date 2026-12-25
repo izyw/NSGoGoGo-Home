@@ -24,7 +24,7 @@
 - 发布包：Linux x86_64/aarch64 静态 tar.gz、Windows x64 zip、OpenWrt x86_64/aarch64/armv7 ipk 与 tar.gz
 - 许可：[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)（`NC = No Claude`，不是“非商业限制”；商业使用仍允许，详见 [`LICENSE`](LICENSE)）
 
-> **0.2.1 五方实测速览（2026-12-25，4 vCPU ARM64 回环、缓存命中，UDP/TCP q1000）**：Home **280,246 / 238,646 QPS（均 0 丢包）**；Unbound 1.26.3 254,179 / 235,837；SmartDNS 48.5 82,737※ / 78,044；MosDNS 5.3.4 108,232※ / 140,514；AdGuard Home v1.0.3 38,500※ / 42,469。**※ UDP q1000 饱和丢包**，详见下文「性能实测（0.2.1，五方同轮）」。
+> **0.2.1 五方实测速览（2026-12-25，4 vCPU ARM64 回环、缓存命中，UDP/TCP q1000）**：NSGoGoGo Home **280,246 / 238,646 QPS（均 0 丢包）**；Unbound 1.26.3 254,179 / 235,837；SmartDNS 48.5 82,737※ / 78,044；MosDNS 5.3.4 108,232※ / 140,514；AdGuard Home v1.0.3 38,500※ / 42,469。**※ UDP q1000 饱和丢包**，详见下文「性能实测（0.2.1，五方同轮）」。
 
 > **独立软件说明**：NSGoGoGo Home 是与 NSGoGoGo 并行的独立项目与独立软件 —— 独立目录、独立二进制名、
 > 独立配置/数据目录、独立 systemd 服务与独立发布包；不内置在 NSGoGoGo 中，也不依赖 NSGoGoGo 运行。
@@ -82,11 +82,11 @@ NSGoGoGo Home 运行在局域网里的一台常开设备（软路由、NAS、树
 
 ## 性能实测（0.2.1，五方同轮）
 
-> **统一口径（2026-12-25）**：4 vCPU ARM64（Neoverse-N1 @ 2.0 GHz）/ 24 GiB / Debian 13 / Linux 6.12，本机回环；`dnsperf 2.14.0` 客户端与服务端共享同一 4 vCPU。19 个 A 记录域名，**每轮开始前重新预热两遍**（个别域名实时 TTL 仅约 14–35 s，避免中途回源），保证热缓存命中。Home 开启查询日志（内存 2000 条）+ 统计 + ECS、`edns_padding=false`、缓存 10 万条 / 64 MiB；Unbound 走 DoT，其余走 DoH，上游均为 `1.1.1.1`（热缓存路径不访问上游）。宿主为共享环境，压测期间 loadavg 约 1.9–11.8；每项 3 轮取均值。**以下为合成热缓存上限，不代表公网冷查询或真实业务承诺。**
+> **统一口径（2026-12-25）**：4 vCPU ARM64（Neoverse-N1 @ 2.0 GHz）/ 24 GiB / Debian 13 / Linux 6.12，本机回环；`dnsperf 2.14.0` 客户端与服务端共享同一 4 vCPU。19 个 A 记录域名，**每轮开始前重新预热两遍**（个别域名实时 TTL 仅约 14–35 s，避免中途回源），保证热缓存命中。NSGoGoGo Home 开启查询日志（内存 2000 条）+ 统计 + ECS、`edns_padding=false`、缓存 10 万条 / 64 MiB；Unbound 走 DoT，其余走 DoH，上游均为 `1.1.1.1`（热缓存路径不访问上游）。宿主为共享环境，压测期间 loadavg 约 1.9–11.8；每项 3 轮取均值。**以下为合成热缓存上限，不代表公网冷查询或真实业务承诺。**
 
 ### 五方吞吐与平均延迟（QPS / ms，3 轮均值）
 
-| 场景（dnsperf） | 指标 | **Home 0.2.1** | Unbound 1.26.3 | SmartDNS 48.5 | MosDNS 5.3.4 | AdGuard Home 1.0.3 |
+| 场景（dnsperf） | 指标 | **NSGoGoGo Home 0.2.1** | Unbound 1.26.3 | SmartDNS 48.5 | MosDNS 5.3.4 | AdGuard Home 1.0.3 |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | UDP `q100 -c50 -T2 -l5` | QPS | **253,955** | 201,285 | 81,938 | 108,513 | 40,166 |
 | 〃 | 平均延迟 | **0.168** | 0.266 | 1.192 | 0.804 | 2.318 |
@@ -99,22 +99,22 @@ NSGoGoGo Home 运行在局域网里的一台常开设备（软路由、NAS、树
 | TCP `q1000 -c20 -T2 -l6` | QPS | **238,646** | 235,837 | 78,044 | 140,514 | 42,469 |
 | 〃 | 平均延迟 | **1.025** | 3.006 | 12.751 | 6.743 | 23.278 |
 
-> **※ UDP q1000 饱和丢包**：SmartDNS / MosDNS / AdGuard Home 在 `-q 1000 -c 50` 下达到默认配置瓶颈，3 轮累计 `lost` 与 `Udp.RcvbufErrors` 均为 **4,992**（约 1,664/轮）、**5,364**（约 1,788/轮）、**4,694**（约 1,565/轮）；其平均延迟不含超时/丢失查询，**不能与 0 丢包延迟直接比较**（例如 MosDNS 的 0.865 ms 低于 Home 的 1.304 ms，但前者每轮丢约 1,788 条）。Home 与 Unbound 全部档位、五方所有 TCP 档位及 UDP q100 均 **0 丢包**；完成的查询全部 100% NOERROR，Home 全部轮次 0 失败/0 限流/0 SERVFAIL。
+> **※ UDP q1000 饱和丢包**：SmartDNS / MosDNS / AdGuard Home 在 `-q 1000 -c 50` 下达到默认配置瓶颈，3 轮累计 `lost` 与 `Udp.RcvbufErrors` 均为 **4,992**（约 1,664/轮）、**5,364**（约 1,788/轮）、**4,694**（约 1,565/轮）；其平均延迟不含超时/丢失查询，**不能与 0 丢包延迟直接比较**（例如 MosDNS 的 0.865 ms 低于 NSGoGoGo Home 的 1.304 ms，但前者每轮丢约 1,788 条）。NSGoGoGo Home 与 Unbound 全部档位、五方所有 TCP 档位及 UDP q100 均 **0 丢包**；完成的查询全部 100% NOERROR，NSGoGoGo Home 全部轮次 0 失败/0 限流/0 SERVFAIL。
 
 ### 配置、内存与 CPU（同轮对照）
 
 | 程序（版本） | 配置要点（均为 1.1.1.1 上游） | 预热 RSS → 压测峰值 | 服务端 CPU 秒/轮（UDP q1000 / TCP q200 / TCP q1000） | 响应大小 |
 | --- | --- | ---: | ---: | ---: |
-| **Home 0.2.1** | 内存日志 2000 + 统计 + ECS；缓存 10 万/64 MiB；`edns_padding=false` | 38.0 → 42–58 MiB | 12.3 / 13.9 / 13.8 | 77 B |
+| **NSGoGoGo Home 0.2.1** | 内存日志 2000 + 统计 + ECS；缓存 10 万/64 MiB；`edns_padding=false` | 38.0 → 42–58 MiB | 12.3 / 13.9 / 13.8 | 77 B |
 | Unbound 1.26.3 | 4 线程 `so-reuseport`、4 MiB rcvbuf；msg/rrset 64/128 MiB；DoT | 31.5 → 31.5 MiB | 11.2 / 12.1 / 14.2 | 77 B |
 | SmartDNS 48.5 | 最小配置；cache 32768；关闭测速；无 UI/查询日志 | 6.6 → 6.8 MiB | 6.0 / 6.0 / 6.0 | 77 B |
 | MosDNS 5.3.4 | 最小 cache 32768 + forward（并发 1）；无 metrics/查询日志 | 24.3 → 33.5 MiB | 12.2 / 15.1 / 15.4 | 108 B |
 | AdGuard Home 1.0.3 | 关闭 protection/filtering/safe_search；`ratelimit=0`；4 MiB cache；内存日志 + 统计 | 51.3 → 74.9 MiB | 15.2 / 16.3 / 16.2 | 77 B |
 
-- **Home vs Unbound（五档全胜）**：QPS 分别 **+26.2% / +10.3% / +28.4% / +14.0% / +1.2%**（按 UDP q100、UDP q1000、TCP q20、q200、q1000 顺序），0 丢包平均延迟 **-36.8% / -40.9% / -50.3% / -60.3% / -65.9%**；UDP q1000 与 TCP q1000 差距较小，属同档竞争。Home 比 Unbound 多 6–26 MiB 内存，换来内置日志/统计/ECS/面板；Unbound 仍是更省内存的成熟递归解析器。
-- **Home vs SmartDNS**：Home 吞吐约 **1.8–3.4×**；SmartDNS 以 **6.6–6.8 MiB 内存、约 1 核 CPU** 显著领先资源占用，适合极低内存路由器，但只有最小纯转发核心。
-- **Home vs MosDNS**：Home 吞吐约 **1.5–2.6×**；MosDNS 无内置面板/查询统计/查询日志，UDP q1000 同样有约 1,788 条/轮丢包，单条响应 108 B 偏大；适合需要插件链的高级玩家。
-- **Home vs AdGuard Home**：Home 吞吐约 **3.0–7.3×**，平均延迟约为其 **1/4–1/23**；AGH 热身 RSS 51.3 MiB、峰值 74.9 MiB，强项是完整功能套件（过滤、DHCP、入站加密 DNS、重写、长期落盘统计等），不是纯缓存转发定位。
+- **NSGoGoGo Home vs Unbound（五档全胜）**：QPS 分别 **+26.2% / +10.3% / +28.4% / +14.0% / +1.2%**（按 UDP q100、UDP q1000、TCP q20、q200、q1000 顺序），0 丢包平均延迟 **-36.8% / -40.9% / -50.3% / -60.3% / -65.9%**；UDP q1000 与 TCP q1000 差距较小，属同档竞争。NSGoGoGo Home 比 Unbound 多 6–26 MiB 内存，换来内置日志/统计/ECS/面板；Unbound 仍是更省内存的成熟递归解析器。
+- **NSGoGoGo Home vs SmartDNS**：NSGoGoGo Home 吞吐约 **1.8–3.4×**；SmartDNS 以 **6.6–6.8 MiB 内存、约 1 核 CPU** 显著领先资源占用，适合极低内存路由器，但只有最小纯转发核心。
+- **NSGoGoGo Home vs MosDNS**：NSGoGoGo Home 吞吐约 **1.5–2.6×**；MosDNS 无内置面板/查询统计/查询日志，UDP q1000 同样有约 1,788 条/轮丢包，单条响应 108 B 偏大；适合需要插件链的高级玩家。
+- **NSGoGoGo Home vs AdGuard Home**：NSGoGoGo Home 吞吐约 **3.0–7.3×**，平均延迟约为其 **1/4–1/23**；AGH 热身 RSS 51.3 MiB、峰值 74.9 MiB，强项是完整功能套件（过滤、DHCP、入站加密 DNS、重写、长期落盘统计等），不是纯缓存转发定位。
 
 > 完整测试条件、逐轮 qps/延迟范围、CPU/内存/丢包原始值、分项解读与复现命令：[`docs/performance-0.2.1.md`](docs/performance-0.2.1.md) · [`docs/benchmarks/five-way-cache-hit-0.2.1.json`](docs/benchmarks/five-way-cache-hit-0.2.1.json)。**本文不宣称所有场景“最强”**：数据只覆盖上述主机、配置、缓存命中与合成查询集。
 
@@ -376,7 +376,7 @@ Windows 版没有传统软件主界面，只有一个**小型启动窗口** + �
 
 ## 性能与对比数据
 
-- **0.2.1 最新五方实测报告（Home / Unbound / SmartDNS / MosDNS / AdGuard Home）**：[`docs/performance-0.2.1.md`](docs/performance-0.2.1.md) · 原始逐轮数据 [`docs/benchmarks/five-way-cache-hit-0.2.1.json`](docs/benchmarks/five-way-cache-hit-0.2.1.json)
+- **0.2.1 最新五方实测报告（NSGoGoGo Home / Unbound / SmartDNS / MosDNS / AdGuard Home）**：[`docs/performance-0.2.1.md`](docs/performance-0.2.1.md) · 原始逐轮数据 [`docs/benchmarks/five-way-cache-hit-0.2.1.json`](docs/benchmarks/five-way-cache-hit-0.2.1.json)
 - **早期轮次与选型参考**：[SmartDNS / MosDNS 0.1.3 轮次](docs/smartdns-mosdns-comparison.md)、[AdGuard Home 0.1.1 轮次](docs/adguard-home-comparison.md)、[dnsmasq / Unbound 0.1.6 轮次](docs/dnsmasq-unbound-comparison.md)；这些旧轮次与本轮不是同日同配置，不用于当前表格。
 - **数据面演进报告**：[0.2.0 wire-only 缓存与内存布局](docs/performance-cache-wire-0.2.0.md)、[0.1.9 TCP 阻塞数据面](docs/performance-tcp-blocking-fastpath.md)、[0.1.8 UDP 阻塞批处理](docs/performance-udp-blocking-batch.md)、[0.1.7 UDP 快路径](docs/performance-fastpath.md)
 - **对比口径提醒**：同上文与 `docs/performance-0.2.1.md` 第 1、2 节；UDP q1000 的 SmartDNS/MosDNS/AGH 有饱和丢包（表中 ※），不能只比较平均延迟。
@@ -408,7 +408,7 @@ NSGoGoGo-Home/
 │   ├── util.rs                  # hex / sha256 / 时间
 │   ├── upstream.rs / resolver.rs / cache.rs / router.rs / ecs.rs / hosts.rs / views.rs / metrics.rs / querylog.rs / acl.rs / privacy.rs / secure.rs
 │   │                            # 复用自 NSGoGoGo 的高性能解析内核与安全组件（本项目内自带源码）
-│   └── ...（保留的兼容模块：tunnel/acme/旧 panel/health 等，当前 Home 启动路径未启用）
+│   └── ...（保留的兼容模块：tunnel/acme/旧 panel/health 等，当前 NSGoGoGo Home 启动路径未启用）
 ├── assets/home.html             # 单文件面板（内联 CSS/JS，无外部依赖，支持中英文）
 ├── assets/logo.svg
 ├── config/home.toml.example     # 示例配置
@@ -423,8 +423,8 @@ NSGoGoGo-Home/
 └── vendor/                      # hickory 本地最小补丁（DoH3 并发/HTTP 错误处理）
 ```
 
-**独立性与复用**：Home 项目内包含所需的解析内核源码（非路径依赖 NSGoGoGo），可单独构建、发布、安装与升级；
-NSGoGoGo 项目的改动不会自动进入 Home，反之亦然。二者的版本号、配置文件、端口与发布物互不共享。
+**独立性与复用**：NSGoGoGo Home 项目内包含所需的解析内核源码（非路径依赖 NSGoGoGo），可单独构建、发布、安装与升级；
+NSGoGoGo 项目的改动不会自动进入 NSGoGoGo Home，反之亦然。二者的版本号、配置文件、端口与发布物互不共享。
 
 ### 数据流
 
