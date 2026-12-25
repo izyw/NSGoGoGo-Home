@@ -64,6 +64,40 @@ pub struct Platform {
     pub sha256: String,
     #[serde(default)]
     pub binary_path: Option<String>,
+    /// 更新包类型：`tar.gz`（Linux/OpenWrt 默认）或 `exe`（Windows 单文件）。
+    #[serde(default)]
+    pub kind: Option<String>,
+}
+
+/// Windows 启动器待应用的更新标记（位于 `data_dir/updates/pending.json`）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PendingUpdate {
+    pub version: String,
+    pub staged_exe: String,
+    pub sha256: String,
+    #[serde(default)]
+    pub created_ms: u64,
+}
+
+pub fn pending_update_path(data_dir: &Path) -> PathBuf {
+    data_dir.join("updates").join("pending.json")
+}
+
+pub fn write_pending_update(data_dir: &Path, pending: &PendingUpdate) -> Result<(), String> {
+    let path = pending_update_path(data_dir);
+    let data = serde_json::to_vec_pretty(pending).map_err(|err| format!("编码更新标记失败: {err}"))?;
+    crate::secure::write_atomic(&path, &data, 0o600)
+        .map_err(|err| format!("写入更新标记失败: {err}"))
+}
+
+pub fn read_pending_update(data_dir: &Path) -> Option<PendingUpdate> {
+    let path = pending_update_path(data_dir);
+    let text = std::fs::read_to_string(&path).ok()?;
+    serde_json::from_str(&text).ok()
+}
+
+pub fn clear_pending_update(data_dir: &Path) {
+    let _ = std::fs::remove_file(pending_update_path(data_dir));
 }
 
 struct BusyGuard<'a>(&'a AtomicBool);
@@ -93,6 +127,10 @@ impl UpdateManager {
             .user_agent(format!("NSGoGoGo-Home/{}", env!("CARGO_PKG_VERSION")))
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
+        let mut cfg = cfg.clone();
+        if cfg.manifest_url.trim().is_empty() {
+            cfg.manifest_url = crate::config::DEFAULT_UPDATE_MANIFEST_URL.to_string();
+        }
         let status = UpdateStatus {
             enabled: cfg.enabled,
             manifest_url: cfg.manifest_url.clone(),
@@ -101,7 +139,7 @@ impl UpdateManager {
             ..UpdateStatus::default()
         };
         Arc::new(Self {
-            cfg: RwLock::new(cfg.clone()),
+            cfg: RwLock::new(cfg),
             data_dir,
             status: Mutex::new(status),
             client,
@@ -127,7 +165,12 @@ impl UpdateManager {
 
     /// 面板修改自动更新项后调用；清单地址变化时触发立即重新检查。
     pub fn set_config(&self, enabled: bool, manifest_url: &str, auto_install: bool) {
-        let url = manifest_url.trim().to_string();
+        let trimmed = manifest_url.trim();
+        let url = if trimmed.is_empty() {
+            crate::config::DEFAULT_UPDATE_MANIFEST_URL.to_string()
+        } else {
+            trimmed.to_string()
+        };
         let changed_url;
         {
             let mut cfg = self
@@ -186,15 +229,16 @@ impl UpdateManager {
 
     async fn check_inner(&self) -> Result<(), String> {
         let cfg = self.config();
-        let url = cfg.manifest_url.trim().to_string();
-        if url.is_empty() {
-            return Err("尚未配置更新清单地址（manifest_url）".to_string());
-        }
+        let url = if cfg.manifest_url.trim().is_empty() {
+            crate::config::DEFAULT_UPDATE_MANIFEST_URL.to_string()
+        } else {
+            cfg.manifest_url.trim().to_string()
+        };
         let text = self.fetch_manifest(&url).await?;
         let manifest: Manifest =
             serde_json::from_str(&text).map_err(|err| format!("更新清单 JSON 无效: {err}"))?;
         let arch = current_arch();
-        let _platform = pick_platform(&manifest, arch)?;
+        let _platform = pick_platform(&manifest, arch, crate::autostart::platform())?;
         let now = unix_ms();
         let current = env!("CARGO_PKG_VERSION");
         let has_update = version_is_newer(&manifest.version, current);
@@ -267,7 +311,11 @@ impl UpdateManager {
         if !status.has_update {
             return Ok((status, false));
         }
-        let url = cfg.manifest_url.trim().to_string();
+        let url = if cfg.manifest_url.trim().is_empty() {
+            crate::config::DEFAULT_UPDATE_MANIFEST_URL.to_string()
+        } else {
+            cfg.manifest_url.trim().to_string()
+        };
         let text = self.fetch_manifest(&url).await?;
         let manifest: Manifest =
             serde_json::from_str(&text).map_err(|err| format!("更新清单 JSON 无效: {err}"))?;
@@ -277,11 +325,61 @@ impl UpdateManager {
             st.latest_version = Some(manifest.version);
             return Ok((st.clone(), false));
         }
-        let platform = pick_platform(&manifest, current_arch())?;
+        let platform = pick_platform(&manifest, current_arch(), crate::autostart::platform())?;
         let package = self
             .download_package(&platform.url, &platform.sha256)
             .await?;
         let version = manifest.version.clone();
+        let expected_sha = sha256_hex(&package);
+        let kind = platform
+            .kind
+            .as_deref()
+            .unwrap_or(if cfg!(windows) { "exe" } else { "tar.gz" });
+        if kind == "exe" {
+            if !cfg!(windows) {
+                return Err("该更新包是 Windows 可执行文件，当前平台无法安装".to_string());
+            }
+            let work_dir = self.data_dir.join("updates");
+            let stage_version = version.clone();
+            let stage_sha = expected_sha.clone();
+            let staged = tokio::task::spawn_blocking(move || {
+                stage_executable_update(
+                    &package,
+                    &stage_version,
+                    &stage_sha,
+                    &work_dir,
+                )
+            })
+            .await
+            .map_err(|err| format!("更新暂存任务异常: {err}"))??;
+            write_pending_update(
+                &self.data_dir,
+                &PendingUpdate {
+                    version: version.clone(),
+                    staged_exe: staged.to_string_lossy().into_owned(),
+                    sha256: expected_sha.clone(),
+                    created_ms: unix_ms(),
+                },
+            )?;
+            {
+                let mut st = self.lock_status();
+                st.last_applied_version = Some(version.clone());
+                st.has_update = false;
+                st.latest_version = Some(version.clone());
+                st.last_check_ms = unix_ms();
+                st.release_notes = manifest.notes.clone();
+                st.restart_required = true;
+            }
+            if cfg.restart {
+                let manager = self.clone();
+                tokio::spawn(async move {
+                    // 给 HTTP 响应留出发送时间，再由启动器应用更新并重启。
+                    tokio::time::sleep(Duration::from_millis(900)).await;
+                    manager.restart.notify_one();
+                });
+            }
+            return Ok((self.snapshot(), true));
+        }
         let binary_rel = platform.binary_path.clone();
         let target = match cfg.binary_path.clone() {
             Some(path) => path,
@@ -295,7 +393,6 @@ impl UpdateManager {
             .as_ref()
             .is_some_and(|exe| same_file_target(exe) == target_cmp);
         let work_dir = self.data_dir.join("updates");
-        let expected_sha = sha256_hex(&package);
         let target_for_install = target.clone();
         tokio::task::spawn_blocking(move || {
             install_package_bytes(
@@ -435,23 +532,48 @@ pub fn current_arch() -> &'static str {
     }
 }
 
-fn pick_platform<'a>(manifest: &'a Manifest, arch: &str) -> Result<&'a Platform, String> {
+fn pick_platform<'a>(
+    manifest: &'a Manifest,
+    arch: &str,
+    os: &str,
+) -> Result<&'a Platform, String> {
     let aliases: &[&str] = match arch {
-        "x86_64" => &["x86_64", "amd64"],
+        "x86_64" => &["x86_64", "amd64", "x64"],
         "aarch64" => &["aarch64", "arm64"],
         "armv7" => &["armv7", "armv7l", "arm_cortex-a7_neon-vfpv4"],
         "mipsel" => &["mipsel", "mipsel_24kc"],
         _ => &[],
     };
-    let mut keys: Vec<&str> = vec![arch];
-    keys.extend_from_slice(aliases);
+    let mut keys: Vec<String> = Vec::new();
+    match os {
+        "windows" => {
+            keys.push(format!("windows-{arch}"));
+            keys.push(format!("{arch}-windows"));
+            for alias in aliases {
+                keys.push(format!("windows-{alias}"));
+            }
+        }
+        "openwrt" => {
+            keys.push(format!("openwrt-{arch}"));
+            keys.push(arch.to_string());
+            keys.extend(aliases.iter().map(|alias| alias.to_string()));
+        }
+        _ => {
+            keys.push(format!("linux-{arch}"));
+            keys.push(format!("linux-{arch}-musl"));
+            keys.push(arch.to_string());
+            keys.extend(aliases.iter().map(|alias| alias.to_string()));
+        }
+    }
     for key in keys {
-        if let Some(platform) = manifest.platforms.get(key) {
+        if let Some(platform) = manifest.platforms.get(&key) {
             validate_platform(platform)?;
             return Ok(platform);
         }
     }
-    Err(format!("更新清单不包含当前架构 {arch} 的发布包"))
+    Err(format!(
+        "更新清单不包含当前平台 {os}/{arch} 的发布包"
+    ))
 }
 
 fn validate_platform(platform: &Platform) -> Result<(), String> {
@@ -465,6 +587,11 @@ fn validate_platform(platform: &Platform) -> Result<(), String> {
     let sha = platform.sha256.trim();
     if sha.len() != 64 || hex_decode(sha).is_none() {
         return Err("更新包 sha256 不是 64 位十六进制".to_string());
+    }
+    if let Some(kind) = &platform.kind
+        && !matches!(kind.as_str(), "tar.gz" | "exe")
+    {
+        return Err("更新包 kind 只能是 tar.gz 或 exe".to_string());
     }
     if let Some(rel) = &platform.binary_path {
         validate_relative_path(rel)?;
@@ -589,6 +716,39 @@ pub fn install_package_bytes(
     result
 }
 
+/// 校验并暂存 Windows 单文件更新包（写入 data_dir/updates/NSGoGoGo-Home-<ver>.exe）。
+fn stage_executable_update(
+    package: &[u8],
+    version: &str,
+    expected_sha: &str,
+    work_root: &Path,
+) -> Result<PathBuf, String> {
+    let actual = sha256_hex(package);
+    if !actual.eq_ignore_ascii_case(expected_sha.trim()) {
+        return Err("更新包 SHA-256 校验失败".to_string());
+    }
+    if package.len() > PACKAGE_MAX_BYTES || package.len() < 0x40 {
+        return Err("Windows 更新包大小无效".to_string());
+    }
+    if &package[..2] != b"MZ" {
+        return Err("Windows 更新包不是有效的 PE 可执行文件".to_string());
+    }
+    let pe_offset = u32::from_le_bytes([package[0x3c], package[0x3d], package[0x3e], package[0x3f]]) as usize;
+    if pe_offset + 4 > package.len() || &package[pe_offset..pe_offset + 4] != b"PE\0\0" {
+        return Err("Windows 更新包 PE 头无效".to_string());
+    }
+    std::fs::create_dir_all(work_root).map_err(|err| format!("创建更新目录失败: {err}"))?;
+    let safe_version: String = version
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_') { c } else { '_' })
+        .collect();
+    let staged = work_root.join(format!("NSGoGoGo-Home-{safe_version}.exe"));
+    crate::secure::write_atomic(&staged, package, 0o755)
+        .map_err(|err| format!("写入暂存可执行文件失败: {err}"))?;
+    let _ = actual;
+    Ok(staged)
+}
+
 fn find_binary(root: &Path) -> Result<PathBuf, String> {
     let mut stack = vec![(root.to_path_buf(), 0usize)];
     while let Some((dir, depth)) = stack.pop() {
@@ -635,29 +795,37 @@ mod tests {
               "version": "0.2.0",
               "platforms": {
                 "x86_64": {"url":"https://example.com/a.tar.gz","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
-                "aarch64": {"url":"https://example.com/b.tar.gz","sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
+                "aarch64": {"url":"https://example.com/b.tar.gz","sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
+                "windows-x86_64": {"url":"https://example.com/a.exe","sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","kind":"exe"}
               }
             }"#,
         )
         .unwrap();
         assert!(
-            pick_platform(&manifest, "x86_64")
+            pick_platform(&manifest, "x86_64", "linux")
                 .unwrap()
                 .url
-                .contains("/a.")
+                .contains("/a.tar.gz")
         );
         assert!(
-            pick_platform(&manifest, "aarch64")
+            pick_platform(&manifest, "aarch64", "linux")
                 .unwrap()
                 .url
-                .contains("/b.")
+                .contains("/b.tar.gz")
         );
+        assert!(
+            pick_platform(&manifest, "x86_64", "windows")
+                .unwrap()
+                .url
+                .contains("/a.exe")
+        );
+        assert!(pick_platform(&manifest, "aarch64", "windows").is_err());
 
         let bad: Manifest = serde_json::from_str(
             r#"{"version":"0.2.0","platforms":{"x86_64":{"url":"ftp://x/a","sha256":"zz"}}}"#,
         )
         .unwrap();
-        assert!(pick_platform(&bad, "x86_64").is_err());
+        assert!(pick_platform(&bad, "x86_64", "linux").is_err());
     }
 
     fn temp_dir(tag: &str) -> PathBuf {

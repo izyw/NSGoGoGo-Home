@@ -13,12 +13,25 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+use serde::{Deserialize, Serialize};
+
 use windows_sys::Win32::Foundation::{
-    ERROR_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
+    CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
 };
-use windows_sys::Win32::Graphics::Gdi::{CreateFontW, CreateSolidBrush, SetBkMode, SetTextColor, TRANSPARENT};
+use windows_sys::Win32::Graphics::Gdi::{
+    BeginPaint, BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, CreateFontW, CreatePen,
+    CreateSolidBrush, DT_CENTER, DT_END_ELLIPSIS, DT_LEFT, DT_NOPREFIX, DT_RIGHT, DT_SINGLELINE,
+    DT_TOP, DT_VCENTER, DeleteDC, DeleteObject, DrawTextW, Ellipse, EndPaint, FillRect, HBRUSH,
+    HDC, HGDIOBJ, InvalidateRect, PAINTSTRUCT, PS_SOLID, RoundRect, SRCCOPY, SelectObject,
+    SetBkColor, SetBkMode, SetTextColor, TRANSPARENT,
+};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows_sys::Win32::System::Threading::CreateMutexW;
+use windows_sys::Win32::System::Threading::{
+    CreateMutexW, OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject,
+};
+use windows_sys::Win32::UI::Controls::{
+    DRAWITEMSTRUCT, EM_SETLIMITTEXT, EM_SETMARGINS, ODS_DISABLED, ODS_SELECTED,
+};
 use windows_sys::Win32::UI::HiDpi::GetDpiForSystem;
 use windows_sys::Win32::UI::Shell::{
     NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW,
@@ -26,20 +39,21 @@ use windows_sys::Win32::UI::Shell::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     AdjustWindowRectEx, AppendMenuW, BM_GETCHECK, BM_SETCHECK, BN_CLICKED, BS_AUTOCHECKBOX,
-    CreateIconFromResourceEx, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu,
-    DestroyWindow, DispatchMessageW, ES_AUTOHSCROLL, ES_NUMBER, ES_READONLY, FindWindowW,
-    GetCursorPos, GetMessageW, GetSystemMetrics, GetWindowTextLengthW, GetWindowTextW, HICON,
-    ICON_BIG, ICON_SMALL, IDC_ARROW, IDI_APPLICATION, IMAGE_ICON, IsIconic, KillTimer,
-    LR_DEFAULTCOLOR, LoadCursorW, LoadIconW, LoadImageW, MB_ICONERROR, MB_ICONQUESTION, MB_OK,
-    MB_YESNO, MF_SEPARATOR,
-    MF_STRING, MSG, MessageBoxW, PostMessageW, PostQuitMessage, RegisterClassExW,
-    RegisterWindowMessageW, SM_CXICON, SM_CXSCREEN, SM_CXSMICON, SM_CYICON, SM_CYSCREEN,
-    SM_CYSMICON, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWNORMAL, SendMessageW, SetForegroundWindow,
-    SetProcessDPIAware, SetTimer, SetWindowTextW, ShowWindow, TPM_NONOTIFY, TPM_RETURNCMD,
-    TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage, WNDCLASSEXW, WM_APP, WM_CLOSE,
-    WM_COMMAND, WM_CONTEXTMENU, WM_CTLCOLORSTATIC, WM_DESTROY, WM_LBUTTONDBLCLK, WM_LBUTTONUP,
-    WM_NULL, WM_RBUTTONUP, WM_SETICON, WM_SETFONT, WM_TIMER, WS_BORDER, WS_CAPTION, WS_CHILD,
-    WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU, WS_TABSTOP, WS_VISIBLE,
+    BS_OWNERDRAW, CreateIconFromResourceEx, CreatePopupMenu, CreateWindowExW, DefWindowProcW,
+    DestroyMenu, DestroyWindow, DispatchMessageW, ES_AUTOHSCROLL, ES_NUMBER, ES_READONLY,
+    FindWindowW, GetClientRect, GetCursorPos, GetMessageW, GetSystemMetrics, GetWindowTextLengthW,
+    GetWindowTextW, HICON, ICON_BIG, ICON_SMALL, IDC_ARROW, IDI_APPLICATION, IMAGE_ICON, IsIconic,
+    KillTimer, LR_DEFAULTCOLOR, LoadCursorW, LoadIconW, LoadImageW, MB_ICONERROR, MB_ICONQUESTION,
+    MB_OK,
+    MB_YESNO, MF_SEPARATOR, MF_STRING, MSG, MessageBoxW, PostMessageW, PostQuitMessage,
+    RegisterClassExW, RegisterWindowMessageW, SM_CXICON, SM_CXSCREEN, SM_CXSMICON, SM_CYICON,
+    SM_CYSCREEN, SM_CYSMICON, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWNORMAL, SendMessageW,
+    SetForegroundWindow, SetProcessDPIAware, SetTimer, SetWindowTextW, ShowWindow,
+    TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage,
+    WNDCLASSEXW, WM_APP, WM_CLOSE, WM_COMMAND, WM_CONTEXTMENU, WM_CTLCOLOREDIT,
+    WM_CTLCOLORSTATIC, WM_DESTROY, WM_DRAWITEM, WM_ERASEBKGND, WM_LBUTTONDBLCLK, WM_LBUTTONUP,
+    WM_NULL, WM_PAINT, WM_RBUTTONUP, WM_SETICON, WM_SETFONT, WM_TIMER, WS_CAPTION,
+    WS_CHILD, WS_CLIPCHILDREN, WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU, WS_TABSTOP, WS_VISIBLE,
 };
 
 use crate::Cli;
@@ -52,9 +66,9 @@ const ID_OPEN: usize = 1001;
 const ID_APPLY_PORT: usize = 1002;
 const ID_AUTOSTART: usize = 1003;
 const ID_RESTART: usize = 1004;
+const ID_HIDE_ON_START: usize = 1005;
 const ID_PORT_EDIT: usize = 1101;
 const ID_URL_EDIT: usize = 1102;
-const ID_STATUS: usize = 1103;
 const ID_TRAY_SHOW: u32 = 2001;
 const ID_TRAY_WEB: u32 = 2002;
 const ID_TRAY_EXIT: u32 = 2003;
@@ -62,11 +76,56 @@ const TRAY_ICON_ID: u32 = 1;
 const WM_TRAYICON: u32 = WM_APP + 1;
 const TRAY_TOOLTIP: &str = "NSGoGoGo Home - 本地 DNS 网关";
 
-const COLOR_BG: u32 = 0xF8FAFC; // RGB(248,250,252)
-const COLOR_TEXT: u32 = 0x1F2937;
-const COLOR_MUTED: u32 = 0x64748B;
+const COLOR_BG: u32 = 0xFBF7F4; // #F4F7FB
+const COLOR_CARD: u32 = 0xFFFFFF;
+const COLOR_BORDER: u32 = 0xF0E8E2; // #E2E8F0
+const COLOR_TEXT: u32 = 0x2A170F; // #0F172A
+const COLOR_MUTED: u32 = 0x8B7464; // #64748B
 const COLOR_GREEN: u32 = 0x16804E;
 const COLOR_RED: u32 = 0xB42318;
+const COLOR_BLUE: u32 = 0xEB6325; // #2563EB
+const COLOR_BLUE_PRESSED: u32 = 0xD84E1D; // #1D4ED8
+const COLOR_BLUE_SOFT: u32 = 0xFFF6EF; // #EFF6FF
+const COLOR_HEADER: u32 = 0x2A170F; // #0F172A
+const COLOR_HEADER_PLATE: u32 = 0x3B2A1E; // #1E293B
+const COLOR_HEADER_BORDER: u32 = 0x55433A; // #334155
+const COLOR_HEADER_MUTED: u32 = 0xB8A394; // #94A3B8
+const COLOR_HEADER_TEXT: u32 = 0xFFFFFF;
+const COLOR_INPUT_BG: u32 = 0xFCF9F8; // #F8FAFC
+const COLOR_WHITE: u32 = 0xFFFFFF;
+
+const WIN_W: i32 = 580;
+const WIN_H: i32 = 438;
+const CARD1_Y: i32 = 114;
+const CARD1_H: i32 = 152;
+const CARD2_Y: i32 = 278;
+const CARD2_H: i32 = 140;
+const URL_BOX_X: i32 = 40;
+const URL_BOX_Y: i32 = 156;
+const URL_BOX_W: i32 = 372;
+const URL_BOX_H: i32 = 40;
+const OPEN_BTN_X: i32 = 422;
+const OPEN_BTN_Y: i32 = 156;
+const OPEN_BTN_W: i32 = 118;
+const OPEN_BTN_H: i32 = 40;
+const PORT_BOX_X: i32 = 104;
+const PORT_BOX_Y: i32 = 206;
+const PORT_BOX_W: i32 = 92;
+const PORT_BOX_H: i32 = 38;
+const APPLY_BTN_X: i32 = 204;
+const APPLY_BTN_Y: i32 = 206;
+const APPLY_BTN_W: i32 = 66;
+const APPLY_BTN_H: i32 = 38;
+const RESTART_BTN_X: i32 = 464;
+const RESTART_BTN_Y: i32 = 288;
+const RESTART_BTN_W: i32 = 96;
+const RESTART_BTN_H: i32 = 32;
+const AUTO_CHECK_X: i32 = 38;
+const AUTO_CHECK_Y: i32 = 322;
+const HIDDEN_CHECK_X: i32 = 38;
+const HIDDEN_CHECK_Y: i32 = 352;
+const CHECK_W: i32 = 500;
+const CHECK_H: i32 = 28;
 
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
@@ -95,17 +154,52 @@ fn launcher_log(message: &str) {
     }
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+struct LauncherPrefs {
+    #[serde(default)]
+    hide_on_startup: bool,
+}
+
+fn launcher_prefs_path(config_path: &Path) -> PathBuf {
+    config_path
+        .parent()
+        .unwrap_or_else(|| Path::new("."))
+        .join("launcher.json")
+}
+
+fn load_launcher_prefs(config_path: &Path) -> LauncherPrefs {
+    fs::read_to_string(launcher_prefs_path(config_path))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+fn save_launcher_prefs(config_path: &Path, prefs: &LauncherPrefs) -> Result<(), String> {
+    let data = serde_json::to_vec_pretty(prefs)
+        .map_err(|err| format!("编码启动器设置失败：{err}"))?;
+    crate::secure::write_atomic(&launcher_prefs_path(config_path), &data, 0o600)
+        .map_err(|err| format!("保存启动器设置失败：{err}"))
+}
+
 struct Handles {
     hwnd: isize,
-    status: isize,
     url_edit: isize,
     port_edit: isize,
     auto_check: isize,
-    brush: isize,
+    hidden_check: isize,
+    brush_bg: isize,
+    brush_card: isize,
+    brush_edit: isize,
     font_title: isize,
+    font_sub: isize,
+    font_section: isize,
     font_body: isize,
+    font_button: isize,
     font_small: isize,
+    font_status: isize,
     status_kind: u8,
+    status_text: String,
+    dpi: f32,
 }
 
 struct Launcher {
@@ -113,6 +207,7 @@ struct Launcher {
     port: u16,
     child: Option<Child>,
     handles: Handles,
+    hide_on_startup: bool,
 }
 
 static LAUNCHER: Mutex<Option<Launcher>> = Mutex::new(None);
@@ -122,6 +217,9 @@ static TRAY_ICON_HICON: AtomicIsize = AtomicIsize::new(0);
 static TASKBAR_CREATED_MESSAGE: AtomicU32 = AtomicU32::new(0);
 
 pub fn entry(cli: Cli) -> i32 {
+    if std::env::var_os("NSGG_FINISH_UPDATE").is_some() {
+        return finish_update_process(cli);
+    }
     if cli.server || cli.check {
         return run_server_process(cli);
     }
@@ -148,6 +246,118 @@ fn run_server_process(cli: Cli) -> i32 {
         75
     } else {
         0
+    }
+}
+
+fn create_ui_font(dpi: f32, px: f32, weight: i32, face: &str) -> isize {
+    let face_w = wide(face);
+    unsafe {
+        CreateFontW(
+            -(px * dpi).round() as i32,
+            0,
+            0,
+            0,
+            weight,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            5,
+            0,
+            face_w.as_ptr(),
+        ) as isize
+    }
+}
+
+fn finish_update_process(cli: Cli) -> i32 {
+    let config_path = cli.config.unwrap_or_else(config::default_config_path);
+    let target = std::env::var_os("NSGG_UPDATE_TARGET").map(PathBuf::from);
+    let wait_pid = std::env::var("NSGG_UPDATE_WAIT_PID")
+        .ok()
+        .and_then(|value| value.parse::<u32>().ok());
+    let pending_path = std::env::var_os("NSGG_UPDATE_PENDING").map(PathBuf::from);
+    launcher_log(&format!(
+        "update helper started pid={} target={:?} wait_pid={wait_pid:?}",
+        std::process::id(),
+        target
+    ));
+    if let Some(pid) = wait_pid {
+        unsafe {
+            let handle = OpenProcess(PROCESS_SYNCHRONIZE, 0, pid);
+            if !handle.is_null() {
+                let _ = WaitForSingleObject(handle, 15_000);
+                CloseHandle(handle);
+            }
+        }
+    }
+    let Some(target) = target else {
+        launcher_log("update helper missing NSGG_UPDATE_TARGET");
+        return 1;
+    };
+    let this = match std::env::current_exe() {
+        Ok(path) => path,
+        Err(err) => {
+            launcher_log(&format!("update helper current_exe failed: {err}"));
+            return 1;
+        }
+    };
+    let result = (|| -> Result<(), String> {
+        let bytes = fs::read(&this).map_err(|err| format!("读取暂存新版本失败：{err}"))?;
+        if bytes.len() < 0x40 || &bytes[..2] != b"MZ" {
+            return Err("暂存的新版本不是有效可执行文件".to_string());
+        }
+        let parent = target.parent().unwrap_or_else(|| Path::new("."));
+        fs::create_dir_all(parent).map_err(|err| format!("创建安装目录失败：{err}"))?;
+        if target.exists() {
+            let backup = parent.join(format!(
+                "{}.previous",
+                target
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or("NSGoGoGo-Home.exe")
+            ));
+            let _ = fs::copy(&target, backup);
+        }
+        crate::secure::write_atomic(&target, &bytes, 0o755)
+            .map_err(|err| format!("替换新版本 exe 失败：{err}"))
+    })();
+    if let Err(err) = result {
+        launcher_log(&format!("update helper failed: {err}"));
+        msg_box(0, &err, "NSGoGoGo Home 更新失败", MB_OK | MB_ICONERROR);
+        return 1;
+    }
+    if let Some(path) = pending_path {
+        let _ = fs::remove_file(path);
+    }
+    let mut cmd = Command::new(&target);
+    cmd.arg("--config")
+        .arg(&config_path)
+        .env_remove("NSGG_FINISH_UPDATE")
+        .env_remove("NSGG_UPDATE_TARGET")
+        .env_remove("NSGG_UPDATE_CONFIG")
+        .env_remove("NSGG_UPDATE_WAIT_PID")
+        .env_remove("NSGG_UPDATE_PENDING")
+        .env("NSGG_FORCE_SHOW", "1")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    match cmd.spawn() {
+        Ok(_) => {
+            launcher_log(&format!("update helper installed and relaunched {}", target.display()));
+            0
+        }
+        Err(err) => {
+            launcher_log(&format!("update helper relaunch failed: {err}"));
+            msg_box(
+                0,
+                &format!("新版本已替换，但重新启动失败：\n{err}\n请手动运行 NSGoGoGo-Home.exe。"),
+                "NSGoGoGo Home",
+                MB_OK | MB_ICONERROR,
+            );
+            1
+        }
     }
 }
 
@@ -189,6 +399,8 @@ fn run_launcher(cli: Cli) -> i32 {
             return 1;
         }
     };
+    let prefs = load_launcher_prefs(&config_path);
+    let force_show = std::env::var_os("NSGG_FORCE_SHOW").is_some();
     let hinstance = unsafe { GetModuleHandleW(std::ptr::null()) };
     let (big_icon, small_icon) = load_app_icons(hinstance);
     TRAY_ICON_HICON.store(small_icon, Ordering::Relaxed);
@@ -196,7 +408,9 @@ fn run_launcher(cli: Cli) -> i32 {
     TASKBAR_CREATED_MESSAGE.store(taskbar_message, Ordering::Relaxed);
     let class_name = wide("NSGoGoGoHomeLauncher");
     let cursor = unsafe { LoadCursorW(std::ptr::null_mut(), IDC_ARROW) };
-    let brush = unsafe { CreateSolidBrush(COLOR_BG) };
+    let brush_bg = unsafe { CreateSolidBrush(COLOR_BG) };
+    let brush_card = unsafe { CreateSolidBrush(COLOR_CARD) };
+    let brush_edit = unsafe { CreateSolidBrush(COLOR_INPUT_BG) };
     let wc = WNDCLASSEXW {
         cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
         style: 0,
@@ -206,7 +420,7 @@ fn run_launcher(cli: Cli) -> i32 {
         hInstance: hinstance,
         hIcon: big_icon as HICON,
         hCursor: cursor,
-        hbrBackground: brush,
+        hbrBackground: brush_bg as HBRUSH,
         lpszMenuName: std::ptr::null(),
         lpszClassName: class_name.as_ptr(),
         hIconSm: small_icon as HICON,
@@ -216,12 +430,16 @@ fn run_launcher(cli: Cli) -> i32 {
     }
     let dpi = unsafe { GetDpiForSystem() }.max(96) as f32 / 96.0;
     let s = |v: i32| -> i32 { (v as f32 * dpi).round() as i32 };
-    let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+    let style = WS_OVERLAPPED
+        | WS_CAPTION
+        | WS_SYSMENU
+        | WS_MINIMIZEBOX
+        | WS_CLIPCHILDREN;
     let mut rect = RECT {
         left: 0,
         top: 0,
-        right: s(520),
-        bottom: s(356),
+        right: s(WIN_W),
+        bottom: s(WIN_H),
     };
     unsafe {
         AdjustWindowRectEx(&mut rect, style, 0, 0);
@@ -258,71 +476,32 @@ fn run_launcher(cli: Cli) -> i32 {
         SendMessageW(hwnd, WM_SETICON, ICON_BIG as usize, big_icon as LPARAM);
         SendMessageW(hwnd, WM_SETICON, ICON_SMALL as usize, small_icon as LPARAM);
     }
-    let font_title = unsafe {
-        CreateFontW(
-            -s(22),
-            0,
-            0,
-            0,
-            700,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            5,
-            0,
-            wide("Microsoft YaHei UI").as_ptr(),
-        )
-    } as isize;
-    let font_body = unsafe {
-        CreateFontW(
-            -s(14),
-            0,
-            0,
-            0,
-            400,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            5,
-            0,
-            wide("Microsoft YaHei UI").as_ptr(),
-        )
-    } as isize;
-    let font_small = unsafe {
-        CreateFontW(
-            -s(12),
-            0,
-            0,
-            0,
-            400,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            5,
-            0,
-            wide("Microsoft YaHei UI").as_ptr(),
-        )
-    } as isize;
+    let font_title = create_ui_font(dpi, 23.0, 700, "Microsoft YaHei UI");
+    let font_sub = create_ui_font(dpi, 12.0, 400, "Microsoft YaHei UI");
+    let font_section = create_ui_font(dpi, 13.0, 600, "Microsoft YaHei UI");
+    let font_body = create_ui_font(dpi, 13.5, 400, "Microsoft YaHei UI");
+    let font_button = create_ui_font(dpi, 13.0, 600, "Microsoft YaHei UI");
+    let font_small = create_ui_font(dpi, 11.5, 400, "Microsoft YaHei UI");
+    let font_status = create_ui_font(dpi, 12.0, 600, "Microsoft YaHei UI");
     let handles = Handles {
         hwnd: hwnd_isize,
-        status: 0,
         url_edit: 0,
         port_edit: 0,
         auto_check: 0,
-        brush: brush as isize,
+        hidden_check: 0,
+        brush_bg: brush_bg as isize,
+        brush_card: brush_card as isize,
+        brush_edit: brush_edit as isize,
         font_title,
+        font_sub,
+        font_section,
         font_body,
+        font_button,
         font_small,
+        font_status,
         status_kind: 0,
+        status_text: "正在启动服务…".to_string(),
+        dpi,
     };
     {
         let mut guard = LAUNCHER.lock().unwrap_or_else(|e| e.into_inner());
@@ -331,6 +510,7 @@ fn run_launcher(cli: Cli) -> i32 {
             port,
             child: None,
             handles,
+            hide_on_startup: prefs.hide_on_startup,
         });
     }
     create_controls(hwnd_isize, hinstance, dpi, port);
@@ -345,20 +525,37 @@ fn run_launcher(cli: Cli) -> i32 {
                     if auto.enabled { 1 } else { 0 },
                     0,
                 );
+                SendMessageW(
+                    launcher.handles.hidden_check as HWND,
+                    BM_SETCHECK,
+                    if launcher.hide_on_startup { 1 } else { 0 },
+                    0,
+                );
             }
             update_url_locked(launcher);
             match start_child_locked(launcher) {
-                Ok(()) => set_status_locked(launcher, "● 正在启动服务…", 0),
-                Err(err) => set_status_locked(launcher, &format!("● 启动失败：{err}"), 2),
+                Ok(()) => set_status_locked(launcher, "正在启动服务…", 0),
+                Err(_err) => set_status_locked(launcher, "启动失败", 2),
             }
         }
     }
-    unsafe {
-        ShowWindow(hwnd, SW_SHOW);
-        SetTimer(hwnd, TIMER_ID, 500, None);
-    }
-    if !add_tray_icon(hwnd_isize) {
+    let tray_ok = add_tray_icon(hwnd_isize);
+    if !tray_ok {
         launcher_log("tray icon initial add failed; close button will retry");
+    }
+    let should_hide = prefs.hide_on_startup && !force_show;
+    if should_hide && tray_ok {
+        launcher_log("startup hidden to tray by preference");
+    } else {
+        if should_hide && !tray_ok {
+            launcher_log("hide_on_startup requested but tray registration failed; showing window");
+        }
+        unsafe {
+            ShowWindow(hwnd, SW_SHOW);
+        }
+    }
+    unsafe {
+        SetTimer(hwnd, TIMER_ID, 500, None);
     }
     let mut msg: MSG = unsafe { std::mem::zeroed() };
     while unsafe { GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) } > 0 {
@@ -445,19 +642,20 @@ fn wide_class(c: &str) -> Vec<u16> {
 
 fn create_controls(hwnd: isize, hinstance: *mut std::ffi::c_void, dpi: f32, port: u16) {
     let s = |v: i32| -> i32 { (v as f32 * dpi).round() as i32 };
-    let (mut brush, mut f_title, mut f_body, mut f_small) = (0isize, 0isize, 0isize, 0isize);
-    {
+    let (f_body, f_button, f_small) = {
         let guard = LAUNCHER.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(launcher) = guard.as_ref() {
-            brush = launcher.handles.brush;
-            f_title = launcher.handles.font_title;
-            f_body = launcher.handles.font_body;
-            f_small = launcher.handles.font_small;
+        match guard.as_ref() {
+            Some(launcher) => (
+                launcher.handles.font_body,
+                launcher.handles.font_button,
+                launcher.handles.font_small,
+            ),
+            None => (0, 0, 0),
         }
-    }
+    };
     let add = |class: &str,
                text: &str,
-               style: u32,
+               extra_style: u32,
                x: i32,
                y: i32,
                w: i32,
@@ -465,14 +663,14 @@ fn create_controls(hwnd: isize, hinstance: *mut std::ffi::c_void, dpi: f32, port
                id: usize,
                font: isize|
      -> isize {
-        let class = wide_class(class);
-        let text = wide(text);
+        let class_w = wide_class(class);
+        let text_w = wide(text);
         let child = unsafe {
             CreateWindowExW(
                 0,
-                class.as_ptr(),
-                text.as_ptr(),
-                WS_CHILD | WS_VISIBLE | style,
+                class_w.as_ptr(),
+                text_w.as_ptr(),
+                WS_CHILD | WS_VISIBLE | extra_style,
                 s(x),
                 s(y),
                 s(w),
@@ -490,169 +688,107 @@ fn create_controls(hwnd: isize, hinstance: *mut std::ffi::c_void, dpi: f32, port
         }
         child as isize
     };
-    // Header
-    add(
-        "STATIC",
-        "NSGoGoGo Home",
-        0,
-        24,
-        20,
-        470,
-        30,
-        0,
-        f_title,
-    );
-    add(
-        "STATIC",
-        "加密 DNS 网关 · 本地网页管理",
-        0,
-        24,
-        51,
-        470,
-        18,
-        0,
-        f_small,
-    );
-    // Error controls need IDs for GetDlgItem? We keep handles in state after creation.
-    let status = add(
-        "STATIC",
-        "● 正在启动服务…",
-        0,
-        24,
-        82,
-        470,
-        22,
-        ID_STATUS,
-        f_body,
-    );
-    add(
-        "STATIC",
-        "网页管理地址",
-        0,
-        24,
-        116,
-        470,
-        16,
-        0,
-        f_small,
-    );
-    let url = add(
+    let url_edit = add(
         "EDIT",
         &format!("http://127.0.0.1:{port}"),
-        WS_BORDER | WS_TABSTOP | ES_READONLY as u32 | ES_AUTOHSCROLL as u32,
+        WS_TABSTOP | ES_READONLY as u32 | ES_AUTOHSCROLL as u32,
+        URL_BOX_X + 10,
+        URL_BOX_Y + 8,
+        URL_BOX_W - 20,
         24,
-        135,
-        356,
-        28,
         ID_URL_EDIT,
         f_body,
     );
+    unsafe {
+        SendMessageW(
+            url_edit as HWND,
+            EM_SETMARGINS,
+            3,
+            0x0008_0008,
+        );
+    }
     let _ = add(
         "BUTTON",
         "打开网页",
-        WS_TABSTOP,
-        388,
-        135,
-        104,
-        28,
+        WS_TABSTOP | BS_OWNERDRAW as u32,
+        OPEN_BTN_X,
+        OPEN_BTN_Y,
+        OPEN_BTN_W,
+        OPEN_BTN_H,
         ID_OPEN,
-        f_body,
-    );
-    add(
-        "STATIC",
-        "网页端口",
-        0,
-        24,
-        180,
-        470,
-        16,
-        0,
-        f_small,
+        f_button,
     );
     let port_edit = add(
         "EDIT",
         &port.to_string(),
-        WS_BORDER | WS_TABSTOP | ES_NUMBER as u32 | ES_AUTOHSCROLL as u32,
-        24,
-        199,
-        100,
-        28,
+        WS_TABSTOP | ES_NUMBER as u32 | ES_AUTOHSCROLL as u32,
+        PORT_BOX_X + 10,
+        PORT_BOX_Y + 8,
+        PORT_BOX_W - 20,
+        22,
         ID_PORT_EDIT,
         f_body,
     );
+    unsafe {
+        SendMessageW(port_edit as HWND, EM_SETLIMITTEXT, 5, 0);
+        SendMessageW(
+            port_edit as HWND,
+            EM_SETMARGINS,
+            3,
+            0x0008_0008,
+        );
+    }
     let _ = add(
         "BUTTON",
         "应用",
-        WS_TABSTOP,
-        132,
-        199,
-        76,
-        28,
+        WS_TABSTOP | BS_OWNERDRAW as u32,
+        APPLY_BTN_X,
+        APPLY_BTN_Y,
+        APPLY_BTN_W,
+        APPLY_BTN_H,
         ID_APPLY_PORT,
-        f_body,
-    );
-    add(
-        "STATIC",
-        "默认 3000；被占用时自动向后顺延。\n修改端口后服务会自动重启。",
-        0,
-        220,
-        196,
-        276,
-        36,
-        0,
-        f_small,
+        f_button,
     );
     let auto_check = add(
         "BUTTON",
         "开机自启（登录 Windows 后自动启动）",
         WS_TABSTOP | BS_AUTOCHECKBOX as u32,
-        24,
-        250,
-        470,
-        24,
+        AUTO_CHECK_X,
+        AUTO_CHECK_Y,
+        CHECK_W,
+        CHECK_H,
         ID_AUTOSTART,
         f_body,
     );
-    add(
-        "STATIC",
-        "开机自启写入当前用户启动项，无需管理员权限；可随时打开或关闭。",
-        0,
-        24,
-        276,
-        470,
-        18,
-        0,
-        f_small,
+    let hidden_check = add(
+        "BUTTON",
+        "启动时隐藏到托盘（后台运行，不显示窗口）",
+        WS_TABSTOP | BS_AUTOCHECKBOX as u32,
+        HIDDEN_CHECK_X,
+        HIDDEN_CHECK_Y,
+        CHECK_W,
+        CHECK_H,
+        ID_HIDE_ON_START,
+        f_body,
     );
     let _ = add(
         "BUTTON",
         "重启服务",
-        WS_TABSTOP,
-        24,
-        306,
-        96,
-        28,
+        WS_TABSTOP | BS_OWNERDRAW as u32,
+        RESTART_BTN_X,
+        RESTART_BTN_Y,
+        RESTART_BTN_W,
+        RESTART_BTN_H,
         ID_RESTART,
-        f_body,
+        f_button,
     );
-    add(
-        "STATIC",
-        "DNS、上游、缓存、ECS、日志、调试与完整配置均在网页中完成。",
-        0,
-        132,
-        308,
-        366,
-        34,
-        0,
-        f_small,
-    );
+    let _ = f_small;
     let mut guard = LAUNCHER.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(launcher) = guard.as_mut() {
-        launcher.handles.status = status;
-        launcher.handles.url_edit = url;
+        launcher.handles.url_edit = url_edit;
         launcher.handles.port_edit = port_edit;
         launcher.handles.auto_check = auto_check;
-        let _ = (brush, WM_SETFONT, WM_CTLCOLORSTATIC, WS_OVERLAPPED);
+        launcher.handles.hidden_check = hidden_check;
     }
 }
 
@@ -737,9 +873,15 @@ fn update_url_locked(launcher: &mut Launcher) {
 }
 
 fn set_status_locked(launcher: &mut Launcher, text: &str, kind: u8) {
+    if launcher.handles.status_kind == kind && launcher.handles.status_text == text {
+        return;
+    }
     launcher.handles.status_kind = kind;
-    unsafe {
-        SetWindowTextW(launcher.handles.status as HWND, wide(text).as_ptr());
+    launcher.handles.status_text = text.to_string();
+    if launcher.handles.hwnd != 0 {
+        unsafe {
+            InvalidateRect(launcher.handles.hwnd as HWND, std::ptr::null(), 0);
+        }
     }
 }
 
@@ -812,12 +954,12 @@ fn apply_port_from_control(hwnd: isize) {
         } else {
             format!("网页端口已改为 {actual}")
         };
-        set_status_locked(launcher, "● 正在重启服务…", 0);
+        set_status_locked(launcher, "正在重启服务…", 0);
         match start_child_locked(launcher) {
             Ok(()) => {
                 let _ = note;
             }
-            Err(err) => set_status_locked(launcher, &format!("● 启动失败：{err}"), 2),
+            Err(_err) => set_status_locked(launcher, "启动失败", 2),
         }
     }
     let _ = old_port;
@@ -826,10 +968,10 @@ fn apply_port_from_control(hwnd: isize) {
 fn restart_from_control(hwnd: isize) {
     let mut guard = LAUNCHER.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(launcher) = guard.as_mut() {
-        set_status_locked(launcher, "● 正在重启服务…", 0);
+        set_status_locked(launcher, "正在重启服务…", 0);
         stop_child_locked(launcher, 3500);
         if let Err(err) = start_child_locked(launcher) {
-            set_status_locked(launcher, &format!("● 启动失败：{err}"), 2);
+            set_status_locked(launcher, "启动失败", 2);
             drop(guard);
             msg_box(hwnd, &err, "重启服务", MB_OK | MB_ICONERROR);
         }
@@ -859,13 +1001,11 @@ fn open_browser(hwnd: isize) {
 }
 
 fn display_utf16(dst: &mut [u16], text: &str) {
-    let mut index = 0;
-    for unit in text.encode_utf16() {
+    for (index, unit) in text.encode_utf16().enumerate() {
         if index + 1 >= dst.len() {
             break;
         }
         dst[index] = unit;
-        index += 1;
     }
 }
 
@@ -936,6 +1076,7 @@ fn icon_from_embedded_ico(desired_px: i32) -> isize {
     }
 }
 
+#[allow(clippy::manual_dangling_ptr)]
 fn load_app_icons(hinstance: *mut std::ffi::c_void) -> (isize, isize) {
     unsafe {
         let icon_name = 1 as *const u16;
@@ -995,12 +1136,14 @@ fn load_app_icons(hinstance: *mut std::ffi::c_void) -> (isize, isize) {
 }
 
 fn make_tray_nid(hwnd: isize) -> NOTIFYICONDATAW {
-    let mut nid = NOTIFYICONDATAW::default();
-    nid.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
-    nid.hWnd = hwnd as HWND;
-    nid.uID = TRAY_ICON_ID;
-    nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
-    nid.uCallbackMessage = WM_TRAYICON;
+    let mut nid = NOTIFYICONDATAW {
+        cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
+        hWnd: hwnd as HWND,
+        uID: TRAY_ICON_ID,
+        uFlags: NIF_MESSAGE | NIF_ICON | NIF_TIP,
+        uCallbackMessage: WM_TRAYICON,
+        ..Default::default()
+    };
     let mut icon = TRAY_ICON_HICON.load(Ordering::Relaxed);
     if icon == 0 {
         icon = unsafe { LoadIconW(std::ptr::null_mut(), IDI_APPLICATION) } as isize;
@@ -1173,6 +1316,118 @@ fn handle_autostart_click(hwnd: isize, checked: bool) {
     }
 }
 
+fn handle_hide_toggle(hwnd: isize) {
+    let (checked, config_path) = {
+        let guard = LAUNCHER.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(st) = guard.as_ref() else { return };
+        let checked = unsafe {
+            SendMessageW(st.handles.hidden_check as HWND, BM_GETCHECK, 0, 0) == 1
+        };
+        (checked, st.config_path.clone())
+    };
+    let prefs = LauncherPrefs {
+        hide_on_startup: checked,
+    };
+    if let Err(err) = save_launcher_prefs(&config_path, &prefs) {
+        launcher_log(&format!("save launcher prefs failed: {err}"));
+        let guard = LAUNCHER.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(st) = guard.as_ref() {
+            unsafe {
+                SendMessageW(
+                    st.handles.hidden_check as HWND,
+                    BM_SETCHECK,
+                    if checked { 0 } else { 1 },
+                    0,
+                );
+            }
+        }
+        msg_box(hwnd, &err, "启动设置", MB_OK | MB_ICONERROR);
+        return;
+    }
+    let mut guard = LAUNCHER.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(launcher) = guard.as_mut() {
+        launcher.hide_on_startup = checked;
+    }
+    drop(guard);
+    launcher_log(&format!("hide_on_startup set({checked}) ok"));
+}
+
+fn config_data_dir(config_path: &Path) -> Option<PathBuf> {
+    let text = fs::read_to_string(config_path).ok()?;
+    let base = config_path.parent()?;
+    Config::parse_str(&text, base, false)
+        .ok()
+        .map(|cfg| cfg.home.data_dir)
+}
+
+/// 服务进程因更新请求退出（退出码 75）时，若存在待应用更新则启动新 exe 作为更新助手，
+/// 由助手等待旧启动器退出后替换 exe 并重新拉起；成功接管时返回 true。
+fn try_launch_update_helper(launcher: &mut Launcher) -> bool {
+    let Some(data_dir) = config_data_dir(&launcher.config_path) else {
+        return false;
+    };
+    let Some(pending) = crate::update::read_pending_update(&data_dir) else {
+        return false;
+    };
+    let staged = PathBuf::from(&pending.staged_exe);
+    if !staged.is_file() {
+        launcher_log(&format!(
+            "pending update staged file missing: {}",
+            staged.display()
+        ));
+        return false;
+    }
+    let bytes = match fs::read(&staged) {
+        Ok(bytes) => bytes,
+        Err(err) => {
+            launcher_log(&format!("read staged update failed: {err}"));
+            return false;
+        }
+    };
+    let actual = crate::util::sha256_hex(&bytes);
+    if !actual.eq_ignore_ascii_case(pending.sha256.trim()) {
+        launcher_log("pending update sha256 mismatch; ignoring");
+        return false;
+    }
+    let target = match std::env::current_exe() {
+        Ok(path) => path,
+        Err(err) => {
+            launcher_log(&format!("current_exe failed for update: {err}"));
+            return false;
+        }
+    };
+    let mut cmd = Command::new(&staged);
+    cmd.arg("--config")
+        .arg(&launcher.config_path)
+        .env("NSGG_FINISH_UPDATE", "1")
+        .env("NSGG_UPDATE_TARGET", &target)
+        .env("NSGG_UPDATE_CONFIG", &launcher.config_path)
+        .env("NSGG_UPDATE_WAIT_PID", std::process::id().to_string())
+        .env(
+            "NSGG_UPDATE_PENDING",
+            crate::update::pending_update_path(&data_dir),
+        )
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .creation_flags(CREATE_NO_WINDOW);
+    match cmd.spawn() {
+        Ok(child) => {
+            launcher_log(&format!(
+                "update helper spawned pid={} version={} staged={}",
+                child.id(),
+                pending.version,
+                staged.display()
+            ));
+            true
+        }
+        Err(err) => {
+            launcher_log(&format!("spawn update helper failed: {err}"));
+            false
+        }
+    }
+}
+
 fn timer_tick() {
     let mut guard = match LAUNCHER.try_lock() {
         Ok(g) => g,
@@ -1182,32 +1437,46 @@ fn timer_tick() {
         return;
     };
     let mut restart = false;
+    let mut exit_for_update = false;
     if let Some(child) = launcher.child.as_mut() {
         match child.try_wait() {
             Ok(Some(status)) => {
                 let code = status.code().unwrap_or(-1);
                 launcher.child = None;
+                launcher_log(&format!("child exited code={code}"));
                 if code == 75 {
-                    restart = true;
+                    if try_launch_update_helper(launcher) {
+                        exit_for_update = true;
+                    } else {
+                        restart = true;
+                    }
                 } else {
-                    set_status_locked(
-                        launcher,
-                        &format!("● 服务已停止（退出码 {code}）"),
-                        2,
-                    );
+                    set_status_locked(launcher, &format!("服务已停止（退出码 {code}）"), 2);
                 }
             }
             Ok(None) => {}
             Err(err) => {
                 launcher.child = None;
-                set_status_locked(launcher, &format!("● 服务状态异常：{err}"), 2);
+                launcher_log(&format!("child wait failed: {err}"));
+                set_status_locked(launcher, "服务状态异常", 2);
             }
         }
     }
+    if exit_for_update {
+        let hwnd = launcher.handles.hwnd;
+        drop(guard);
+        remove_tray_icon(hwnd);
+        unsafe {
+            KillTimer(hwnd as HWND, TIMER_ID);
+            DestroyWindow(hwnd as HWND);
+        }
+        return;
+    }
     if restart {
-        set_status_locked(launcher, "● 正在重启服务…", 0);
+        set_status_locked(launcher, "正在重启服务…", 0);
         if let Err(err) = start_child_locked(launcher) {
-            set_status_locked(launcher, &format!("● 启动失败：{err}"), 2);
+            launcher_log(&format!("restart child failed: {err}"));
+            set_status_locked(launcher, "启动失败", 2);
         }
         return;
     }
@@ -1215,11 +1484,372 @@ fn timer_tick() {
         let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), launcher.port);
         let up = TcpStream::connect_timeout(&addr, Duration::from_millis(80)).is_ok();
         if up && launcher.handles.status_kind != 1 {
-            set_status_locked(launcher, "● 服务运行中", 1);
+            set_status_locked(launcher, "服务运行中", 1);
         } else if !up && launcher.handles.status_kind == 1 {
-            set_status_locked(launcher, "● 正在启动服务…", 0);
+            set_status_locked(launcher, "正在启动服务…", 0);
         }
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn fill_round_rect(hdc: HDC, x: i32, y: i32, w: i32, h: i32, radius: i32, fill: u32, border: u32) {
+    unsafe {
+        let brush = CreateSolidBrush(fill);
+        let pen = CreatePen(PS_SOLID, 1, border);
+        let old_brush = SelectObject(hdc, brush as HGDIOBJ);
+        let old_pen = SelectObject(hdc, pen as HGDIOBJ);
+        RoundRect(hdc, x, y, x + w, y + h, radius * 2, radius * 2);
+        SelectObject(hdc, old_pen);
+        SelectObject(hdc, old_brush);
+        DeleteObject(pen as HGDIOBJ);
+        DeleteObject(brush as HGDIOBJ);
+    }
+}
+
+fn fill_rect_color(hdc: HDC, rect: &RECT, color: u32) {
+    unsafe {
+        let brush = CreateSolidBrush(color);
+        FillRect(hdc, rect, brush as HBRUSH);
+        DeleteObject(brush as HGDIOBJ);
+    }
+}
+
+fn draw_dot(hdc: HDC, cx: i32, cy: i32, radius: i32, color: u32) {
+    unsafe {
+        let brush = CreateSolidBrush(color);
+        let pen = CreatePen(PS_SOLID, 1, color);
+        let old_brush = SelectObject(hdc, brush as HGDIOBJ);
+        let old_pen = SelectObject(hdc, pen as HGDIOBJ);
+        Ellipse(hdc, cx - radius, cy - radius, cx + radius, cy + radius);
+        SelectObject(hdc, old_pen);
+        SelectObject(hdc, old_brush);
+        DeleteObject(pen as HGDIOBJ);
+        DeleteObject(brush as HGDIOBJ);
+    }
+}
+
+fn draw_text_in(
+    hdc: HDC,
+    text: &str,
+    mut rect: RECT,
+    font: isize,
+    color: u32,
+    flags: u32,
+) {
+    let wide_text = wide(text);
+    unsafe {
+        let old = SelectObject(hdc, font as HGDIOBJ);
+        SetBkMode(hdc, TRANSPARENT as i32);
+        SetTextColor(hdc, color);
+        DrawTextW(
+            hdc,
+            wide_text.as_ptr(),
+            -1,
+            &mut rect,
+            flags,
+        );
+        SelectObject(hdc, old);
+    }
+}
+
+fn paint_window(hwnd: isize) {
+    unsafe {
+        let mut ps: PAINTSTRUCT = std::mem::zeroed();
+        let hdc = BeginPaint(hwnd as HWND, &mut ps);
+        let mut client = RECT {
+            left: 0,
+            top: 0,
+            right: 0,
+            bottom: 0,
+        };
+        GetClientRect(hwnd as HWND, &mut client);
+        let width = client.right.max(1);
+        let height = client.bottom.max(1);
+        let mem = CreateCompatibleDC(hdc);
+        let bmp = CreateCompatibleBitmap(hdc, width, height);
+        let old_bmp = SelectObject(mem, bmp as HGDIOBJ);
+
+        let (dpi, f_title, f_sub, f_section, f_small, f_status, status_kind, status_text) = {
+            let guard = LAUNCHER.lock().unwrap_or_else(|e| e.into_inner());
+            match guard.as_ref() {
+                Some(st) => (
+                    st.handles.dpi,
+                    st.handles.font_title,
+                    st.handles.font_sub,
+                    st.handles.font_section,
+                    st.handles.font_small,
+                    st.handles.font_status,
+                    st.handles.status_kind,
+                    st.handles.status_text.clone(),
+                ),
+                None => (1.0, 0, 0, 0, 0, 0, 0, String::new()),
+            }
+        };
+        let s = |v: i32| -> i32 { (v as f32 * dpi).round() as i32 };
+
+        fill_rect_color(
+            mem,
+            &client,
+            COLOR_BG,
+        );
+        let header = RECT {
+            left: 0,
+            top: 0,
+            right: width,
+            bottom: s(98),
+        };
+        fill_rect_color(mem, &header, COLOR_HEADER);
+        let line = RECT {
+            left: 0,
+            top: s(97),
+            right: width,
+            bottom: s(98),
+        };
+        fill_rect_color(mem, &line, COLOR_HEADER_BORDER);
+
+        // 品牌标牌与三个彩点
+        fill_round_rect(mem, s(22), s(24), s(48), s(48), s(14), COLOR_HEADER_PLATE, COLOR_HEADER_BORDER);
+        draw_dot(mem, s(37), s(39), s(5), rgb(255, 95, 87));
+        draw_dot(mem, s(55), s(39), s(5), rgb(79, 140, 255));
+        draw_dot(mem, s(46), s(57), s(5), rgb(52, 211, 153));
+
+        let title_rect = RECT {
+            left: s(84),
+            top: s(19),
+            right: width - s(176),
+            bottom: s(52),
+        };
+        draw_text_in(
+            mem,
+            "NSGoGoGo Home",
+            title_rect,
+            f_title,
+            COLOR_HEADER_TEXT,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS,
+        );
+        let sub_rect = RECT {
+            left: s(84),
+            top: s(52),
+            right: width - s(176),
+            bottom: s(78),
+        };
+        draw_text_in(
+            mem,
+            "加密 DNS 网关 · 本地网页管理",
+            sub_rect,
+            f_sub,
+            COLOR_HEADER_MUTED,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS,
+        );
+
+        // 状态胶囊
+        let pill_w = s(162);
+        let pill_h = s(32);
+        let pill_x = width - s(20) - pill_w;
+        let pill_y = s(33);
+        let (pill_bg, pill_border, pill_text, dot_color) = match status_kind {
+            1 => (rgb(18, 59, 42), rgb(30, 122, 78), rgb(110, 231, 183), rgb(52, 211, 153)),
+            2 => (rgb(59, 21, 21), rgb(153, 27, 27), rgb(252, 165, 165), rgb(248, 113, 113)),
+            _ => (rgb(30, 41, 59), rgb(71, 85, 105), rgb(203, 213, 225), rgb(148, 163, 184)),
+        };
+        fill_round_rect(mem, pill_x, pill_y, pill_w, pill_h, pill_h / 2, pill_bg, pill_border);
+        draw_dot(mem, pill_x + s(16), pill_y + pill_h / 2, s(4), dot_color);
+        let pill_text_rect = RECT {
+            left: pill_x + s(28),
+            top: pill_y,
+            right: pill_x + pill_w - s(10),
+            bottom: pill_y + pill_h,
+        };
+        draw_text_in(
+            mem,
+            &status_text,
+            pill_text_rect,
+            f_status,
+            pill_text,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS,
+        );
+
+        // 卡片 1：网页面板
+        fill_round_rect(mem, s(20), s(CARD1_Y), s(540), s(CARD1_H), s(16), COLOR_CARD, COLOR_BORDER);
+        let card1_title = RECT {
+            left: s(40),
+            top: s(CARD1_Y + 12),
+            right: width - s(40),
+            bottom: s(CARD1_Y + 36),
+        };
+        draw_text_in(
+            mem,
+            "网页面板",
+            card1_title,
+            f_section,
+            COLOR_TEXT,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
+        );
+        let card1_hint = RECT {
+            left: s(160),
+            top: s(CARD1_Y + 12),
+            right: width - s(40),
+            bottom: s(CARD1_Y + 36),
+        };
+        draw_text_in(
+            mem,
+            "仅本机 127.0.0.1 访问",
+            card1_hint,
+            f_small,
+            COLOR_MUTED,
+            DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
+        );
+        // URL 输入框底
+        fill_round_rect(mem, s(URL_BOX_X), s(URL_BOX_Y), s(URL_BOX_W), s(URL_BOX_H), s(10), COLOR_INPUT_BG, COLOR_BORDER);
+        // 端口输入框底与标签
+        let port_label = RECT {
+            left: s(40),
+            top: s(PORT_BOX_Y),
+            right: s(100),
+            bottom: s(PORT_BOX_Y + PORT_BOX_H),
+        };
+        draw_text_in(
+            mem,
+            "网页端口",
+            port_label,
+            f_small,
+            COLOR_MUTED,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
+        );
+        fill_round_rect(mem, s(PORT_BOX_X), s(PORT_BOX_Y), s(PORT_BOX_W), s(PORT_BOX_H), s(10), COLOR_INPUT_BG, COLOR_BORDER);
+        let port_hint = RECT {
+            left: s(282),
+            top: s(PORT_BOX_Y + 1),
+            right: width - s(40),
+            bottom: s(PORT_BOX_Y + PORT_BOX_H - 1),
+        };
+        draw_text_in(
+            mem,
+            "默认 3000，占用时自动顺延\n修改端口后服务自动重启",
+            port_hint,
+            f_small,
+            COLOR_MUTED,
+            DT_LEFT | DT_TOP | DT_NOPREFIX,
+        );
+
+        // 卡片 2：启动与后台
+        fill_round_rect(mem, s(20), s(CARD2_Y), s(540), s(CARD2_H), s(16), COLOR_CARD, COLOR_BORDER);
+        let card2_title = RECT {
+            left: s(40),
+            top: s(CARD2_Y + 12),
+            right: s(RESTART_BTN_X - 10),
+            bottom: s(CARD2_Y + 38),
+        };
+        draw_text_in(
+            mem,
+            "启动与后台",
+            card2_title,
+            f_section,
+            COLOR_TEXT,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
+        );
+        let card2_hint = RECT {
+            left: s(40),
+            top: s(CARD2_Y + 102),
+            right: width - s(40),
+            bottom: s(CARD2_Y + 126),
+        };
+        draw_text_in(
+            mem,
+            "开机自启写入当前用户启动项，无需管理员权限；DNS、上游、缓存等均在网页中配置。",
+            card2_hint,
+            f_small,
+            COLOR_MUTED,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS,
+        );
+
+        let _ = BitBlt(hdc, 0, 0, width, height, mem, 0, 0, SRCCOPY);
+        SelectObject(mem, old_bmp);
+        DeleteObject(bmp as HGDIOBJ);
+        DeleteDC(mem);
+        EndPaint(hwnd as HWND, &ps);
+    }
+}
+
+fn draw_owner_button(dis: &DRAWITEMSTRUCT) {
+    let id = dis.CtlID as usize;
+    let selected = (dis.itemState & ODS_SELECTED) != 0;
+    let disabled = (dis.itemState & ODS_DISABLED) != 0;
+    let (fill, border, text_color, label) = match id {
+        ID_OPEN => (
+            if selected { COLOR_BLUE_PRESSED } else { COLOR_BLUE },
+            if selected { COLOR_BLUE_PRESSED } else { COLOR_BLUE },
+            COLOR_WHITE,
+            "打开网页",
+        ),
+        ID_APPLY_PORT => (
+            if selected { rgb(241, 245, 249) } else { COLOR_WHITE },
+            COLOR_BORDER,
+            COLOR_TEXT,
+            "应用",
+        ),
+        ID_RESTART => (
+            if selected { rgb(241, 245, 249) } else { rgb(248, 250, 252) },
+            COLOR_BORDER,
+            COLOR_TEXT,
+            "重启服务",
+        ),
+        _ => (COLOR_WHITE, COLOR_BORDER, COLOR_TEXT, ""),
+    };
+    let (fill, text_color) = if disabled {
+        (rgb(226, 232, 240), COLOR_MUTED)
+    } else {
+        (fill, text_color)
+    };
+    let rect = dis.rcItem;
+    let width = rect.right - rect.left;
+    let height = rect.bottom - rect.top;
+    fill_round_rect(dis.hDC, rect.left, rect.top, width, height, 9, fill, border);
+    let font = {
+        let guard = LAUNCHER.lock().unwrap_or_else(|e| e.into_inner());
+        guard
+            .as_ref()
+            .map(|st| st.handles.font_button)
+            .unwrap_or(0)
+    };
+    let text_rect = rect;
+    draw_text_in(
+        dis.hDC,
+        label,
+        text_rect,
+        font,
+        text_color,
+        DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
+    );
+}
+
+fn handle_ctlcolor(wparam: WPARAM, lparam: LPARAM, is_edit: bool) -> LRESULT {
+    let hdc = wparam as HDC;
+    let ctrl = lparam;
+    let mut brush = 0isize;
+    let mut bg = COLOR_BG;
+    let fg = COLOR_TEXT;
+    if let Ok(guard) = LAUNCHER.try_lock()
+        && let Some(launcher) = guard.as_ref()
+    {
+        let h = &launcher.handles;
+        if ctrl == h.url_edit || (is_edit && ctrl == h.port_edit) {
+            brush = h.brush_edit;
+            bg = COLOR_INPUT_BG;
+        } else if ctrl == h.auto_check || ctrl == h.hidden_check {
+            brush = h.brush_card;
+            bg = COLOR_CARD;
+        } else {
+            brush = h.brush_bg;
+            bg = COLOR_BG;
+        }
+    }
+    unsafe {
+        SetBkMode(hdc, TRANSPARENT as i32);
+        SetBkColor(hdc, bg);
+        SetTextColor(hdc, fg);
+    }
+    brush as LRESULT
 }
 
 unsafe extern "system" fn wnd_proc(
@@ -1232,7 +1862,7 @@ unsafe extern "system" fn wnd_proc(
         WM_COMMAND => {
             let id = wparam & 0xffff;
             let notification = (wparam >> 16) & 0xffff;
-            if id == ID_OPEN {
+            if id == ID_OPEN && notification == BN_CLICKED as usize {
                 open_browser(hwnd as isize);
             } else if id == ID_APPLY_PORT && notification == BN_CLICKED as usize {
                 apply_port_from_control(hwnd as isize);
@@ -1249,9 +1879,27 @@ unsafe extern "system" fn wnd_proc(
                     }
                 };
                 handle_autostart_click(hwnd as isize, checked);
+            } else if id == ID_HIDE_ON_START && notification == BN_CLICKED as usize {
+                handle_hide_toggle(hwnd as isize);
             }
             0
         }
+        WM_DRAWITEM => {
+            if lparam != 0 {
+                let dis = unsafe { &*(lparam as *const DRAWITEMSTRUCT) };
+                if dis.CtlType == 4 {
+                    draw_owner_button(dis);
+                }
+            }
+            1
+        }
+        WM_PAINT => {
+            paint_window(hwnd as isize);
+            0
+        }
+        WM_ERASEBKGND => 1,
+        WM_CTLCOLORSTATIC => handle_ctlcolor(wparam, lparam, false),
+        WM_CTLCOLOREDIT => handle_ctlcolor(wparam, lparam, true),
         WM_TIMER => {
             if wparam == TIMER_ID {
                 timer_tick();
@@ -1266,33 +1914,6 @@ unsafe extern "system" fn wnd_proc(
                 show_tray_menu(hwnd as isize);
             }
             0
-        }
-        WM_CTLCOLORSTATIC => {
-            let hdc = wparam as *mut std::ffi::c_void;
-            let ctrl = lparam as HWND;
-            unsafe {
-                SetBkMode(hdc, TRANSPARENT as i32);
-            }
-            let mut brush = 0isize;
-            let mut color = COLOR_TEXT;
-            if let Ok(guard) = LAUNCHER.try_lock()
-                && let Some(launcher) = guard.as_ref()
-            {
-                brush = launcher.handles.brush;
-                if ctrl as isize == launcher.handles.status {
-                    color = match launcher.handles.status_kind {
-                        1 => COLOR_GREEN,
-                        2 => COLOR_RED,
-                        _ => COLOR_MUTED,
-                    };
-                } else if ctrl as isize == launcher.handles.url_edit {
-                    color = COLOR_TEXT;
-                }
-            }
-            unsafe {
-                SetTextColor(hdc, color);
-            }
-            brush as LRESULT
         }
         WM_CLOSE => {
             hide_to_tray(hwnd as isize);
@@ -1318,4 +1939,3 @@ unsafe extern "system" fn wnd_proc(
         }
     }
 }
-

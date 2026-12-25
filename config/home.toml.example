@@ -100,10 +100,10 @@ max_candidates = 8
 
 
 [update]
-# 自动更新：配置 manifest_url（由打包脚本生成的 dist/latest.json 地址）后生效。
+# 自动更新：默认使用 GitHub Releases 官方清单；可改为自建 latest.json 地址，留空也回退到官方清单。
 # 面板「更新」页可修改开关、清单地址与自动安装，并手动检查/立即更新。
 enabled = true
-manifest_url = ""
+manifest_url = "https://github.com/izyw/NSGoGoGo-Home/releases/latest/download/latest.json"
 auto_install = true
 interval_hours = 24
 # 可选：更新目标二进制路径（默认替换当前可执行文件）；重启进程默认开启。

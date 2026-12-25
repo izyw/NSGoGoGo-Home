@@ -40,6 +40,8 @@ with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
 print(f"zip: {out} ({out.stat().st_size} bytes)")
 PY
 
+cp "$EXE" "$ROOT/dist/NSGoGoGo-Home-${VERSION}-windows-x86_64.exe"
+(cd "$ROOT/dist" && sha256sum "NSGoGoGo-Home-${VERSION}-windows-x86_64.exe" > "NSGoGoGo-Home-${VERSION}-windows-x86_64.exe.sha256")
 (cd "$ROOT/dist" && sha256sum "$(basename "$ZIP")" > "$(basename "$ZIP").sha256")
 python3 - "$ROOT" "$VERSION" "$ZIP" "$EXE" <<'PY'
 import hashlib, json, sys, time
@@ -60,13 +62,16 @@ meta={
   "binary_sha256": sha(exe),
   "binary_size": exe.stat().st_size,
   "created_at": time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
-  "notes": "Windows 小型启动窗口（开机自启/网页端口/系统托盘）+ 网页统一配置与调试"
+  "notes": "现代卡片式 Windows 启动窗口（开机自启/启动时隐藏到托盘/网页端口/系统托盘）+ 网页统一配置与调试 + 自动更新（启动器替换 exe 并重启）"
 }
 out=root/'dist'/f'NSGoGoGo-Home-{version}-windows-x86_64.json'
 out.write_text(json.dumps(meta, ensure_ascii=False, indent=2)+"\n", encoding='utf-8')
 print(json.dumps(meta, ensure_ascii=False, indent=2))
 PY
 
+echo "==> 更新统一清单 dist/latest.json"
+RELEASE_BASE_URL="${RELEASE_BASE_URL:-${UPDATE_BASE_URL:-https://github.com/izyw/NSGoGoGo-Home/releases/download/v${VERSION}}}" python3 "$ROOT/scripts/update-manifest.py"
+
 echo "==> 产物:"
-ls -lh "$ZIP" "$ZIP.sha256" "$ROOT/dist/NSGoGoGo-Home-${VERSION}-windows-x86_64.json"
+ls -lh "$ZIP" "$ZIP.sha256" "$ROOT/dist/NSGoGoGo-Home-${VERSION}-windows-x86_64.exe" "$ROOT/dist/NSGoGoGo-Home-${VERSION}-windows-x86_64.json"
 unzip -l "$ZIP" | sed -n '1,14p'

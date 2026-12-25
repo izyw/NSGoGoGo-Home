@@ -3,7 +3,7 @@
 # 用法: ./scripts/build-release.sh [x86_64] [aarch64]
 # 环境变量:
 #   UPDATE_BASE_URL  发布包对外可访问的目录 URL（用于生成 latest.json 中的下载地址）；
-#                    默认 https://your-domain.example/nsgogogo-home（占位，正式发布务必设置）
+#                    默认 GitHub Release 资产地址 https://github.com/izyw/NSGoGoGo-Home/releases/download/v<version>
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -12,7 +12,7 @@ VERSION="$(awk -F'"' '/^version = / { print $2; exit }' Cargo.toml)"
 DIST="$ROOT/dist"
 TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT/target}"
 mkdir -p "$DIST/build" "$DIST/stage"
-UPDATE_BASE_URL="${UPDATE_BASE_URL:-https://your-domain.example/nsgogogo-home}"
+UPDATE_BASE_URL="${UPDATE_BASE_URL:-https://github.com/izyw/NSGoGoGo-Home/releases/download/v${VERSION}}"
 
 if [ $# -eq 0 ]; then
   set -- x86_64 aarch64
@@ -90,64 +90,9 @@ for ARCH in "$@"; do
   echo "已生成 $TAR"
 done
 
-# 生成更新清单（包含当前 dist 中存在的所有架构产物）
+# 生成统一更新清单（合并 Linux / Windows / OpenWrt 现有产物）
 echo "==> 生成 dist/latest.json（UPDATE_BASE_URL=${UPDATE_BASE_URL}）"
-UPDATE_BASE_URL="$UPDATE_BASE_URL" VERSION="$VERSION" python3 - <<'PY'
-import hashlib, json, os, re, subprocess
-from datetime import datetime, timezone
-from pathlib import Path
-
-root = Path.cwd()
-dist = root / "dist"
-version = os.environ["VERSION"]
-base = os.environ["UPDATE_BASE_URL"].rstrip("/")
-
-notes = ""
-changelog = root / "CHANGELOG.md"
-if changelog.exists():
-    text = changelog.read_text(encoding="utf-8")
-    m = re.search(rf"^## {re.escape(version)}\b.*?$\n(.*?)(?=^## |\Z)", text, re.M | re.S)
-    if m:
-        notes = m.group(1).strip()
-        notes = re.sub(r"`([^`]*)`", r"\1", notes)
-        notes = notes.replace("**", "")
-        notes = re.sub(r"^- ", "• ", notes, flags=re.M)
-
-platforms = {}
-for arch in ("x86_64", "aarch64"):
-    name = f"NSGoGoGo-Home-{version}-linux-{arch}"
-    tar = dist / f"{name}.tar.gz"
-    if not tar.exists():
-        continue
-    data = tar.read_bytes()
-    # 从 tar 包中读取二进制并计算哈希（不依赖临时解包）
-    import tarfile, io
-    binary_sha = None
-    with tarfile.open(tar, "r:gz") as tf:
-        member = tf.getmember(f"{name}/NSGoGoGo-Home")
-        binary_sha = hashlib.sha256(tf.extractfile(member).read()).hexdigest()
-    platforms[arch] = {
-        "url": f"{base}/{name}.tar.gz",
-        "sha256": hashlib.sha256(data).hexdigest(),
-        "tarball_bytes": len(data),
-        "binary_sha256": binary_sha,
-        "binary_path": f"{name}/NSGoGoGo-Home",
-    }
-
-if not platforms:
-    raise SystemExit("dist 中没有可用的发布包，请先构建")
-
-manifest = {
-    "version": version,
-    "built_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-    "notes": notes,
-    "platforms": platforms,
-}
-text = json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
-(dist / "latest.json").write_text(text, encoding="utf-8")
-(dist / f"RELEASE-{version}.json").write_text(text, encoding="utf-8")
-print(f"已写入 {dist / 'latest.json'}（架构: {', '.join(platforms)}）")
-PY
+RELEASE_BASE_URL="$UPDATE_BASE_URL" python3 "$ROOT/scripts/update-manifest.py"
 
 install -m 755 "$ROOT/scripts/install.sh" "$DIST/install.sh"
 

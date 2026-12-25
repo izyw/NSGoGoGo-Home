@@ -1,5 +1,13 @@
 # NSGoGoGo Home 更新日志
 
+## Windows 启动器体验与版本更新修复 - 2026-12-25
+
+- **Windows 启动器界面重做**：580×438 逻辑像素现代卡片式界面（深色品牌顶栏、状态胶囊、两张圆角卡片、自绘蓝色主按钮与次级按钮），内嵌 Common Controls v6 + PerMonitorV2 应用清单；双缓冲离屏绘制、`WS_CLIPCHILDREN`、`WM_ERASEBKGND` 返回 1、状态文本仅在变化时重绘，修复窗口/状态闪烁。
+- **新增“启动时隐藏到托盘（后台运行，不显示窗口）”选项**：持久化到 `launcher.json`；隐藏启动仍注册托盘与定时器，需要时点击托盘图标或再次运行 exe 唤起窗口；托盘注册失败时自动回退显示窗口。
+- **查询日志排版修复**：修复“自动刷新”开关被后定义的全局 `.switch` 样式压成 44px 导致文字被遮挡/挤压的问题；筛选区操作按钮固定不收缩、窄屏自动换行。
+- **版本更新修复**：默认清单地址回退官方 GitHub Release `latest.json`（配置留空也可用）；按平台选择清单项（`linux-*` / `windows-x86_64` / `openwrt-*`）；重新生成含真实 GitHub 资产 URL 的统一清单。Windows 网页更新支持检查、下载校验并暂存 exe；服务以退出码 75 退出后，启动器拉起新 exe 作为更新助手，等待旧启动器退出后替换安装目录 exe（保留 `.previous`）并重新拉起；更新页不再隐藏按钮或显示“不支持”。
+- **实测（Wine 10 amd64 + Xvfb）**：现代启动器界面中文字体渲染正常；勾选隐藏后重启无可见窗口但 API 200、托盘存在；二次启动唤起窗口；界面修改端口 13000→13001 重启生效；`WM_CLOSE` 隐藏、托盘回调恢复；本地 0.2.2 清单完成 check→apply→退出 75→helper→替换→重启，日志与 `.previous` 均验证通过。
+
 ## 概览页 DNS 地址优先级 - 2026-12-25
 
 - 概览页 DNS 地址卡片优先显示本机地址（默认 `127.0.0.1`，标注“本机 / This device”），其次显示供手机、电视等其他设备使用的局域网地址（标注“其他设备 / Other devices”）；当 DNS 仅监听回环时不再显示不可达的局域网地址；OpenWrt 仍只显示经 dnsmasq 对外服务的路由器局域网地址。`/api/overview` 的 `dns.client_addresses` 同步返回 `local` / `lan` 分组。
@@ -21,14 +29,14 @@
 
 新增 **Windows x64 版**（桌面小型启动窗口 + 全网页配置），并把“配置与调试”做成所有版本共用的统一网页面板（OpenWrt 重打包后同样生效）。
 
-- **Windows 版（`src/windows_app.rs`、`src/autostart.rs`）**：单 exe 两形态——默认打开 520×356 Win32 小型启动窗口；随后以 `--server --managed --config …` 拉起无窗口后台子进程（`CREATE_NO_WINDOW`、stdout/stderr 追加 `logs\server.log`、stdin 管道控制生命周期）。小窗口提供：服务状态、`http://127.0.0.1:<port>` 只读地址+“打开网页”、网页端口输入+“应用”、开机自启勾选、重启服务；关闭确认后优雅停止子进程并保存缓存。所有 DNS/上游/缓存/ECS/日志/调试/完整配置均在网页完成。
+- **Windows 版（`src/windows_app.rs`、`src/autostart.rs`）**：单 exe 两形态——默认打开 580×438 现代卡片式 Win32 小型启动窗口；随后以 `--server --managed --config …` 拉起无窗口后台子进程（`CREATE_NO_WINDOW`、stdout/stderr 追加 `logs\server.log`、stdin 管道控制生命周期）。小窗口提供：服务状态、`http://127.0.0.1:<port>` 只读地址+“打开网页”、网页端口输入+“应用”、开机自启勾选、启动时隐藏到托盘、重启服务；点击 X 隐藏到托盘，退出通过托盘菜单并优雅停止子进程保存缓存。所有 DNS/上游/缓存/ECS/日志/调试/完整配置均在网页完成。
 - **默认 127.0.0.1:3000 + 占用自动顺延**：首次启动在 `%LOCALAPPDATA%\NSGoGoGo Home\` 生成 `config.toml`（`panel_listen="127.0.0.1"`、`panel_port=3000`、Windows 路径 `data_dir`/`persist_path`）；启动与应用端口时从目标端口起探测可用 TCP 端口（跳过 DNS 端口），把实际端口写回 `[home].panel_port`（`update_home_panel_toml` 保留注释/其他配置）；网页完整配置编辑器拒绝改 `panel_listen/panel_port`（`panel_managed_by_window`），统一由小窗口管理。开机自启写入当前用户 `HKCU\…\Run`（`reg.exe`，无管理员权限；登录 Windows 后自动启动小窗口）。
 - **Windows 数据面**：`home_dns.rs` 新增可移植阻塞 UDP worker 线程（`recv_from` + `fast_udp_reply_into` 命中直回 / 慢路径 Tokio `handle_udp_to_bytes` 同 socket 回包），Windows 默认启用；Linux 设 `NSGG_PORTABLE_UDP=1` 可强制同路径回归；Linux/OpenWrt 默认仍为共享 socket + `recvmmsg/sendmmsg`。TCP 沿用每连接阻塞线程+wire 快路径。日志通过 `logbuf::LogWriter` 同时写 stdout（Windows 重定向到 `server.log`）与 384 KiB/1500 行内存环，全平台共用。
 - **全平台统一“配置与调试”页（`assets/home.html` + `home_panel.rs`）**：左侧导航新增页面，含统一配置中心横幅（平台徽章/管理地址/Windows 重启服务）、4 个快捷入口（上游/查询日志/更新/账号与外观）、启动与访问（平台、DNS 监听、运行方式、开机自启状态/开关）、运行诊断（版本/架构/运行时长/上游/规则/日志/更新/配置路径，一键复制）、实时日志（刷新/复制）、完整 `config.toml` 编辑器（200 KiB 限制、TOML+业务校验、错误行号、改 dirty 确认、原子写 0600、保存后热重载、`restart_required_fields` 黄色提示）。中英双语、浅色/深色/跟随系统、响应式。
-- **新 API**：`GET/POST /api/config`、`GET /api/logs?lines=N`、`GET/POST /api/system/autostart`、`POST /api/system/restart`（仅 Windows，子进程退出码 75 由启动器重新拉起）；`/api/system` 增 `platform/autostart/panel_managed_by_launcher/config_path`；`/api/update` 增 `platform`。Windows 上 `[update].enabled/auto_install` 强制关闭，`/api/update/{check,apply,settings}` 返回 400 `unsupported`，更新页显示手动替换说明（Linux/OpenWrt 不变）。保持原有会话、CSRF `X-Requested-With`、CSP 与 API 认证。
-- **跨平台补丁**：沿用 0.2.0 跨平台 `write_atomic/replace_file`；`windows-sys 0.61` 仅 `cfg(windows)` 依赖；Release 为 Windows GUI 子系统；`cargo test --locked` **100 passed**，Linux 与 Windows 目标 `clippy -D warnings` 均通过。
+- **新 API**：`GET/POST /api/config`、`GET /api/logs?lines=N`、`GET/POST /api/system/autostart`、`POST /api/system/restart`（仅 Windows，子进程退出码 75 由启动器重新拉起）；`/api/system` 增 `platform/autostart/panel_managed_by_launcher/config_path`；`/api/update` 增 `platform`。Windows 与 Linux/OpenWrt 均可通过网页“更新”页检查并一键更新（Windows 由启动器下载暂存 exe、退出后替换并重启）。保持原有会话、CSRF `X-Requested-With`、CSP 与 API 认证。
+- **跨平台补丁**：沿用 0.2.0 跨平台 `write_atomic/replace_file`；`windows-sys 0.61` 仅 `cfg(windows)` 依赖；Release 为 Windows GUI 子系统；`cargo test --locked` **101 passed**，Linux 与 Windows 目标 `clippy -D warnings` 均通过。
 - **Windows 打包**：新增 `scripts/build-windows.sh`（x86_64-pc-windows-gnu release 构建、`dist/NSGoGoGo-Home-<ver>-windows-x86_64.zip` + `.sha256` + JSON 记录），zip 含 exe、`install-windows.cmd`/`install-windows.ps1`（复制到 `%LOCALAPPDATA%\Programs\NSGoGoGo Home`、建开始菜单快捷方式、启动小窗口，无需管理员）、`README-Windows.txt`、`LICENSE.txt`；文档 `docs/windows.md`、`docs/unified-config-panel.md`。
-- **验证**：Linux API/浏览器/单测/回归；Windows 发布构建在 **Wine 10(amd64)+qemu-x86_64+Xvfb** 实测：首次启动 3000 被占 → 自动 3001；窗口 520×356；`portable_udp=true`；UDP/TCP 53 与网页 API 正常；配置热保存/拒绝改网页端口/非法 TOML；小窗口实际输入 3002 重启生效，再输入被占用的 3000 自动顺延 3001；小窗口与 API 开关开机自启成功；网页 `/api/system/restart` 退出码 75 重启并加载缓存快照。Wine 缺中文字体仅影响截图显示；物理 Windows 真机字体/DPI/防火墙/关机快照未验证（见 `docs/windows.md`）。
+- **验证**：Linux API/浏览器/单测/回归；Windows 发布构建在 **Wine 10(amd64)+qemu-x86_64+Xvfb** 实测：首次启动 3000 被占 → 自动 3001；窗口 580×438；`portable_udp=true`；UDP/TCP 53 与网页 API 正常；配置热保存/拒绝改网页端口/非法 TOML；小窗口实际输入 3002 重启生效，再输入被占用的 3000 自动顺延 3001；小窗口与 API 开关开机自启成功；网页 `/api/system/restart` 退出码 75 重启并加载缓存快照。Wine 缺中文字体仅影响截图显示；物理 Windows 真机字体/DPI/防火墙/关机快照未验证（见 `docs/windows.md`）。
 
 ## 0.2.0 - 2026-12-24
 

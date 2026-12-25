@@ -7,6 +7,7 @@ use std::process::Command;
 fn main() {
     println!("cargo:rerun-if-changed=windows/nsgogogo-home.rc");
     println!("cargo:rerun-if-changed=windows/nsgogogo-home.ico");
+    println!("cargo:rerun-if-changed=windows/nsgogogo-home.manifest");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }

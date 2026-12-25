@@ -1546,13 +1546,6 @@ async fn handle_upstream_test(req: &Req, state: &HomePanelState) -> HttpResponse
 }
 
 async fn handle_update_check(state: &HomePanelState) -> HttpResponse {
-    if cfg!(windows) {
-        return api_error(
-            400,
-            "unsupported",
-            "Windows 版暂不支持网页自动更新，请手动下载新版 Windows 压缩包替换 NSGoGoGo-Home.exe",
-        );
-    }
     match state.update.check_now().await {
         Ok(status) => json_resp(200, &json!({"ok": true, "status": status})),
         Err(err) => api_error(400, "update_check_failed", &err),
@@ -1560,13 +1553,6 @@ async fn handle_update_check(state: &HomePanelState) -> HttpResponse {
 }
 
 async fn handle_update_apply(state: &HomePanelState) -> HttpResponse {
-    if cfg!(windows) {
-        return api_error(
-            400,
-            "unsupported",
-            "Windows 版暂不支持网页自动更新，请手动下载新版 Windows 压缩包替换 NSGoGoGo-Home.exe",
-        );
-    }
     match state.update.apply_now().await {
         Ok((status, updated)) => json_resp(
             200,
@@ -1582,14 +1568,6 @@ async fn handle_update_apply(state: &HomePanelState) -> HttpResponse {
 }
 
 async fn handle_update_settings(req: &Req, state: &HomePanelState) -> HttpResponse {
-    if cfg!(windows) {
-        let _ = (req, state);
-        return api_error(
-            400,
-            "unsupported",
-            "Windows 版暂不支持网页自动更新设置；请手动下载新版 Windows 压缩包更新",
-        );
-    }
     #[derive(Deserialize)]
     struct UpdateSettingsReq {
         enabled: bool,

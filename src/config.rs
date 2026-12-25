@@ -182,13 +182,21 @@ fn default_home_language() -> String {
     "zh-CN".to_string()
 }
 
-/// 自动更新设置。`manifest_url` 为空时仅保留手动检查入口。
+/// 官方 GitHub Release 的最新版本清单地址；配置留空时回退到该地址。
+pub const DEFAULT_UPDATE_MANIFEST_URL: &str =
+    "https://github.com/izyw/NSGoGoGo-Home/releases/latest/download/latest.json";
+
+fn default_update_manifest_url() -> String {
+    DEFAULT_UPDATE_MANIFEST_URL.to_string()
+}
+
+/// 自动更新设置。`manifest_url` 为空时使用官方 GitHub 清单。
 #[derive(Debug, Clone, Deserialize)]
 pub struct UpdateConfig {
     #[serde(default = "default_true")]
     pub enabled: bool,
-    /// 版本清单 JSON 地址（http/https）。
-    #[serde(default)]
+    /// 版本清单 JSON 地址（http/https）；留空使用官方 GitHub Release 清单。
+    #[serde(default = "default_update_manifest_url")]
     pub manifest_url: String,
     #[serde(default = "default_update_interval_hours")]
     pub interval_hours: u64,
@@ -207,7 +215,7 @@ impl Default for UpdateConfig {
     fn default() -> Self {
         Self {
             enabled: true,
-            manifest_url: String::new(),
+            manifest_url: default_update_manifest_url(),
             interval_hours: default_update_interval_hours(),
             auto_install: true,
             binary_path: None,
@@ -1160,16 +1168,8 @@ impl Config {
         if apply_saved_settings {
             crate::home_settings::apply_to_config(&mut cfg)?;
         }
-        #[cfg(windows)]
-        {
-            // Windows 版暂不提供网页/自动更新（发布包为 zip + exe，与 Linux tar.gz 流程不同）。
-            if cfg.update.enabled || cfg.update.auto_install {
-                tracing::warn!(
-                    "Windows 版暂不支持自动更新，已忽略 [update].enabled / auto_install；请手动替换新版 NSGoGoGo-Home.exe"
-                );
-                cfg.update.enabled = false;
-                cfg.update.auto_install = false;
-            }
+        if cfg.update.manifest_url.trim().is_empty() {
+            cfg.update.manifest_url = DEFAULT_UPDATE_MANIFEST_URL.to_string();
         }
         cfg.validate()?;
         Ok(cfg)

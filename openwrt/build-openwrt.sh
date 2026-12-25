@@ -18,7 +18,7 @@ VERSION="$(awk -F'"' '/^version = / { print $2; exit }' Cargo.toml)"
 DIST="$ROOT/dist/openwrt"
 WORK="$DIST/build"
 TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT/target}"
-BASE_URL="${OPENWRT_UPDATE_BASE_URL:-https://your-domain.example/nsgogogo-home/openwrt}"
+BASE_URL="${OPENWRT_UPDATE_BASE_URL:-https://github.com/izyw/NSGoGoGo-Home/releases/download/v${VERSION}}"
 ARM_CROSS="${ARM_CROSS:-/opt/musl-cross/armv7l-linux-musleabihf-cross/bin/armv7l-linux-musleabihf}"
 mkdir -p "$DIST" "$WORK"
 
@@ -100,48 +100,8 @@ for ARCH in "$@"; do
   done
 done
 
-echo "==> 生成 OpenWrt 更新清单 dist/openwrt/latest.json"
-OPENWRT_UPDATE_BASE_URL="$BASE_URL" VERSION="$VERSION" ROOT="$ROOT" python3 - <<'PY'
-import hashlib, json, os, re, tarfile
-from datetime import datetime, timezone
-from pathlib import Path
-root = Path(os.environ["ROOT"]); dist = root / "dist/openwrt"
-version = os.environ["VERSION"]; base = os.environ["OPENWRT_UPDATE_BASE_URL"].rstrip("/")
-notes = ""
-cl = root / "CHANGELOG.md"
-if cl.exists():
-    m = re.search(rf"^## {re.escape(version)}\b.*?$\n(.*?)(?=^## |\Z)", cl.read_text(encoding="utf-8"), re.M | re.S)
-    if m:
-        notes = m.group(1).strip()
-        notes = re.sub(r"`([^`]*)`", r"\1", notes).replace("**", "")
-        notes = re.sub(r"^- ", "• ", notes, flags=re.M)
-platforms = {}
-for arch in ("x86_64", "aarch64", "armv7"):
-    name = f"NSGoGoGo-Home-{version}-openwrt-{arch}"
-    tar = dist / f"{name}.tar.gz"
-    if not tar.exists():
-        continue
-    data = tar.read_bytes()
-    with tarfile.open(tar, "r:gz") as tf:
-        bsha = hashlib.sha256(tf.extractfile(f"{name}/NSGoGoGo-Home").read()).hexdigest()
-    platforms[arch] = {
-        "url": f"{base}/{name}.tar.gz",
-        "sha256": hashlib.sha256(data).hexdigest(),
-        "tarball_bytes": len(data),
-        "binary_sha256": bsha,
-        "binary_path": f"{name}/NSGoGoGo-Home",
-    }
-if not platforms:
-    raise SystemExit("没有可用的 OpenWrt 发布包")
-manifest = {
-    "version": version,
-    "built_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-    "notes": notes,
-    "platforms": platforms,
-}
-(dist / "latest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-print(f"已写入 {dist / 'latest.json'}（架构: {', '.join(platforms)}）")
-PY
+echo "==> 生成统一更新清单 dist/latest.json"
+RELEASE_BASE_URL="$BASE_URL" python3 "$ROOT/scripts/update-manifest.py"
 
 # 汇总校验
 (cd "$DIST" && find . -maxdepth 1 -type f \( -name '*.tar.gz' -o -name '*.ipk' \) -printf '%f\n' | sort | xargs sha256sum > sha256sums.txt)

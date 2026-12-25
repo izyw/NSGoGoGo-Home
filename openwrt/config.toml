@@ -78,10 +78,10 @@ max_candidates = 8
 
 [update]
 # OpenWrt 下可使用 OpenWrt 专属更新清单（openwrt/build-openwrt.sh 生成 dist/openwrt/latest.json）。
-# 默认关闭自动安装，避免与 opkg 包管理及 flash 空间冲突；可在面板「更新」页配置清单地址后手动检查/更新，
+# 默认使用 GitHub Releases 官方清单并关闭自动安装，避免与 opkg 包管理及 flash 空间冲突；可在面板「更新」页手动检查/更新，
 # 或显式开启 auto_install = true。替换目标为当前可执行文件（/usr/bin/nsgogogo-home）。
 enabled = true
-manifest_url = ""
+manifest_url = "https://github.com/izyw/NSGoGoGo-Home/releases/latest/download/latest.json"
 auto_install = false
 interval_hours = 24
 restart = true
