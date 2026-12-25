@@ -889,6 +889,12 @@ async fn handle_change_password(
 
 fn handle_overview(state: &HomePanelState) -> HttpResponse {
     let metrics = state.resolver.metrics.snapshot();
+    let lan_addresses = local_addresses();
+    let (local_clients, lan_clients) = split_client_dns_addresses(
+        &state.info.listen,
+        crate::autostart::platform(),
+        lan_addresses.clone(),
+    );
     let latency = state.resolver.metrics.request_latency.snapshot();
     let upstream_stats = state.resolver.pool.load_full().stats();
     let settings =
@@ -970,7 +976,11 @@ fn handle_overview(state: &HomePanelState) -> HttpResponse {
             "dns": {
                 "listen": state.info.listen,
                 "port": state.info.dns_port,
-                "addresses": local_addresses(),
+                "addresses": lan_addresses,
+                "client_addresses": {
+                    "local": local_clients,
+                    "lan": lan_clients,
+                },
             },
         }),
     )
@@ -1883,6 +1893,70 @@ fn handle_logs(req: &Req) -> HttpResponse {
     )
 }
 
+/// 面板概览中的 DNS 客户端地址：优先列出本机可用地址（通常 127.0.0.1），
+/// 再列出供其他设备使用的局域网地址；OpenWrt 由 dnsmasq 在局域网侧监听 53，
+/// 因此保持只列路由器局域网地址。
+pub fn split_client_dns_addresses(
+    listen: &str,
+    platform: &str,
+    lan_addresses: Vec<String>,
+) -> (Vec<String>, Vec<String>) {
+    fn dedup(items: Vec<String>) -> Vec<String> {
+        let mut out = Vec::new();
+        for item in items {
+            if !item.is_empty() && !out.contains(&item) {
+                out.push(item);
+            }
+        }
+        out
+    }
+    let lan_addresses: Vec<String> = lan_addresses
+        .into_iter()
+        .filter(|addr| addr != "127.0.0.1" && addr != "::1")
+        .collect();
+    if platform == "openwrt" {
+        return (Vec::new(), dedup(lan_addresses));
+    }
+    let listen = listen.trim();
+    let bind = listen.split('%').next().unwrap_or(listen);
+    let bind = bind
+        .strip_prefix('[')
+        .and_then(|value| value.strip_suffix(']'))
+        .unwrap_or(bind)
+        .to_ascii_lowercase();
+    let mut local = Vec::new();
+    let mut others = Vec::new();
+    match bind.as_str() {
+        "" | "*" | "0.0.0.0" => {
+            local.push("127.0.0.1".to_string());
+            others = lan_addresses;
+        }
+        "::" => {
+            local.push("::1".to_string());
+            others = lan_addresses;
+        }
+        "localhost" => local.push("127.0.0.1".to_string()),
+        _ => match bind.parse::<IpAddr>() {
+            Ok(ip) if ip.is_loopback() => local.push(ip.to_string()),
+            Ok(ip) if ip.is_unspecified() => {
+                local.push(if ip.is_ipv4() { "127.0.0.1" } else { "::1" }.to_string());
+                others = lan_addresses;
+            }
+            Ok(ip) => others.push(ip.to_string()),
+            Err(_) => {
+                local.push("127.0.0.1".to_string());
+                others = lan_addresses;
+            }
+        },
+    }
+    let local = dedup(local);
+    let others = dedup(others)
+        .into_iter()
+        .filter(|addr| !local.contains(addr))
+        .collect();
+    (local, others)
+}
+
 /// 列出本机非回环地址，供面板提示局域网设备应填写的 DNS 地址。
 pub fn local_addresses() -> Vec<String> {
     let mut out = Vec::new();
@@ -1951,5 +2025,29 @@ mod tests {
         assert_eq!(percent_decode("baidu.com"), "baidu.com");
         assert_eq!(percent_decode("a%2Bb+c"), "a+b c");
         assert_eq!(percent_decode("%E4%B8%AD%E6%96%87"), "中文");
+    }
+
+    #[test]
+    fn client_dns_addresses_prefers_local_loopback_then_lan() {
+        let lan = vec!["192.168.1.17".to_string(), "fe80::1".to_string()];
+        let (local, others) = split_client_dns_addresses("0.0.0.0", "windows", lan.clone());
+        assert_eq!(local, vec!["127.0.0.1"]);
+        assert_eq!(others, lan);
+
+        let (local, others) = split_client_dns_addresses("::", "linux", lan.clone());
+        assert_eq!(local, vec!["::1"]);
+        assert_eq!(others, lan);
+
+        let (local, others) = split_client_dns_addresses("127.0.0.1", "windows", lan.clone());
+        assert_eq!(local, vec!["127.0.0.1"]);
+        assert!(others.is_empty());
+
+        let (local, others) = split_client_dns_addresses("127.0.0.1", "openwrt", lan.clone());
+        assert!(local.is_empty());
+        assert_eq!(others, lan);
+
+        let (local, others) = split_client_dns_addresses("192.168.1.17", "linux", lan);
+        assert!(local.is_empty());
+        assert_eq!(others, vec!["192.168.1.17"]);
     }
 }

@@ -166,7 +166,9 @@ html[data-theme="dark"] .btn-primary{background:linear-gradient(135deg,#3b82f6,#
 .lan-card .lan-info{min-width:220px;flex:1}
 .lan-card .lan-info strong{display:block;font-size:14px}
 .lan-card .lan-info span{font-size:12.5px;color:var(--muted)}
-.lan-ips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lan-ips{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.ip-group{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
+.ip-label{font-size:11.5px;font-weight:600;color:var(--muted);white-space:nowrap}
 .ip-pill{display:inline-flex;align-items:center;gap:7px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--border));background:var(--surface);color:var(--accent);font-family:var(--mono);font-size:13px;font-weight:600;padding:7px 11px;border-radius:10px;box-shadow:0 4px 12px -8px rgba(37,99,235,.5)}
 .ip-pill:hover{background:var(--accent-soft)}
 .ip-pill svg{width:14px;height:14px}
@@ -1005,8 +1007,9 @@ const I18N = {
     view_update:"查看更新", update_available_banner:"发现新版本 {version}，当前版本 {current}。",
     stat_queries:"总查询量", stat_qps:"当前 QPS", stat_hit:"缓存命中率", stat_latency:"平均响应延迟",
     stat_queries_sub:"自服务启动以来累计", stat_qps_sub:"最近一个采样周期", stat_hit_sub:"缓存命中 / 查询总数", stat_latency_sub:"累计平均 · P95 {p95}",
-    lan_title:"把设备的 DNS 设置为以下地址", lan_sub:"设备把 DNS 指向本机后，普通 DNS 查询会通过加密上游解析（DoH / DoH3 / DoT / DoQ）。",
-    lan_copy:"点击复制", lan_copied:"已复制", lan_none:"未检测到局域网 IP，请手动填写本机 IP",
+    lan_title:"把设备的 DNS 设置为以下地址", lan_sub:"本机优先使用 127.0.0.1 或本机地址；手机、电视等其他设备使用下方局域网地址。普通 DNS 查询会通过加密上游解析（DoH / DoH3 / DoT / DoQ）。",
+    lan_copy:"点击复制", lan_copied:"已复制", lan_none:"未检测到可用地址，请手动填写本机或局域网 IP",
+    lan_local:"本机", lan_others:"其他设备",
     lan_listen:"监听", lan_rule:"规则", lan_rule_val:"国内 {n} 条后缀", lan_upstreams:"上游", lan_upstreams_val:"国内 {d} · 国外 {f}",
     lan_ecs:"ECS", lan_ecs_on:"开启", lan_ecs_off:"关闭", lan_cache:"缓存", lan_cache_val:"命中率 {p}",
     chart_qps:"查询速率（近 60 分钟）", chart_qps_unit:"QPS", chart_hit:"缓存命中率", chart_hit_unit:"命中率",
@@ -1109,8 +1112,9 @@ const I18N = {
     view_update:"View update", update_available_banner:"Version {version} is available (current {current}).",
     stat_queries:"Total queries", stat_qps:"Current QPS", stat_hit:"Cache hit rate", stat_latency:"Avg response latency",
     stat_queries_sub:"Since service start", stat_qps_sub:"Last sampling interval", stat_hit_sub:"Cache hits / all lookups", stat_latency_sub:"Cumulative avg · P95 {p95}",
-    lan_title:"Set your devices' DNS to one of these addresses", lan_sub:"Once a device uses this box as DNS, plain DNS queries are resolved through encrypted upstreams (DoH / DoH3 / DoT / DoQ).",
-    lan_copy:"Click to copy", lan_copied:"Copied", lan_none:"No LAN IP detected — enter this machine's IP manually",
+    lan_title:"Set your devices' DNS to one of these addresses", lan_sub:"Prefer 127.0.0.1 (or this device's own address) on this machine; use the LAN address below for phones, TVs and other devices. Plain DNS queries go through encrypted upstreams (DoH / DoH3 / DoT / DoQ).",
+    lan_copy:"Click to copy", lan_copied:"Copied", lan_none:"No usable address detected — enter this device's or LAN IP manually",
+    lan_local:"This device", lan_others:"Other devices",
     lan_listen:"Listen", lan_rule:"Rules", lan_rule_val:"{n} domestic suffixes", lan_upstreams:"Upstreams", lan_upstreams_val:"{d} domestic · {f} foreign",
     lan_ecs:"ECS", lan_ecs_on:"On", lan_ecs_off:"Off", lan_cache:"Cache", lan_cache_val:"hit rate {p}",
     chart_qps:"Query rate (last 60 min)", chart_qps_unit:"QPS", chart_hit:"Cache hit rate", chart_hit_unit:"Hit rate",
@@ -1444,13 +1448,21 @@ function renderDashboard() {
   ).join("");
 
   // LAN card
-  const addrs = (ov.dns.addresses || []).filter(a => a && a !== "127.0.0.1" && a !== "::1");
+  const ca = ov.dns.client_addresses || {};
+  const localAddrs = (ca.local || []).filter(Boolean);
+  const otherAddrs = ca.lan
+    ? (ca.lan || []).filter(Boolean)
+    : (ov.dns.addresses || []).filter(a => a && a !== "127.0.0.1" && a !== "::1");
   const dCount = (ov.upstreams || []).filter(u => u.group === "domestic").length;
   const fCount = (ov.upstreams || []).filter(u => u.group === "foreign").length;
   const anyEcs = (ov.upstreams || []).some(u => u.ecs);
   const listenText = ov.dns.listen + ":" + ov.dns.port + " · UDP/TCP";
-  const ipHtml = addrs.length
-    ? addrs.map(ip => '<button type="button" class="ip-pill" data-copy="' + esc(ip) + '" title="' + esc(t("lan_copy")) + '">' + esc(ip) + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button>').join("")
+  const ipPill = ip => '<button type="button" class="ip-pill" data-copy="' + esc(ip) + '" title="' + esc(t("lan_copy")) + '">' + esc(ip) + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button>';
+  const ipGroup = (labelKey, addrs) => addrs.length
+    ? '<span class="ip-group"><span class="ip-label">' + esc(t(labelKey)) + '</span>' + addrs.map(ipPill).join("") + '</span>'
+    : '';
+  const ipHtml = (localAddrs.length || otherAddrs.length)
+    ? ipGroup("lan_local", localAddrs) + ipGroup("lan_others", otherAddrs)
     : '<span class="muted small">' + esc(t("lan_none")) + '</span>';
   $("#lanCard").innerHTML =
     '<div class="lan-ico"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7"/><path d="M5 10v9h14v-9"/><path d="M9.5 19v-5h5v5"/></svg></div>' +
