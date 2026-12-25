@@ -1,5 +1,9 @@
 # NSGoGoGo Home 更新日志
 
+## 一键在线安装 - 2026-12-25
+
+- 新增 `scripts/install-online.sh`（Linux）与 `openwrt/install-online.sh`（OpenWrt）：自动识别架构、从 GitHub Release 下载最新发布包、校验 SHA-256 并调用安装流程；Linux 透传安装参数，OpenWrt 优先 opkg/ipk、无匹配 ipk 时回退通用 tar.gz，保留已有配置与数据。
+
 ## 许可证变更 - 2026-12-25
 
 - 项目原创代码、文档与基准数据切换为 **MIT + NO CLAUDE License (MITNC-1.0)**，见 `LICENSE`；`NC = No Claude`（不是“非商业限制”），商业使用仍允许，但排除 Anthropic, PBC 及其关联方与 Claude / Claude Code 等（第 2 节）。`Cargo.toml` 改为 `license-file = "LICENSE"`，OpenWrt 包元数据同步更新。

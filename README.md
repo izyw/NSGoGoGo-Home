@@ -154,7 +154,34 @@ NSGoGoGo Home 运行在局域网里的一台常开设备（软路由、NAS、树
 
 > 发布包下载与 SHA-256 校验文件见 [GitHub Releases](https://github.com/izyw/NSGoGoGo-Home/releases)。
 
-### 方式一：发布包安装（推荐）
+### 方式一：一键在线安装（推荐）
+
+**Linux（x86_64 / aarch64）**：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/izyw/NSGoGoGo-Home/main/scripts/install-online.sh | sudo bash
+```
+
+自定义端口时可透传安装参数，例如：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/izyw/NSGoGoGo-Home/main/scripts/install-online.sh | \
+  sudo bash -s -- --dns-port 5353 --panel-port 8080
+```
+
+> 若服务器只有 `wget`，把 `curl -fsSL` 换成 `wget -qO-` 即可。
+
+**OpenWrt（x86_64 / aarch64 / armv7）**：
+
+```sh
+wget -qO- https://raw.githubusercontent.com/izyw/NSGoGoGo-Home/main/openwrt/install-online.sh | sh
+```
+
+> 若 `wget` 不可用，可把 `wget -qO-` 换成 `curl -fsSL` 或 `uclient-fetch -qO-`。
+
+一键脚本会自动识别架构、下载最新发布包并校验 SHA-256；Linux 随后执行发布包内安装脚本，OpenWrt 会自动优先使用 opkg 安装 ipk（无 opkg 或架构不匹配时使用通用 tar.gz），保留已有配置与数据。
+
+### 方式二：手动下载发布包安装
 
 ```bash
 # 按 CPU 架构选择：x86_64 或 aarch64
@@ -196,7 +223,7 @@ sudo systemctl restart systemd-resolved
 
 > 确保系统防火墙放行 `53/udp` 与 `53/tcp`（局域网侧）以及 `8080/tcp`（面板侧，仅建议局域网可访问）。
 
-### 方式二：源码构建 / 开发运行
+### 方式三：源码构建 / 开发运行
 
 ```bash
 cargo build --release
@@ -299,6 +326,7 @@ Windows 版没有传统软件主界面，只有一个**小型启动窗口** + �
 
 同一内核另有 OpenWrt 专用打包（x86_64 / aarch64 / armv7），见 [`openwrt/README.openwrt.md`](openwrt/README.openwrt.md)：
 
+- 一键在线安装：`wget -qO- https://raw.githubusercontent.com/izyw/NSGoGoGo-Home/main/openwrt/install-online.sh | sh`（自动识别架构并保留已有配置）；
 - 安装包：`dist/openwrt/nsgogogo-home_<版本>-1_<OpenWrt架构>.ipk`（opkg）与 `NSGoGoGo-Home-<版本>-openwrt-<arch>.tar.gz`（apk 版 OpenWrt 25+ / 手动安装）；
 - 集成方式：dnsmasq 继续监听 LAN 53 并负责 DHCP/本地域名，把上游查询转发到 `127.0.0.1:5335`；`nsgogogo-home-setup apply` 自动备份并配置 dnsmasq，卸载时恢复；
 - 真实客户端 IP：dnsmasq `add-subnet=32,128` 附带完整 ECS，程序在 `home.trust_ecs_client=true` 且来源为回环时还原真实客户端 IP，用于 ACL/限速/查询日志；
@@ -346,6 +374,7 @@ NSGoGoGo-Home/
 ├── rules/domestic-domains.txt   # 国内域名后缀表（同时编译进二进制作为默认）
 ├── scripts/
 │   ├── install.sh               # 发布包安装脚本（二进制/systemd/配置）
+│   ├── install-online.sh        # Linux 一键在线安装脚本
 │   ├── build-release.sh         # 双架构静态 musl 打包
 │   ├── build-windows.sh         # Windows x64 打包（zip + sha256 + JSON）
 │   └── release-next.sh          # 升版本 + 测试 + clippy + 打包

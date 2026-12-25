@@ -51,7 +51,25 @@ DoH / DoH3 / DoT / DoQ 加密上游（固定 bootstrap IP）
 
 ## 安装
 
-### 方式一：`.ipk`（OpenWrt 23.05 / 24.10 等使用 opkg 的版本，推荐）
+### 方式一：一键在线安装（推荐）
+
+在路由器 SSH 中执行：
+
+```sh
+wget -qO- https://raw.githubusercontent.com/izyw/NSGoGoGo-Home/main/openwrt/install-online.sh | sh
+```
+
+若 `wget` 不可用，可把 `wget -qO-` 换成 `curl -fsSL` 或 `uclient-fetch -qO-`（URL 不变）。
+
+脚本会自动识别架构（`x86_64` / `aarch64` / `armv7`；不支持 MIPS/MIPSel），下载最新发布包并校验 SHA-256：
+
+- 检测到 `opkg` 且架构有对应 ipk 时，自动通过 `opkg install` 安装（同版本已安装时自动尝试 `--force-reinstall`）；
+- OpenWrt 25+（apk）或无对应 ipk 时，使用通用 `tar.gz` 安装脚本；
+- 保留已有 `/etc/nsgogogo-home/config.toml`、账号与数据；完成后自动配置 dnsmasq 转发并启动服务。
+
+可选：`... | sh -s -- --tar-only` 强制使用通用 tar.gz；`... | sh -s -- --help` 查看脚本说明。
+
+### 方式二：`.ipk`（OpenWrt 23.05 / 24.10 等使用 opkg 的版本）
 
 在构建产物 `dist/openwrt/` 中选择与路由器架构匹配的 ipk（用 `cat /etc/openwrt_release` 或
 `opkg print-architecture` 查看架构，如 `aarch64_cortex-a53`）：
@@ -80,7 +98,7 @@ opkg remove nsgogogo-home
 > 卸载时恢复备份的 `/etc/config/dhcp` 与 `/etc/dnsmasq.conf`，并重启 dnsmasq。
 > 若你之后手动改过 DNS 相关配置，卸载前请先自行确认是否还需要恢复备份（备份目录 `/etc/nsgogogo-home/backup/`）。
 
-### 方式二：通用 tar.gz（OpenWrt 25+ 使用 apk 的新版本，或手动安装）
+### 方式三：通用 tar.gz（OpenWrt 25+ 使用 apk 的新版本，或手动安装）
 
 ```sh
 tar xzf NSGoGoGo-Home-0.1.1-openwrt-aarch64.tar.gz
@@ -91,7 +109,7 @@ cd NSGoGoGo-Home-0.1.1-openwrt-aarch64
 同样会自动安装到 `/usr/bin/nsgogogo-home`、`/etc/init.d/nsgogogo-home`、`/usr/bin/nsgogogo-home-setup`，
 写入默认配置（已有配置则保留）并执行 dnsmasq 集成。卸载：`./install-openwrt.sh --uninstall`。
 
-### 方式三：手动配置 dnsmasq（排错/自定义用）
+### 方式四：手动配置 dnsmasq（排错/自定义用）
 
 如果自动集成未生效，可手动执行：
 
