@@ -1,5 +1,7 @@
 # NSGoGoGo Home 0.1.1 与 AdGuard Home v1.0.3 全面对比
 
+> 历史文档：本文为 0.1.1 轮次记录，当时项目采用 MIT；当前许可为 MITNC-1.0，当前性能见 [`performance-0.2.1.md`](performance-0.2.1.md)。
+
 - 对比日期：2026-12-23
 - 对比对象：
   - **NSGoGoGo Home 0.1.1**（Rust，MIT，独立于 NSGoGoGo 的独立产品）

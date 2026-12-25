@@ -111,7 +111,7 @@ Version: {args.version}-1
 Depends: 
 Source: nsgogogo-home
 SourceName: nsgogogo-home
-License: MIT
+License: MIT + NO CLAUDE License (MITNC-1.0)
 Section: net
 SourceDateEpoch: {mtime}
 Maintainer: NSGoGoGo Home maintainers

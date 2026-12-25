@@ -1,5 +1,10 @@
 # NSGoGoGo Home 更新日志
 
+## 许可证变更 - 2026-12-25
+
+- 项目原创代码、文档与基准数据切换为 **MIT + NO CLAUDE License (MITNC-1.0)**，见 `LICENSE`；`NC = No Claude`（不是“非商业限制”），商业使用仍允许，但排除 Anthropic, PBC 及其关联方与 Claude / Claude Code 等（第 2 节）。`Cargo.toml` 改为 `license-file = "LICENSE"`，OpenWrt 包元数据同步更新。
+- 第三方 `vendor/` 组件保留各自 MIT/Apache-2.0 许可；在此前发布的 0.2.1 快照仍按发布时的 MIT 许可。
+
 ## 0.2.1 - 2026-12-25
 
 新增 **Windows x64 版**（桌面小型启动窗口 + 全网页配置），并把“配置与调试”做成所有版本共用的统一网页面板（OpenWrt 重打包后同样生效）。
