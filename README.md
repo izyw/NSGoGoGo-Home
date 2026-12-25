@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/tests-100%20passed-brightgreen.svg" alt="100 tests passed">
 </p>
 
-面向家庭与小型局域网的**独立**加密 DNS 转发网关：局域网设备把 DNS 指向本机（UDP/TCP 53），
+面向家庭与小型局域网的**加密 DNS** 转发网关：局域网设备把 DNS 指向本机（UDP/TCP 53），
 本机按国内 / 国外域名分流，将查询通过 **DoH / DoH3 / DoT / DoQ** 加密转发到你设置的上游，
 并提供带账号登录、中英文切换、查询统计、查询日志和自动更新的可视化管理面板。
 
@@ -26,8 +26,8 @@
 
 > **0.2.1 五方实测速览（2026-12-25，4 vCPU ARM64 回环、缓存命中，UDP/TCP q1000）**：NSGoGoGo Home **280,246 / 238,646 QPS（均 0 丢包）**；Unbound 1.26.3 254,179 / 235,837；SmartDNS 48.5 82,737※ / 78,044；MosDNS 5.3.4 108,232※ / 140,514；AdGuard Home v1.0.3 38,500※ / 42,469。**※ UDP q1000 饱和丢包**，详见下文「性能实测（0.2.1，五方同轮）」。
 
-> **独立软件说明**：NSGoGoGo Home 是与 NSGoGoGo 并行的独立项目与独立软件 —— 独立目录、独立二进制名、
-> 独立配置/数据目录、独立 systemd 服务与独立发布包；不内置在 NSGoGoGo 中，也不依赖 NSGoGoGo 运行。
+> **软件说明**：NSGoGoGo Home 是与 NSGoGoGo 并行的项目与软件 —— 目录、二进制名、
+配置/数据目录、 systemd 服务与发布包；不内置在 NSGoGoGo 中，也不依赖 NSGoGoGo 运行。
 > 它复用了 NSGoGoGo 已验证的高性能解析内核（上游池、缓存、域名分流、ECS、隐私与统计组件），
 > 并按家庭网关的产品形态重构了入口（LAN 明文 53 → 加密上游）、认证与管理面板。
 
@@ -76,7 +76,7 @@ NSGoGoGo Home 运行在局域网里的一台常开设备（软路由、NAS、树
 | 最快 IP 选路（可选） | `[fastest_ip] enabled=true`：对上游返回的多个 A/AAAA 并发 TCP 建连测速，最先连通的 IP 移到首位（reorder），其余候选保留；默认关闭（实测见 `docs/feature-evaluation-fastest-ip-lazy-cache.md`） |
 | 热重载 | 配置、`home-settings.json`、ACL allow_file、域名规则文件约 3 秒自动检测；面板保存立即触发；`SIGHUP` 立即重载；监听/端口/面板账号等启动项需重启 |
 | 跨架构 | x86_64 / aarch64 静态 musl 发布包，不依赖目标机 glibc；另提供 OpenWrt 版（`.ipk` / tar.gz，支持 x86_64、aarch64、armv7） |
-| OpenWrt 集成 | 独立 `openwrt/` 打包：procd 服务、dnsmasq 自动转发与还原、真实客户端 IP 还原（`add-subnet` ECS）、OpenWrt 默认配置；详见 [`openwrt/README.openwrt.md`](openwrt/README.openwrt.md) |
+| OpenWrt 集成 |  `openwrt/` 打包：procd 服务、dnsmasq 自动转发与还原、真实客户端 IP 还原（`add-subnet` ECS）、OpenWrt 默认配置；详见 [`openwrt/README.openwrt.md`](openwrt/README.openwrt.md) |
 | Windows 版 | 单 exe：默认打开 520×356 Win32 小型启动窗口（状态、网页地址/打开网页、网页端口默认 `127.0.0.1:3000` 占用自动顺延、开机自启开关、重启服务）；后台无窗口子进程跑 DNS/面板；端口与自启在小窗口，其余全部在网页配置；详见 [`docs/windows.md`](docs/windows.md) |
 | 配置与调试（全平台统一） | 所有版本共用网页“配置与调试”页：平台/入口、4 个快捷入口、启动与访问、运行诊断、实时日志（内存环）、完整 `config.toml` 在线校验/保存/热重载/重启提示；Windows 显示开机自启开关与重启服务；详见 [`docs/unified-config-panel.md`](docs/unified-config-panel.md) |
 
@@ -357,7 +357,7 @@ Windows 版没有传统软件主界面，只有一个**小型启动窗口** + �
 
 ```
 NSGoGoGo-Home/
-├── Cargo.toml / Cargo.lock      # 独立 crate：nsgogogo-home，二进制 NSGoGoGo-Home
+├── Cargo.toml / Cargo.lock      #  crate：nsgogogo-home，二进制 NSGoGoGo-Home
 ├── src/
 │   ├── main.rs                  # 启动：明文 DNS 入口 + 面板 + 热重载编排
 │   ├── home_dns.rs              # 局域网 UDP/TCP 53：共享阻塞 UDP + 每连接阻塞 TCP 线程，慢路径回 hickory
@@ -383,7 +383,7 @@ NSGoGoGo-Home/
 └── vendor/                      # hickory 本地最小补丁（DoH3 并发/HTTP 错误处理）
 ```
 
-**独立性与复用**：NSGoGoGo Home 项目内包含所需的解析内核源码（非路径依赖 NSGoGoGo），可单独构建、发布、安装与升级；
+**复用**：NSGoGoGo Home 项目内包含所需的解析内核源码（非路径依赖 NSGoGoGo），可单独构建、发布、安装与升级；
 NSGoGoGo 项目的改动不会自动进入 NSGoGoGo Home，反之亦然。二者的版本号、配置文件、端口与发布物互不共享。
 
 ### 数据流
