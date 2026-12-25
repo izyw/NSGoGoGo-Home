@@ -1,5 +1,16 @@
 # NSGoGoGo Home
 
+<p align="center">
+  <img src="assets/logo.svg" width="96" alt="NSGoGoGo Home 标志">
+</p>
+<p align="center">
+  <a href="https://github.com/izyw/NSGoGoGo-Home/releases/latest"><img src="https://img.shields.io/github/v/release/izyw/NSGoGoGo-Home?label=release" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT">
+  <img src="https://img.shields.io/badge/Rust-1.88%2B-orange.svg" alt="Rust 1.88+">
+  <img src="https://img.shields.io/badge/platform-Linux%20%7C%20OpenWrt%20%7C%20Windows-lightgrey.svg" alt="Linux / OpenWrt / Windows">
+  <img src="https://img.shields.io/badge/tests-100%20passed-brightgreen.svg" alt="100 tests passed">
+</p>
+
 面向家庭与小型局域网的**独立**加密 DNS 转发网关：局域网设备把 DNS 指向本机（UDP/TCP 53），
 本机按国内 / 国外域名分流，将查询通过 **DoH / DoH3 / DoT / DoQ** 加密转发到你设置的上游，
 并提供带账号登录、中英文切换、查询统计、查询日志和自动更新的可视化管理面板。
@@ -10,7 +21,10 @@
 - 数据目录：`/var/lib/nsgogogo-home`
 - 默认面板：Linux/OpenWrt `http://<本机IP>:8080`；Windows `http://127.0.0.1:3000`（占用自动顺延），默认账号 `admin` / `admin`
 - Windows x64：`NSGoGoGo-Home.exe`（小型启动窗口 + 全网页管理；`%LOCALAPPDATA%\NSGoGoGo Home\config.toml`）
+- 发布包：Linux x86_64/aarch64 静态 tar.gz、Windows x64 zip、OpenWrt x86_64/aarch64/armv7 ipk 与 tar.gz
 - 许可：MIT
+
+> **0.2.1 性能速览（4 vCPU ARM64 回环、缓存命中）**：UDP **285,393 QPS**、TCP **243,294 QPS**，同轮 Unbound 1.26.3 4 线程（4 MiB 接收缓冲）为 251,355 / 229,528 QPS，全程 0 丢包。详见下文「性能实测（0.2.1）」。
 
 > **独立软件说明**：NSGoGoGo Home 是与 NSGoGoGo 并行的独立项目与独立软件 —— 独立目录、独立二进制名、
 > 独立配置/数据目录、独立 systemd 服务与独立发布包；不内置在 NSGoGoGo 中，也不依赖 NSGoGoGo 运行。
@@ -66,22 +80,54 @@ NSGoGoGo Home 运行在局域网里的一台常开设备（软路由、NAS、树
 | Windows 版 | 单 exe：默认打开 520×356 Win32 小型启动窗口（状态、网页地址/打开网页、网页端口默认 `127.0.0.1:3000` 占用自动顺延、开机自启开关、重启服务）；后台无窗口子进程跑 DNS/面板；端口与自启在小窗口，其余全部在网页配置；详见 [`docs/windows.md`](docs/windows.md) |
 | 配置与调试（全平台统一） | 所有版本共用网页“配置与调试”页：平台/入口、4 个快捷入口、启动与访问、运行诊断、实时日志（内存环）、完整 `config.toml` 在线校验/保存/热重载/重启提示；Windows 显示开机自启开关与重启服务；详见 [`docs/unified-config-panel.md`](docs/unified-config-panel.md) |
 
-### 与 AdGuard Home 的定位对照（0.1.1）
+## 性能实测（0.2.1）
 
-| 能力 | NSGoGoGo Home 0.1.1 |
-| --- | --- |
-| 局域网 53 入口 → 加密上游 | ✅ UDP/TCP 53 → DoH/DoH3/DoT/DoQ |
-| 国内外上游分开设置 | ✅ 国内 / 国外两组，自由增删改，内置国内后缀分流 |
-| 可视化面板 + 账号密码登录 | ✅ 默认 `admin` / `admin`，可改密 |
-| 中英文切换 | ✅ 登录页 + 面板 |
-| 自动更新 | ✅ 清单检查、自动/手动安装、校验与重启 |
-| 统计 / 分析 / 查询日志 | ✅ 概览图表、Top 排行、内存查询日志、CSV 导出 |
-| 广告/跟踪过滤、DNS rewrites、DHCP 服务器、面板 HTTPS | ❌ 未包含（本版本聚焦加密转发、分流、上游管理与可观测性） |
-| 局域网侧 DoH/DoT 服务端 | ❌ 面向普通设备的 53 入口；加密客户端可直接使用上游协议 |
-| 持久化查询日志文件 | ❌ 内存环形缓冲（重启清空），支持 CSV 导出 |
+> **统一口径**：4 vCPU ARM64（Neoverse-N1 @ 2.0 GHz）/ 24 GiB / Debian 13 / Linux 6.12，本机回环；`dnsperf 2.14.0` 客户端与服务端共享同一 4 vCPU。查询集为 19 个 TTL ≥ 120 s 域名，预热后 **100% 缓存命中**。Home 开启查询日志（内存 2000 条）+ 统计 + ECS，`edns_padding=false`，缓存 10 万条 / 64 MB；上游为 `1.1.1.1`（Home 走 DoH，Unbound 走 DoT）。**以下为合成热缓存上限，不代表公网冷查询或真实流量承诺。**
 
-> 说明：NSGoGoGo Home 的“转发”是由受信任的加密上游完成递归与 DNSSEC 校验，本程序负责入口、分流、
-> 缓存、ECS、加密出站与管理面板；它不运行明文 53 递归解析。
+### 本轮实测：Home 0.2.1 vs Unbound 1.26.3（4 线程、4 MiB 接收缓冲）
+
+| 场景（dnsperf） | **Home 0.2.1**（QPS / 平均延迟） | Unbound 4 线程（QPS / 平均延迟） | QPS 提升 | 平均延迟变化 |
+| --- | ---: | ---: | ---: | ---: |
+| UDP `q100 -c50 -T2 -l5` | **246,373 / 0.174 ms** | 195,375 / 0.287 ms | **+26.1%** | **-39.4%** |
+| UDP `q1000 -c50 -T2 -l6` | **285,393 / 1.315 ms** | 251,355 / 2.319 ms | **+13.5%** | **-43.3%** |
+| TCP `q20 -c20 -T2 -l6` | **104,738 / 0.086 ms** | 79,403 / 0.183 ms | **+31.9%** | **-52.7%** |
+| TCP `q200 -c20 -T2 -l6` | **203,675 / 0.324 ms** | 169,007 / 0.797 ms | **+20.5%** | **-59.4%** |
+| TCP `q1000 -c20 -T2 -l6` | **243,294 / 0.939 ms** | 229,528 / 3.267 ms | **+6.0%** | **-71.3%** |
+
+- **0 丢包**：Home 全部轮次 `lost=0`、`UdpRcvbufErrors=0`；Unbound 4 MiB 接收缓冲对照同样 0 丢包。Unbound **默认 212 KiB** 接收缓冲的 UDP q1000 为 210,398 QPS / 0.529 ms，但 3 轮合计丢 **4,828 包**（`Udp.RcvbufErrors` 同步增加）；其“更低平均延迟”包含超时未计样本，不能与 0 丢包结果直接比较。
+- **内存与 CPU**：Home 压测 RSS 约 **43 MB（UDP）/ 60–62 MB（TCP）**，Unbound 约 32 MB；Home 多出的内存用于内置查询日志、统计、ECS 与面板。
+- **同机历史对照（非本轮重测，仅作量级参考）** — UDP q1000：MosDNS 5.3.4 `102,832`、dnsmasq 2.91 `106,556`、SmartDNS 48.5 `82,617`、AdGuard Home v1.0.3 `38,493`；TCP q200：MosDNS `114,061`、SmartDNS `72,988`、dnsmasq `41,245`、AdGuard Home `41,867`。各轮次版本、开关与日期不同，**不能当作与 0.2.1 同日同轮对比**。
+- **边界**：Unbound 内存更省、递归/DNSSEC/生态更成熟；SmartDNS 是极低内存代表（约 6.9 MB，测速关闭、无日志/面板）；AGH 是全功能套件（过滤/DHCP/入站加密 DNS），并非同定位替代。真实 OpenWrt 还多一层 dnsmasq→Home 转发且 CPU/内存通常更小，请以目标设备实测为准；本文**不宣称所有场景“最强”**。
+
+### 缓存内存布局（0.2.0 引入、0.2.1 沿用）
+
+`alloc-probe` 同夹具（12,000 条合成流量、单线程，计数分配器有额外开销）：
+
+| 指标 | 0.1.9 parsed 缓存 | 0.2.x wire-only | 变化 |
+| --- | ---: | ---: | ---: |
+| 单条保留内存（普通命中前） | 2,482.0 B | **732.6 B** | **-70.5%** |
+| EDNS 条目派生无 EDNS 模板后 | 2,482.0 B | **832.8 B** | **-66.4%** |
+| 插入分配次数/条 | 63.29 | **21.64** | -65.8% |
+| 插入吞吐（条/秒） | 144,856 | **321,464** | **+121.9%** |
+| 缓存命中查询延迟 | 739.1 ns | **605.2 ns** | -18.1% |
+
+> 完整环境/配置、CPU 表、历史对手明细、数据边界与复现命令：[`docs/performance-0.2.1.md`](docs/performance-0.2.1.md)。本轮原始数据：[UDP](docs/benchmarks/home-vs-unbound-0.2.1-udp.json) · [TCP](docs/benchmarks/home-vs-unbound-0.2.1-tcp.json)。历史报告：[0.2.0 wire-only 缓存](docs/performance-cache-wire-0.2.0.md) · [0.1.9 TCP](docs/performance-tcp-blocking-fastpath.md) · [0.1.8 UDP](docs/performance-udp-blocking-batch.md) · [0.1.7 快路径](docs/performance-fastpath.md)。
+
+---
+
+## 与 AdGuard Home 的定位对照（截至 0.2.1）
+
+| 维度 | **NSGoGoGo Home 0.2.1** | AdGuard Home v1.0.3 |
+| --- | --- | --- |
+| 核心定位 | 家庭/小局域网**加密 DNS 转发网关**：LAN 53 → 国内/国外分流 → DoH/DoH3/DoT/DoQ 上游 | 全功能网络 DNS 套件：广告/跟踪过滤、DHCP、入站加密 DNS、重写、长期统计等 |
+| 上游与分流 | 内置 107,721 条国内域名后缀；国内/国外两组上游自由管理；支持 `router_overrides` / 外部规则 | 通用上游 + 手写域名规则/逐域名上游；无内置中国域名表 |
+| 客户端入口 | 局域网 UDP/TCP 53 单监听；不做入站 DoH/DoT/DHCP | 入站 DoH/DoT/DoQ/DNSCrypt 服务端、DHCP v4/v6、逐客户端策略 |
+| 面板与运维 | 中英双语、浅/深/跟随系统；Linux/OpenWrt/Windows 统一“配置与调试”页；自动更新（Windows 手动替换） | 多语言全功能面板、安装向导、过滤生态、长期落盘统计/日志、客户端/重写管理 |
+| 平台与体积 | Linux x86_64/aarch64 静态 musl、Windows x64 zip、OpenWrt ipk/tar；0.2.1 二进制 9.6 MB，OpenWrt ipk 约 4 MB 级 | Windows/macOS/Linux/FreeBSD/Docker 等 27 种发布；v1.0.3 arm64 二进制 33.7 MB、OpenWrt 24.10 官方 ipk 10.1 MB |
+| 缓存命中性能 | **0.2.1 本轮：UDP 285,393 / TCP 243,294 QPS**；0.1.1 轮次曾为 AGH 的 2.2×（UDP）/ 3.5×（TCP） | 38,493 UDP / 41,867 TCP（0.1.1 同机轮次、关闭过滤）；强项是功能广度而非纯缓存吞吐 |
+
+> 说明：NSGoGoGo Home 的“转发”由受信任的加密上游完成递归与 DNSSEC 校验，本程序负责入口、分流、缓存、ECS、加密出站与管理面板；它不运行明文 53 递归解析。
+> 逐项功能对照（基于 0.1.1 轮次调研 + 0.2.1 新增能力补注）、选型建议与更多对手见 [`docs/adguard-home-comparison.md`](docs/adguard-home-comparison.md)、[`docs/smartdns-mosdns-comparison.md`](docs/smartdns-mosdns-comparison.md)、[`docs/dnsmasq-unbound-comparison.md`](docs/dnsmasq-unbound-comparison.md)。
 
 ---
 
@@ -106,6 +152,11 @@ sudo ./install.sh
 4. 启动服务并打印面板地址与局域网 DNS 设置提示。
 
 可选参数：`./install.sh --dns-port 5353 --panel-port 8080 --no-start`，详见 `./install.sh --help`。
+
+其他平台同页下载 Release 附件即可：
+
+- **Windows x64**：`NSGoGoGo-Home-0.2.1-windows-x86_64.zip`，解压后双击 `NSGoGoGo-Home.exe`（或 `install-windows.cmd`）；配置/日志在 `%LOCALAPPDATA%\NSGoGoGo Home\`，详见下文及 [`docs/windows.md`](docs/windows.md)。
+- **OpenWrt**：`nsgogogo-home_0.2.1-1_<OpenWrt 架构，如 x86_64 / aarch64_cortex-a53>.ipk` 或 `NSGoGoGo-Home-0.2.1-openwrt-<arch>.tar.gz`（`x86_64` / `aarch64` / `armv7`）；安装时自动配置 dnsmasq 转发与客户端 IP 还原，详见 [`openwrt/README.openwrt.md`](openwrt/README.openwrt.md)。
 
 **如果 53 端口被 `systemd-resolved` 占用**（Debian/Ubuntu 常见）：安装脚本会给出警告。可以二选一：
 
@@ -220,14 +271,14 @@ restart = true
 
 ```json
 {
-  "version": "0.1.1",
-  "published_at": "2026-12-24T00:00:00Z",
+  "version": "0.2.1",
+  "published_at": "2026-12-25T00:00:00Z",
   "notes": "本次更新说明",
   "platforms": {
     "x86_64": {
-      "url": "https://example.com/nsgogogo-home/NSGoGoGo-Home-0.1.1-linux-x86_64.tar.gz",
+      "url": "https://example.com/nsgogogo-home/NSGoGoGo-Home-0.2.1-linux-x86_64.tar.gz",
       "sha256": "<64 位十六进制>",
-      "binary_path": "NSGoGoGo-Home-0.1.1-linux-x86_64/NSGoGoGo-Home"
+      "binary_path": "NSGoGoGo-Home-0.2.1-linux-x86_64/NSGoGoGo-Home"
     },
     "aarch64": { "url": "...", "sha256": "...", "binary_path": "..." }
   }
@@ -304,18 +355,12 @@ Windows 版没有传统软件主界面，只有一个**小型启动窗口** + �
 
 构建：`./openwrt/build-openwrt.sh [x86_64] [aarch64] [armv7]`（armv7 需要 `/opt/musl-cross/armv7l-linux-musleabihf-cross` 交叉工具链）。
 
-## 与 AdGuard Home 的对比
+## 性能与对比数据
 
-完整的 0.1.1 vs AdGuard Home v1.0.3 功能与性能对比（不含广告过滤）见 [`docs/adguard-home-comparison.md`](docs/adguard-home-comparison.md)，原始基准数据见 [`docs/benchmarks/adguard-home-vs-home-0.1.1.json`](docs/benchmarks/adguard-home-vs-home-0.1.1.json)。
-
-## 性能基准（0.2.0）
-
-同一 4 vCPU ARM64 回环环境（19 个 TTL≥120s 域名缓存命中、1.1.1.1 上游，Home 默认含查询日志+统计+ECS，3 轮均值）：
-
-- **UDP（`dnsperf -m udp -c50 -T2`）**：q100 **251,034 QPS / 0.167ms**、q1000 **272,199 / 1.385ms**，全部 0 丢包、`UdpRcvbufErrors=0`；Unbound 4 线程均使用 4 MiB rcvbuf：q100 193,619/0.293ms、q1000 259,360/2.132ms（QPS +29.7%/+5.0%，延迟 -43.0%/-35.0%）。Unbound 默认 q1000 216,759/0.564ms 但每轮丢约 1,500 包。
-- **TCP（`dnsperf -m tcp -c20 -T2 -l6`）**：q20 **105,804 QPS / 0.085ms**、q200 **201,255 / 0.331ms**、q1000 **241,619 / 0.977ms**（0 丢包）；Unbound 4 线程 80,872/0.178ms、163,076/0.821ms、222,398/3.406ms → QPS +30.8%/+23.4%/+8.6%，延迟 -52.2%/-59.7%/-71.3%。
-- **缓存内存（0.2.0 新，`alloc-probe` 微基准，12,000 条 56% A/25% AAAA/19% TXT，1–4 记录，50% EDNS）**：**2,482.0→732.6 B/条（-70.5%）**；EDNS 条目派生无 EDNS 模板后 832.8B（-66.4%）；插入分配 **63.29→21.64/条**；插入吞吐 **144,856→321,464 条/秒（+121.9%）**；缓存命中延迟 **739.1→605.2ns（-18.1%）**。详见 [`docs/performance-cache-wire-0.2.0.md`](docs/performance-cache-wire-0.2.0.md) 与 [`docs/benchmarks/home-cache-wire-probe-0.2.0.json`](docs/benchmarks/home-cache-wire-probe-0.2.0.json)。
-- 更早版本对照：UDP 0.1.8 q1000 280,032/1.217ms（同机历史值，0.2.0 约 3% 波动但服务端/客户端 CPU 时间更低）；TCP 0.1.9 q20/q200/q1000 93,617/0.100、197,338/0.367、237,942/1.073ms；报告见 [`docs/performance-tcp-blocking-fastpath.md`](docs/performance-tcp-blocking-fastpath.md)、[`docs/performance-udp-blocking-batch.md`](docs/performance-udp-blocking-batch.md)。0.1.7 快路径见 [`docs/performance-fastpath.md`](docs/performance-fastpath.md)。
+- **0.2.1 最新实测、环境/配置、CPU 与内存表、原始数据**：[`docs/performance-0.2.1.md`](docs/performance-0.2.1.md)（[UDP JSON](docs/benchmarks/home-vs-unbound-0.2.1-udp.json) / [TCP JSON](docs/benchmarks/home-vs-unbound-0.2.1-tcp.json)）
+- **历史对手横评与选型**：[与 AdGuard Home（0.1.1 轮次）](docs/adguard-home-comparison.md)、[与 SmartDNS / MosDNS（0.1.3 轮次）](docs/smartdns-mosdns-comparison.md)、[与 dnsmasq / Unbound（0.1.6 轮次）](docs/dnsmasq-unbound-comparison.md)
+- **数据面演进报告**：[0.2.0 wire-only 缓存与内存布局](docs/performance-cache-wire-0.2.0.md)、[0.1.9 TCP 阻塞数据面](docs/performance-tcp-blocking-fastpath.md)、[0.1.8 UDP 阻塞批处理](docs/performance-udp-blocking-batch.md)、[0.1.7 UDP 快路径](docs/performance-fastpath.md)
+- **对比口径提醒**：历史对手轮次与 0.2.1 不是同日同配置；完整说明与限制见 `docs/performance-0.2.1.md` 第 3 节。
 
 ## 安全与隐私
 
@@ -377,7 +422,7 @@ NSGoGoGo 项目的改动不会自动进入 Home，反之亦然。二者的版本
 ## 测试与验证
 
 ```bash
-cargo test --locked                # 79+ 单元测试
+cargo test --locked                # 100 项单元测试
 cargo clippy --all-targets -- -D warnings
 ```
 
@@ -393,13 +438,14 @@ cargo clippy --all-targets -- -D warnings
   - 本地清单服务器手动检查/安装更新（SHA-256 校验、解包、替换、`.previous` 备份），以及自动更新在数秒内完成；
   - 浏览器验证登录、中英文切换、各页面与弹窗、添加/删除上游、查询展开、深色主题。
 
-本次交付的实测记录见 [`docs/verification.md`](docs/verification.md)。
+- 0.2.1 新增验证：Windows x64 启动器（Wine 下端口 3000 占用→3001 顺延、HKCU 开机自启开关、网页端口修改与重启、子进程 `--server`）；Linux/OpenWrt/Windows 共用“配置与调试”页（配置读取/校验/保存/热重载/日志环）；详见 [`docs/windows.md`](docs/windows.md)、[`docs/unified-config-panel.md`](docs/unified-config-panel.md)。
+- 完整回归、端到端与模块验证见 [`docs/verification.md`](docs/verification.md)；性能复测见 [`docs/performance-0.2.1.md`](docs/performance-0.2.1.md)。
 
 ---
 
 ## 已知限制
 
-- 当前版本（0.1.1）不包含广告/跟踪过滤、家长控制、DHCP 服务、DoH/DoT 局域网服务端、面板 HTTPS、持久化查询日志文件；OpenWrt 版暂不支持 MIPS/MIPSel 路由器且不提供 LuCI 应用（直接使用内置 Web 面板）。
+- 当前版本（0.2.1）不包含广告/跟踪过滤、家长控制、DHCP 服务、局域网侧 DoH/DoT/DoQ 入站服务端、面板 HTTPS、持久化查询日志与统计落盘；OpenWrt 版暂不支持 MIPS/MIPSel 路由器且不提供 LuCI 应用（直接使用内置 Web 面板）；Windows 版暂不提供自动更新（手动替换 exe，配置/数据保留）。
 - 面板默认按 HTTP 明文提供（与 AdGuard Home 初始安装类似），请仅在可信局域网使用，或放在 HTTPS 反代/VPN 之后。
 - 自动更新依赖系统 `tar` 命令解包（Linux 通常自带）；更新包未做代码签名，仅校验 SHA-256。
 - 查询日志与图表采样仅在内存中，重启后清空。
