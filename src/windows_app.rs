@@ -26,18 +26,19 @@ use windows_sys::Win32::UI::Shell::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     AdjustWindowRectEx, AppendMenuW, BM_GETCHECK, BM_SETCHECK, BN_CLICKED, BS_AUTOCHECKBOX,
-    CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow,
-    DispatchMessageW, ES_AUTOHSCROLL, ES_NUMBER, ES_READONLY, FindWindowW, GetCursorPos,
-    GetMessageW, GetSystemMetrics, GetWindowTextLengthW, GetWindowTextW, HICON, IDC_ARROW,
-    IDI_APPLICATION, IMAGE_ICON, IsIconic, KillTimer, LR_DEFAULTCOLOR, LR_SHARED, LoadCursorW,
-    LoadIconW, LoadImageW, MB_ICONERROR, MB_ICONQUESTION, MB_OK, MB_YESNO, MF_SEPARATOR,
+    CreateIconFromResourceEx, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu,
+    DestroyWindow, DispatchMessageW, ES_AUTOHSCROLL, ES_NUMBER, ES_READONLY, FindWindowW,
+    GetCursorPos, GetMessageW, GetSystemMetrics, GetWindowTextLengthW, GetWindowTextW, HICON,
+    ICON_BIG, ICON_SMALL, IDC_ARROW, IDI_APPLICATION, IMAGE_ICON, IsIconic, KillTimer,
+    LR_DEFAULTCOLOR, LoadCursorW, LoadIconW, LoadImageW, MB_ICONERROR, MB_ICONQUESTION, MB_OK,
+    MB_YESNO, MF_SEPARATOR,
     MF_STRING, MSG, MessageBoxW, PostMessageW, PostQuitMessage, RegisterClassExW,
     RegisterWindowMessageW, SM_CXICON, SM_CXSCREEN, SM_CXSMICON, SM_CYICON, SM_CYSCREEN,
     SM_CYSMICON, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWNORMAL, SendMessageW, SetForegroundWindow,
     SetProcessDPIAware, SetTimer, SetWindowTextW, ShowWindow, TPM_NONOTIFY, TPM_RETURNCMD,
     TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage, WNDCLASSEXW, WM_APP, WM_CLOSE,
     WM_COMMAND, WM_CONTEXTMENU, WM_CTLCOLORSTATIC, WM_DESTROY, WM_LBUTTONDBLCLK, WM_LBUTTONUP,
-    WM_NULL, WM_RBUTTONUP, WM_SETFONT, WM_TIMER, WS_BORDER, WS_CAPTION, WS_CHILD,
+    WM_NULL, WM_RBUTTONUP, WM_SETICON, WM_SETFONT, WM_TIMER, WS_BORDER, WS_CAPTION, WS_CHILD,
     WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU, WS_TABSTOP, WS_VISIBLE,
 };
 
@@ -253,6 +254,10 @@ fn run_launcher(cli: Cli) -> i32 {
         return 1;
     }
     let hwnd_isize = hwnd as isize;
+    unsafe {
+        SendMessageW(hwnd, WM_SETICON, ICON_BIG as usize, big_icon as LPARAM);
+        SendMessageW(hwnd, WM_SETICON, ICON_SMALL as usize, small_icon as LPARAM);
+    }
     let font_title = unsafe {
         CreateFontW(
             -s(22),
@@ -864,38 +869,127 @@ fn display_utf16(dst: &mut [u16], text: &str) {
     }
 }
 
+fn icon_from_embedded_ico(desired_px: i32) -> isize {
+    const ICO: &[u8] = include_bytes!("../windows/nsgogogo-home.ico");
+    if ICO.len() < 6
+        || u16::from_le_bytes([ICO[0], ICO[1]]) != 0
+        || u16::from_le_bytes([ICO[2], ICO[3]]) != 1
+    {
+        return 0;
+    }
+    let count = u16::from_le_bytes([ICO[4], ICO[5]]) as usize;
+    let mut best: Option<(u32, usize, usize, i32)> = None;
+    for index in 0..count {
+        let entry = 6 + index * 16;
+        if entry + 16 > ICO.len() {
+            break;
+        }
+        let width = if ICO[entry] == 0 {
+            256
+        } else {
+            ICO[entry] as i32
+        };
+        let height = if ICO[entry + 1] == 0 {
+            256
+        } else {
+            ICO[entry + 1] as i32
+        };
+        if width != height || width <= 0 {
+            continue;
+        }
+        let bytes = u32::from_le_bytes([
+            ICO[entry + 8],
+            ICO[entry + 9],
+            ICO[entry + 10],
+            ICO[entry + 11],
+        ]) as usize;
+        let offset = u32::from_le_bytes([
+            ICO[entry + 12],
+            ICO[entry + 13],
+            ICO[entry + 14],
+            ICO[entry + 15],
+        ]) as usize;
+        let Some(end) = offset.checked_add(bytes) else {
+            continue;
+        };
+        if bytes < 40 || end > ICO.len() {
+            continue;
+        }
+        let score = (width - desired_px).unsigned_abs() * 4 + u32::from(width < desired_px);
+        if best.is_none_or(|(best_score, ..)| score < best_score) {
+            best = Some((score, offset, bytes, width));
+        }
+    }
+    let Some((_, offset, bytes, dimension)) = best else {
+        return 0;
+    };
+    unsafe {
+        CreateIconFromResourceEx(
+            ICO[offset..offset + bytes].as_ptr(),
+            bytes as u32,
+            1,
+            0x0003_0000,
+            dimension,
+            dimension,
+            LR_DEFAULTCOLOR,
+        ) as isize
+    }
+}
+
 fn load_app_icons(hinstance: *mut std::ffi::c_void) -> (isize, isize) {
     unsafe {
         let icon_name = 1 as *const u16;
-        let big_cx = GetSystemMetrics(SM_CXICON).max(16);
-        let big_cy = GetSystemMetrics(SM_CYICON).max(16);
-        let small_cx = GetSystemMetrics(SM_CXSMICON).max(16);
-        let small_cy = GetSystemMetrics(SM_CYSMICON).max(16);
+        let big_px = GetSystemMetrics(SM_CXICON).max(16);
+        let big_py = GetSystemMetrics(SM_CYICON).max(16);
+        let small_px = GetSystemMetrics(SM_CXSMICON).max(16);
+        let small_py = GetSystemMetrics(SM_CYSMICON).max(16);
+
+        let mut big_source = "resource-image";
         let mut big = LoadImageW(
             hinstance,
             icon_name,
             IMAGE_ICON,
-            big_cx,
-            big_cy,
-            LR_DEFAULTCOLOR | LR_SHARED,
+            big_px,
+            big_py,
+            LR_DEFAULTCOLOR,
         ) as isize;
+        if big == 0 {
+            big_source = "resource-icon";
+            big = LoadIconW(hinstance, icon_name) as isize;
+        }
+        if big == 0 {
+            big_source = "embedded-ico";
+            big = icon_from_embedded_ico(big_px);
+        }
+        if big == 0 {
+            big_source = "system-default";
+            big = LoadIconW(std::ptr::null_mut(), IDI_APPLICATION) as isize;
+        }
+
+        let mut small_source = "resource-image";
         let mut small = LoadImageW(
             hinstance,
             icon_name,
             IMAGE_ICON,
-            small_cx,
-            small_cy,
-            LR_DEFAULTCOLOR | LR_SHARED,
+            small_px,
+            small_py,
+            LR_DEFAULTCOLOR,
         ) as isize;
-        if big == 0 {
-            big = LoadIconW(hinstance, icon_name) as isize;
-        }
-        if big == 0 {
-            big = LoadIconW(std::ptr::null_mut(), IDI_APPLICATION) as isize;
+        if small == 0 {
+            small_source = "resource-icon";
+            small = LoadIconW(hinstance, icon_name) as isize;
         }
         if small == 0 {
+            small_source = "embedded-ico";
+            small = icon_from_embedded_ico(small_px);
+        }
+        if small == 0 {
+            small_source = big_source;
             small = big;
         }
+        launcher_log(&format!(
+            "icons loaded big={big:#x}({big_source}) small={small:#x}({small_source}) big_px={big_px} small_px={small_px}"
+        ));
         (big, small)
     }
 }

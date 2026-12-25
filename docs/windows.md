@@ -63,7 +63,8 @@ CARGO_TARGET_DIR=/root/.hermes/workspace/NSGoGoGo/target CARGO_NET_OFFLINE=true 
 
 ## 系统托盘与关闭行为（2026-12-25 修复）
 
-- 内嵌图标：`windows/nsgogogo-home.ico`（16/20/24/32/40/48 使用三色圆点简化版，64/128/256 使用三色“go go go” logo），由 `build.rs` 在 Windows GNU 目标下调用 `windres` 编译 `windows/nsgogogo-home.rc` 并链接进 `.rsrc`；窗口大/小图标、托盘与资源管理器共用。
+- 内嵌图标：`windows/nsgogogo-home.ico`（由 `icotool` 生成的 16/20/24/32/40/48 三色圆点简化版与 64/128/256 三色“go go go” logo），由 `build.rs` 在 Windows GNU 目标下调用 `windres` 编译 `windows/nsgogogo-home.rc` 并链接进 `.rsrc`；窗口大/小图标、托盘与资源管理器共用。
+- 图标加载顺序：`LoadImageW`（按 `SM_CXICON/SM_CXSMICON` 取尺寸）→ `LoadIconW`（资源 ID 1）→ `CreateIconFromResourceEx`（从内嵌 ICO 原始数据直接创建，独立于 PE 资源）→ `IDI_APPLICATION`；创建窗口后再 `WM_SETICON(ICON_BIG/ICON_SMALL)`，`launcher.log` 记录 `icons loaded big=0x…(resource-image|embedded-ico|system-default) …` 便于确认。
 - 托盘：`Shell_NotifyIconW` 注册（`NIM_ADD/NIM_MODIFY/NIM_DELETE`），回调消息 `WM_APP+1`；提示文本“NSGoGoGo Home - 本地 DNS 网关”；注册 `TaskbarCreated` 消息，资源管理器重启后自动重建图标。
 - 关闭：`WM_CLOSE`（点右上角 X / `SC_CLOSE`）只执行 `ShowWindow(SW_HIDE)` 并保持子进程与定时器运行；仅当托盘图标无法注册时才弹出确认退出，避免窗口隐藏后无法找回。
 - 恢复：托盘左键单击/双击或再次运行 exe（单实例查找已有窗口）调用 `show_main_window`（`SW_RESTORE`/`SW_SHOW` + `SetForegroundWindow`）。
@@ -86,7 +87,7 @@ CARGO_TARGET_DIR=/root/.hermes/workspace/NSGoGoGo/target CARGO_NET_OFFLINE=true 
 - **小窗口实际改端口**：xdotool 点击端口输入框输入 3002 并点“应用” → `launcher.log` 依次 `apply port: desired=3002 old_port=3001 … picked=3002`、`config written, restarting child`、`started child pid=… port=3002`，配置写为 3002，监听切换到 3002；随后输入被占用的 3000 → `picked=3001`，配置/监听回到 3001，符合“默认 3000，占用自动顺延”。
 - 退出/停止：启动器停止子进程通过关闭 stdin 触发优雅退出；网页重启路径已验证快照保存。
 - 托盘与关闭修复（2026-12-25，同 Wine+qemu 环境）：
-  - 启动日志：`tray icon added hwnd=65622 hicon=131154`（内置图标资源加载成功、`Shell_NotifyIconW(NIM_ADD)` 返回成功）；
+  - 启动日志：`icons loaded big=0x2004e(resource-image) small=0x20052(resource-image) big_px=32 small_px=16`、`tray icon added hwnd=65622 hicon=131154`（内置图标资源加载成功、`Shell_NotifyIconW(NIM_ADD)` 返回成功）；
   - 发送 `WM_SYSCOMMAND(SC_CLOSE)` 与 `WM_CLOSE` 后日志 `main window hidden to tray`，`IsWindowVisible=0`，启动器与子进程仍存活，面板 `http://127.0.0.1:3000/` 返回 200，DNS 端口继续监听；
   - 模拟托盘回调 `WM_APP+1` / `WM_LBUTTONUP` 后 `main window shown`、`IsWindowVisible=1`、窗口恢复 520×356；
   - 隐藏状态再次启动 exe：单实例路径唤起已有窗口，无第二个进程，日志 `main window shown`；

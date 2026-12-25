@@ -9,7 +9,7 @@ New-Item -ItemType Directory -Force -Path $installDir | Out-Null
 $target = Join-Path $installDir "NSGoGoGo-Home.exe"
 $running = Get-Process -Name "NSGoGoGo-Home" -ErrorAction SilentlyContinue
 if ($running) {
-    Write-Host "NSGoGoGo Home 正在运行：请先关闭桌面小型启动窗口，再重新运行安装脚本。"
+    Write-Host "NSGoGoGo Home 正在运行：请先右键系统托盘图标选择“退出 NSGoGoGo Home”（旧版或找不到托盘时可在任务管理器结束 NSGoGoGo-Home.exe），再重新运行安装脚本。"
     exit 1
 }
 Copy-Item -Force $source $target
