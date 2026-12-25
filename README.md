@@ -306,11 +306,11 @@ geo_enabled = false
 Windows 版没有传统软件主界面，只有一个**小型启动窗口** + 全网页管理（详见 [`docs/windows.md`](docs/windows.md)）：
 
 1. 下载 `NSGoGoGo-Home-<版本>-windows-x86_64.zip` 并解压；直接双击 `NSGoGoGo-Home.exe` 可便携运行；或双击 `install-windows.cmd` 安装到 `%LOCALAPPDATA%\Programs\NSGoGoGo Home` 并建开始菜单快捷方式（均无需管理员权限）。
-2. 小窗口显示网页管理地址（默认 `http://127.0.0.1:3000`；**3000 被占用会从 3000 向后自动顺延**并显示实际端口）、“打开网页”、“网页端口 + 应用”、“开机自启（登录 Windows 后自动启动）”、“重启服务”。
+2. 小窗口显示网页管理地址（默认 `http://127.0.0.1:3000`；**3000 被占用会从 3000 向后自动顺延**并显示实际端口）、“打开网页”、“网页端口 + 应用”、“开机自启（登录 Windows 后自动启动）”、“重启服务”。点击右上角 X 隐藏到右下角系统托盘（DNS 服务继续运行）；托盘左键单击/双击恢复窗口，右键菜单可显示主窗口、打开网页面板或退出；再次双击程序也会唤起已有窗口。
 3. 网页首次登录 `admin` / `admin`，立即改密；左侧 **“配置与调试”** 页集中所有 DNS/上游/缓存/ECS/ACL/日志/调试设置，并可在“完整配置（config.toml）”中在线校验、保存、热重载；监听/缓存/查询日志等需重启的设置会提示并可用“重启服务”自动重启。
 4. 局域网设备把 DNS 指向这台 Windows 电脑的局域网 IP（程序默认监听 `0.0.0.0:53`，UDP/TCP）；首次启动如弹出 Windows 防火墙提示请允许“专用网络”，否则需手动放行 UDP/TCP 53 入站。管理面板只监听 `127.0.0.1`。
 5. 配置文件、管理员账号、上游/更新设置与缓存快照都在 `%LOCALAPPDATA%\NSGoGoGo Home\`（`config.toml`、`data\`、`logs\server.log`）；入口目录与程序目录分离，替换 exe 不会丢数据。开机自启写在当前用户 `HKCU\…\Run`（注册表 Run 项），无需管理员。
-6. **升级**：Windows 版暂不提供自动更新；退出小窗口并替换新版 `NSGoGoGo-Home.exe` 即可，配置与数据保留。
+6. **升级**：Windows 版暂不提供自动更新；从托盘菜单退出后替换新版 `NSGoGoGo-Home.exe` 即可，配置与数据保留。
 
 构建/打包：`CARGO_TARGET_DIR=… CARGO_NET_OFFLINE=true ./scripts/build-windows.sh`（需要 Rust `x86_64-pc-windows-gnu` 目标与 `x86_64-w64-mingw32-gcc`），产物 `dist/NSGoGoGo-Home-<版本>-windows-x86_64.zip` + `.sha256` + JSON。
 

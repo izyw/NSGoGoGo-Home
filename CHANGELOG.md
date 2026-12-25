@@ -1,5 +1,9 @@
 # NSGoGoGo Home 更新日志
 
+## Windows 托盘与关闭修复 - 2026-12-25
+
+- Windows 启动窗口新增系统托盘图标与菜单（显示主窗口 / 打开网页面板 / 退出），内置应用图标（窗口、任务栏、托盘与 exe 共用）；点击右上角 X 改为隐藏到托盘并保持 DNS 服务运行；再次启动 exe 唤起已有窗口；资源管理器重启后自动重建托盘图标。
+
 ## 一键在线安装 - 2026-12-25
 
 - 新增 `scripts/install-online.sh`（Linux）与 `openwrt/install-online.sh`（OpenWrt）：自动识别架构、从 GitHub Release 下载最新发布包、校验 SHA-256 并调用安装流程；Linux 透传安装参数，OpenWrt 优先 opkg/ipk、无匹配 ipk 时回退通用 tar.gz，保留已有配置与数据。

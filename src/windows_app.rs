@@ -9,25 +9,35 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use windows_sys::Win32::Foundation::{
-    ERROR_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, RECT, WPARAM,
+    ERROR_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
 };
 use windows_sys::Win32::Graphics::Gdi::{CreateFontW, CreateSolidBrush, SetBkMode, SetTextColor, TRANSPARENT};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::CreateMutexW;
 use windows_sys::Win32::UI::HiDpi::GetDpiForSystem;
-use windows_sys::Win32::UI::Shell::ShellExecuteW;
+use windows_sys::Win32::UI::Shell::{
+    NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW,
+    ShellExecuteW, Shell_NotifyIconW,
+};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    AdjustWindowRectEx, BM_GETCHECK, BM_SETCHECK, BN_CLICKED, BS_AUTOCHECKBOX, CreateWindowExW,
-    DefWindowProcW, DestroyWindow, DispatchMessageW, ES_AUTOHSCROLL, ES_NUMBER, ES_READONLY,
-    GetMessageW, GetSystemMetrics, GetWindowTextLengthW, GetWindowTextW, IDC_ARROW, KillTimer, LoadCursorW, MB_ICONERROR,
-    MB_ICONQUESTION, MB_OK, MB_YESNO, MSG, MessageBoxW, PostQuitMessage, RegisterClassExW,
-    SM_CXSCREEN, SM_CYSCREEN, SW_SHOW, SW_SHOWNORMAL, SendMessageW, SetProcessDPIAware, SetTimer,
-    SetWindowTextW, ShowWindow, TranslateMessage, WNDCLASSEXW, WM_CLOSE, WM_COMMAND,
-    WM_CTLCOLORSTATIC, WM_DESTROY, WM_SETFONT, WM_TIMER, WS_BORDER, WS_CAPTION, WS_CHILD,
+    AdjustWindowRectEx, AppendMenuW, BM_GETCHECK, BM_SETCHECK, BN_CLICKED, BS_AUTOCHECKBOX,
+    CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow,
+    DispatchMessageW, ES_AUTOHSCROLL, ES_NUMBER, ES_READONLY, FindWindowW, GetCursorPos,
+    GetMessageW, GetSystemMetrics, GetWindowTextLengthW, GetWindowTextW, HICON, IDC_ARROW,
+    IDI_APPLICATION, IMAGE_ICON, IsIconic, KillTimer, LR_DEFAULTCOLOR, LR_SHARED, LoadCursorW,
+    LoadIconW, LoadImageW, MB_ICONERROR, MB_ICONQUESTION, MB_OK, MB_YESNO, MF_SEPARATOR,
+    MF_STRING, MSG, MessageBoxW, PostMessageW, PostQuitMessage, RegisterClassExW,
+    RegisterWindowMessageW, SM_CXICON, SM_CXSCREEN, SM_CXSMICON, SM_CYICON, SM_CYSCREEN,
+    SM_CYSMICON, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWNORMAL, SendMessageW, SetForegroundWindow,
+    SetProcessDPIAware, SetTimer, SetWindowTextW, ShowWindow, TPM_NONOTIFY, TPM_RETURNCMD,
+    TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage, WNDCLASSEXW, WM_APP, WM_CLOSE,
+    WM_COMMAND, WM_CONTEXTMENU, WM_CTLCOLORSTATIC, WM_DESTROY, WM_LBUTTONDBLCLK, WM_LBUTTONUP,
+    WM_NULL, WM_RBUTTONUP, WM_SETFONT, WM_TIMER, WS_BORDER, WS_CAPTION, WS_CHILD,
     WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU, WS_TABSTOP, WS_VISIBLE,
 };
 
@@ -44,6 +54,12 @@ const ID_RESTART: usize = 1004;
 const ID_PORT_EDIT: usize = 1101;
 const ID_URL_EDIT: usize = 1102;
 const ID_STATUS: usize = 1103;
+const ID_TRAY_SHOW: u32 = 2001;
+const ID_TRAY_WEB: u32 = 2002;
+const ID_TRAY_EXIT: u32 = 2003;
+const TRAY_ICON_ID: u32 = 1;
+const WM_TRAYICON: u32 = WM_APP + 1;
+const TRAY_TOOLTIP: &str = "NSGoGoGo Home - 本地 DNS 网关";
 
 const COLOR_BG: u32 = 0xF8FAFC; // RGB(248,250,252)
 const COLOR_TEXT: u32 = 0x1F2937;
@@ -100,6 +116,9 @@ struct Launcher {
 
 static LAUNCHER: Mutex<Option<Launcher>> = Mutex::new(None);
 static SINGLE_INSTANCE: OnceLock<isize> = OnceLock::new();
+static TRAY_ICON_ADDED: AtomicBool = AtomicBool::new(false);
+static TRAY_ICON_HICON: AtomicIsize = AtomicIsize::new(0);
+static TASKBAR_CREATED_MESSAGE: AtomicU32 = AtomicU32::new(0);
 
 pub fn entry(cli: Cli) -> i32 {
     if cli.server || cli.check {
@@ -135,13 +154,19 @@ fn run_launcher(cli: Cli) -> i32 {
     unsafe {
         SetProcessDPIAware();
     }
-    // 单实例：重复启动只提示，避免两个窗口/服务争用 DNS 与网页端口。
+    // 单实例：重复启动时优先唤起已有窗口；找不到窗口才提示。
     if let Some(handle) = ensure_single_instance()
         && handle == 0
     {
+        let class_name = wide("NSGoGoGoHomeLauncher");
+        let existing = unsafe { FindWindowW(class_name.as_ptr(), std::ptr::null()) };
+        if !existing.is_null() {
+            show_main_window(existing as isize);
+            return 0;
+        }
         msg_box(
             0,
-            "NSGoGoGo Home 已经在运行。\n请查看桌面上的小型启动窗口，或直接打开网页管理地址。",
+            "NSGoGoGo Home 已经在运行。\n请查看桌面上的主窗口或右下角系统托盘图标。",
             "NSGoGoGo Home",
             MB_OK | MB_ICONERROR,
         );
@@ -164,6 +189,10 @@ fn run_launcher(cli: Cli) -> i32 {
         }
     };
     let hinstance = unsafe { GetModuleHandleW(std::ptr::null()) };
+    let (big_icon, small_icon) = load_app_icons(hinstance);
+    TRAY_ICON_HICON.store(small_icon, Ordering::Relaxed);
+    let taskbar_message = unsafe { RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()) };
+    TASKBAR_CREATED_MESSAGE.store(taskbar_message, Ordering::Relaxed);
     let class_name = wide("NSGoGoGoHomeLauncher");
     let cursor = unsafe { LoadCursorW(std::ptr::null_mut(), IDC_ARROW) };
     let brush = unsafe { CreateSolidBrush(COLOR_BG) };
@@ -174,12 +203,12 @@ fn run_launcher(cli: Cli) -> i32 {
         cbClsExtra: 0,
         cbWndExtra: 0,
         hInstance: hinstance,
-        hIcon: std::ptr::null_mut(),
+        hIcon: big_icon as HICON,
         hCursor: cursor,
         hbrBackground: brush,
         lpszMenuName: std::ptr::null(),
         lpszClassName: class_name.as_ptr(),
-        hIconSm: std::ptr::null_mut(),
+        hIconSm: small_icon as HICON,
     };
     unsafe {
         RegisterClassExW(&wc);
@@ -323,6 +352,9 @@ fn run_launcher(cli: Cli) -> i32 {
         ShowWindow(hwnd, SW_SHOW);
         SetTimer(hwnd, TIMER_ID, 500, None);
     }
+    if !add_tray_icon(hwnd_isize) {
+        launcher_log("tray icon initial add failed; close button will retry");
+    }
     let mut msg: MSG = unsafe { std::mem::zeroed() };
     while unsafe { GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) } > 0 {
         unsafe {
@@ -330,6 +362,7 @@ fn run_launcher(cli: Cli) -> i32 {
             DispatchMessageW(&msg);
         }
     }
+    remove_tray_icon(hwnd_isize);
     // 退出前优雅停止子进程，让它保存缓存快照。
     let mut guard = LAUNCHER.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(launcher) = guard.as_mut() {
@@ -820,6 +853,203 @@ fn open_browser(hwnd: isize) {
     }
 }
 
+fn display_utf16(dst: &mut [u16], text: &str) {
+    let mut index = 0;
+    for unit in text.encode_utf16() {
+        if index + 1 >= dst.len() {
+            break;
+        }
+        dst[index] = unit;
+        index += 1;
+    }
+}
+
+fn load_app_icons(hinstance: *mut std::ffi::c_void) -> (isize, isize) {
+    unsafe {
+        let icon_name = 1 as *const u16;
+        let big_cx = GetSystemMetrics(SM_CXICON).max(16);
+        let big_cy = GetSystemMetrics(SM_CYICON).max(16);
+        let small_cx = GetSystemMetrics(SM_CXSMICON).max(16);
+        let small_cy = GetSystemMetrics(SM_CYSMICON).max(16);
+        let mut big = LoadImageW(
+            hinstance,
+            icon_name,
+            IMAGE_ICON,
+            big_cx,
+            big_cy,
+            LR_DEFAULTCOLOR | LR_SHARED,
+        ) as isize;
+        let mut small = LoadImageW(
+            hinstance,
+            icon_name,
+            IMAGE_ICON,
+            small_cx,
+            small_cy,
+            LR_DEFAULTCOLOR | LR_SHARED,
+        ) as isize;
+        if big == 0 {
+            big = LoadIconW(hinstance, icon_name) as isize;
+        }
+        if big == 0 {
+            big = LoadIconW(std::ptr::null_mut(), IDI_APPLICATION) as isize;
+        }
+        if small == 0 {
+            small = big;
+        }
+        (big, small)
+    }
+}
+
+fn make_tray_nid(hwnd: isize) -> NOTIFYICONDATAW {
+    let mut nid = NOTIFYICONDATAW::default();
+    nid.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
+    nid.hWnd = hwnd as HWND;
+    nid.uID = TRAY_ICON_ID;
+    nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+    nid.uCallbackMessage = WM_TRAYICON;
+    let mut icon = TRAY_ICON_HICON.load(Ordering::Relaxed);
+    if icon == 0 {
+        icon = unsafe { LoadIconW(std::ptr::null_mut(), IDI_APPLICATION) } as isize;
+        TRAY_ICON_HICON.store(icon, Ordering::Relaxed);
+    }
+    nid.hIcon = icon as HICON;
+    display_utf16(&mut nid.szTip, TRAY_TOOLTIP);
+    nid
+}
+
+fn add_tray_icon(hwnd: isize) -> bool {
+    if hwnd == 0 {
+        return false;
+    }
+    let nid = make_tray_nid(hwnd);
+    let was_added = TRAY_ICON_ADDED.load(Ordering::Relaxed);
+    let operation = if was_added { NIM_MODIFY } else { NIM_ADD };
+    let mut ok = unsafe { Shell_NotifyIconW(operation, &nid) } != 0;
+    if !ok && was_added {
+        // Explorer 重启或图标句柄失效时，尝试重新添加。
+        ok = unsafe { Shell_NotifyIconW(NIM_ADD, &nid) } != 0;
+    }
+    if ok {
+        TRAY_ICON_ADDED.store(true, Ordering::Relaxed);
+        if !was_added {
+            launcher_log(&format!(
+                "tray icon added hwnd={hwnd} hicon={}",
+                nid.hIcon as isize
+            ));
+        }
+        true
+    } else {
+        let err = unsafe { GetLastError() };
+        launcher_log(&format!(
+            "tray icon add failed hwnd={hwnd} hicon={} op={operation} err={err}",
+            nid.hIcon as isize
+        ));
+        false
+    }
+}
+
+fn remove_tray_icon(hwnd: isize) {
+    if hwnd == 0 {
+        return;
+    }
+    let nid = make_tray_nid(hwnd);
+    unsafe {
+        let _ = Shell_NotifyIconW(NIM_DELETE, &nid);
+    }
+    TRAY_ICON_ADDED.store(false, Ordering::Relaxed);
+}
+
+fn show_main_window(hwnd: isize) {
+    if hwnd == 0 {
+        return;
+    }
+    unsafe {
+        let hwnd = hwnd as HWND;
+        if IsIconic(hwnd) != 0 {
+            ShowWindow(hwnd, SW_RESTORE);
+        } else {
+            ShowWindow(hwnd, SW_SHOW);
+        }
+        SetForegroundWindow(hwnd);
+    }
+    launcher_log("main window shown");
+}
+
+fn exit_launcher(hwnd: isize, confirm: bool) {
+    if confirm {
+        let answer = msg_box(
+            hwnd,
+            "退出 NSGoGoGo Home 将停止 DNS 服务。\n确定要退出吗？",
+            "NSGoGoGo Home",
+            MB_YESNO | MB_ICONQUESTION,
+        );
+        if answer != 6 {
+            return;
+        }
+    }
+    launcher_log("exit requested");
+    remove_tray_icon(hwnd);
+    unsafe {
+        KillTimer(hwnd as HWND, TIMER_ID);
+        DestroyWindow(hwnd as HWND);
+    }
+}
+
+fn hide_to_tray(hwnd: isize) {
+    if !add_tray_icon(hwnd) {
+        let answer = msg_box(
+            hwnd,
+            "系统托盘图标初始化失败，关闭窗口将退出 NSGoGoGo Home。\n确定要退出吗？",
+            "NSGoGoGo Home",
+            MB_YESNO | MB_ICONQUESTION,
+        );
+        if answer == 6 {
+            exit_launcher(hwnd, false);
+        }
+        return;
+    }
+    unsafe {
+        ShowWindow(hwnd as HWND, SW_HIDE);
+    }
+    launcher_log("main window hidden to tray");
+}
+
+fn show_tray_menu(hwnd: isize) {
+    let show_text = wide("显示主窗口");
+    let web_text = wide("打开网页面板");
+    let exit_text = wide("退出 NSGoGoGo Home");
+    unsafe {
+        let menu = CreatePopupMenu();
+        if menu.is_null() {
+            return;
+        }
+        AppendMenuW(menu, MF_STRING, ID_TRAY_SHOW as usize, show_text.as_ptr());
+        AppendMenuW(menu, MF_STRING, ID_TRAY_WEB as usize, web_text.as_ptr());
+        AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
+        AppendMenuW(menu, MF_STRING, ID_TRAY_EXIT as usize, exit_text.as_ptr());
+        let mut point = POINT { x: 0, y: 0 };
+        let _ = GetCursorPos(&mut point);
+        SetForegroundWindow(hwnd as HWND);
+        let command = TrackPopupMenu(
+            menu,
+            TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_NONOTIFY,
+            point.x,
+            point.y,
+            0,
+            hwnd as HWND,
+            std::ptr::null(),
+        );
+        DestroyMenu(menu);
+        let _ = PostMessageW(hwnd as HWND, WM_NULL, 0, 0);
+        match command as u32 {
+            ID_TRAY_SHOW => show_main_window(hwnd),
+            ID_TRAY_WEB => open_browser(hwnd),
+            ID_TRAY_EXIT => exit_launcher(hwnd, true),
+            _ => {}
+        }
+    }
+}
+
 fn handle_autostart_click(hwnd: isize, checked: bool) {
     let config_path = {
         let guard = LAUNCHER.lock().unwrap_or_else(|e| e.into_inner());
@@ -934,6 +1164,15 @@ unsafe extern "system" fn wnd_proc(
             }
             0
         }
+        WM_TRAYICON => {
+            let event = lparam as u32;
+            if event == WM_LBUTTONUP || event == WM_LBUTTONDBLCLK {
+                show_main_window(hwnd as isize);
+            } else if event == WM_RBUTTONUP || event == WM_CONTEXTMENU {
+                show_tray_menu(hwnd as isize);
+            }
+            0
+        }
         WM_CTLCOLORSTATIC => {
             let hdc = wparam as *mut std::ffi::c_void;
             let ctrl = lparam as HWND;
@@ -962,27 +1201,27 @@ unsafe extern "system" fn wnd_proc(
             brush as LRESULT
         }
         WM_CLOSE => {
-            let answer = msg_box(
-                hwnd as isize,
-                "关闭窗口将停止 NSGoGoGo Home 的 DNS 服务。\n确定要退出吗？",
-                "NSGoGoGo Home",
-                MB_YESNO | MB_ICONQUESTION,
-            );
-            if answer == 6 {
-                unsafe {
-                    KillTimer(hwnd, TIMER_ID);
-                    DestroyWindow(hwnd);
-                }
-            }
+            hide_to_tray(hwnd as isize);
             0
         }
         WM_DESTROY => {
+            remove_tray_icon(hwnd as isize);
             unsafe {
                 PostQuitMessage(0);
             }
             0
         }
-        _ => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
+        _ => {
+            let taskbar_message = TASKBAR_CREATED_MESSAGE.load(Ordering::Relaxed);
+            if taskbar_message != 0 && msg == taskbar_message {
+                // 资源管理器崩溃/重启后重新注册托盘图标。
+                TRAY_ICON_ADDED.store(false, Ordering::Relaxed);
+                let _ = add_tray_icon(hwnd as isize);
+                0
+            } else {
+                unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
+            }
+        }
     }
 }
 

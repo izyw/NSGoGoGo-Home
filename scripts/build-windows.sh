@@ -60,7 +60,7 @@ meta={
   "binary_sha256": sha(exe),
   "binary_size": exe.stat().st_size,
   "created_at": time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
-  "notes": "Windows 首次发布：桌面小型启动窗口（开机自启/网页端口）+ 网页统一配置与调试"
+  "notes": "Windows 小型启动窗口（开机自启/网页端口/系统托盘）+ 网页统一配置与调试"
 }
 out=root/'dist'/f'NSGoGoGo-Home-{version}-windows-x86_64.json'
 out.write_text(json.dumps(meta, ensure_ascii=False, indent=2)+"\n", encoding='utf-8')

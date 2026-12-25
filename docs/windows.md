@@ -10,9 +10,10 @@ Windows 版不提供传统“软件主界面”，只保留：
    - 网页端口输入框（默认 **3000**，被占用自动顺延）与“应用”按钮；
    - “开机自启（登录 Windows 后自动启动）”复选框；
    - “重启服务”按钮；
-   - 底部说明：所有 DNS、上游、缓存、ECS、日志、调试与完整配置都在网页中完成。
+   - 底部说明：所有 DNS、上游、缓存、ECS、日志、调试与完整配置都在网页中完成；
+   - 右上角 X 隐藏到系统托盘（不停止服务）；托盘左键单击/双击恢复窗口，右键菜单：显示主窗口 / 打开网页面板 / 退出 NSGoGoGo Home；再次启动 exe 唤起已有窗口。
 2. **后台隐藏子进程**（同一个 exe，`--server --managed --config <config.toml>`，`CREATE_NO_WINDOW`，stdout/stderr 追加到 `logs\server.log`）：
-   - 由启动窗口用 stdin 管道管理生命周期；关闭窗口/重启时先关 stdin → 子进程优雅退出并保存缓存快照；
+   - 由启动窗口用 stdin 管道管理生命周期；从托盘菜单退出/重启时先关 stdin → 子进程优雅退出并保存缓存快照；仅点击 X 隐藏到托盘时子进程继续运行；
    - 网页内“重启服务”由子进程退出码 **75** 通知启动窗口重新拉起；
    - 同一个 exe 带 `--check` 可作为配置校验工具（Windows GUI 子系统下可从重定向或日志查看输出）。
 
@@ -60,6 +61,15 @@ CARGO_TARGET_DIR=/root/.hermes/workspace/NSGoGoGo/target CARGO_NET_OFFLINE=true 
 - Windows 版**暂不提供网页自动更新**：`Config::parse_str` 在 Windows 上强制关闭 `[update].enabled/auto_install`（日志 WARN）；`/api/update/check|apply|settings` 返回 `unsupported`，更新页显示手动下载新版 zip 覆盖 exe 的说明（配置/数据在 LocalAppData 不受影响）。
 - 首次启动若 Windows 防火墙弹窗，请允许“专用网络”；局域网其他设备需能访问本机 UDP/TCP 53。
 
+## 系统托盘与关闭行为（2026-12-25 修复）
+
+- 内嵌图标：`windows/nsgogogo-home.ico`（16/20/24/32/40/48 使用三色圆点简化版，64/128/256 使用三色“go go go” logo），由 `build.rs` 在 Windows GNU 目标下调用 `windres` 编译 `windows/nsgogogo-home.rc` 并链接进 `.rsrc`；窗口大/小图标、托盘与资源管理器共用。
+- 托盘：`Shell_NotifyIconW` 注册（`NIM_ADD/NIM_MODIFY/NIM_DELETE`），回调消息 `WM_APP+1`；提示文本“NSGoGoGo Home - 本地 DNS 网关”；注册 `TaskbarCreated` 消息，资源管理器重启后自动重建图标。
+- 关闭：`WM_CLOSE`（点右上角 X / `SC_CLOSE`）只执行 `ShowWindow(SW_HIDE)` 并保持子进程与定时器运行；仅当托盘图标无法注册时才弹出确认退出，避免窗口隐藏后无法找回。
+- 恢复：托盘左键单击/双击或再次运行 exe（单实例查找已有窗口）调用 `show_main_window`（`SW_RESTORE`/`SW_SHOW` + `SetForegroundWindow`）。
+- 菜单：右键托盘弹出“显示主窗口 / 打开网页面板 / 退出 NSGoGoGo Home”；退出项确认后移除托盘图标、`KillTimer`、`DestroyWindow`，消息循环退出并关闭 stdin，子进程优雅保存缓存快照后退出。
+- 日志：`launcher.log` 记录 `tray icon added hwnd=… hicon=…` / `tray icon add failed …`、`main window hidden to tray`、`main window shown`、`exit requested`。
+
 ## 0.2.1 实测记录（Wine 10 + qemu-x86_64，Debian 13 arm64）
 
 测试机没有物理 Windows；在 Linux 上使用 **Wine 10 (amd64) + qemu-x86_64 binfmt + Xvfb** 运行真实 Windows PE 发布构建，完成了端到端验证。Wine 前缀无微软雅黑，窗口截图里中文显示为方框（缺字），真实 Windows 10/11 自带 Microsoft YaHei UI；布局/坐标/控件行为可验证，字体渲染需在真机确认。
@@ -75,17 +85,25 @@ CARGO_TARGET_DIR=/root/.hermes/workspace/NSGoGoGo/target CARGO_NET_OFFLINE=true 
 - 网页“重启服务”：`/api/system/restart` 后子进程优雅退出（日志“收到退出信号，正在保存缓存快照并退出”）、重启加载 `cache snapshot loaded loaded=1`、新进程监听 3001，旧会话失效需重新登录；启动器在 ~1.5 s 内拉起新子进程。
 - **小窗口实际改端口**：xdotool 点击端口输入框输入 3002 并点“应用” → `launcher.log` 依次 `apply port: desired=3002 old_port=3001 … picked=3002`、`config written, restarting child`、`started child pid=… port=3002`，配置写为 3002，监听切换到 3002；随后输入被占用的 3000 → `picked=3001`，配置/监听回到 3001，符合“默认 3000，占用自动顺延”。
 - 退出/停止：启动器停止子进程通过关闭 stdin 触发优雅退出；网页重启路径已验证快照保存。
+- 托盘与关闭修复（2026-12-25，同 Wine+qemu 环境）：
+  - 启动日志：`tray icon added hwnd=65622 hicon=131154`（内置图标资源加载成功、`Shell_NotifyIconW(NIM_ADD)` 返回成功）；
+  - 发送 `WM_SYSCOMMAND(SC_CLOSE)` 与 `WM_CLOSE` 后日志 `main window hidden to tray`，`IsWindowVisible=0`，启动器与子进程仍存活，面板 `http://127.0.0.1:3000/` 返回 200，DNS 端口继续监听；
+  - 模拟托盘回调 `WM_APP+1` / `WM_LBUTTONUP` 后 `main window shown`、`IsWindowVisible=1`、窗口恢复 520×356；
+  - 隐藏状态再次启动 exe：单实例路径唤起已有窗口，无第二个进程，日志 `main window shown`；
+  - 右键托盘菜单键盘选择“显示主窗口”可恢复窗口；选择“退出”→ 确认框 → 启动器/子进程退出、3000/53 端口关闭、日志 `exit requested`；
+  - `WM_CLOSE`/`SC_CLOSE` 隐藏、托盘回调恢复、二次启动、菜单选择与退出流程均通过；图标/托盘的视觉样式仍需真实 Windows 10/11 确认。
 
 未在物理 Windows 上验证/已知限制：
 
 - 真实 Windows 的字体/DPI（逻辑缩放按 `GetDpiForSystem/96` 处理，Wine 下 96 DPI）、Windows 防火墙弹窗、UAC/杀软提示、真实网卡多 IP、Windows 休眠/关机时的缓存快照（未处理 WM_QUERYENDSESSION）。
-- Wine 中 `xdotool windowclose` 不会产生 Win32 WM_CLOSE 确认框；小窗口“关闭确认（是否退出并停止 DNS）”逻辑经代码检查，未在 Wine 触发。
+- 真实 Windows 10/11 的托盘视觉样式、Windows 11 新托盘图标默认折叠在“^”隐藏图标区（可拖到任务栏固定）以及真实 DPI 需真机确认；Wine 已验证 Shell_NotifyIcon 成功、隐藏/恢复、菜单与退出逻辑。
 - 网页内 Windows 自动更新未实现（按设计禁用）。
 - 无代码签名；SmartScreen 可能提示未知发布者，需“更多信息→仍要运行”。
 
 ## 关键文件
 
-- `src/windows_app.rs`：Win32 启动窗口、配置/端口顺延与写回、子进程 stdin 生命周期、退出码 75 重启、HKCU 自启开关（调用 `autostart`）。
+- `src/windows_app.rs`：Win32 启动窗口、系统托盘/菜单/单实例唤起、配置/端口顺延与写回、子进程 stdin 生命周期、退出码 75 重启、HKCU 自启开关（调用 `autostart`）。
+- `build.rs`、`windows/nsgogogo-home.rc`、`windows/nsgogogo-home.ico`：Windows 图标资源（windres 链接 `.rsrc`）。
 - `src/autostart.rs`：`platform()`/`status()`/`set()`，Windows reg.exe 实现与命令行生成（非 Windows 返回 unsupported）。
 - `src/logbuf.rs`：内存日志环形缓冲 + `LogWriter`；所有平台共用。
 - `src/config.rs`：Windows 默认配置模板/路径、`update_home_panel_toml`、`pick_available_port`、Windows 禁用自动更新、纯函数单测。
