@@ -4,7 +4,7 @@
 
 Windows 版不提供传统“软件主界面”，只保留：
 
-1. **小型原生启动窗口**（Win32，580×438，逻辑像素，高 DPI 自动缩放；现代卡片式自绘界面）：
+1. **小型原生启动窗口**（Win32，580×448，逻辑像素，高 DPI 自动缩放；现代卡片式自绘界面）：
    - 绿色/红色状态：`● 服务运行中` / `● 正在启动服务…` / `● 服务已停止（退出码 N）`；
    - 网页管理地址（只读输入框，可复制）与“打开网页”按钮；
    - 网页端口输入框（默认 **3000**，被占用自动顺延）与“应用”按钮；
@@ -60,6 +60,14 @@ CARGO_TARGET_DIR=/root/.hermes/workspace/NSGoGoGo/target CARGO_NET_OFFLINE=true 
 - 安装：`install-windows.cmd` 调用同目录 PowerShell 脚本，把 exe 复制到 `%LOCALAPPDATA%\Programs\NSGoGoGo Home\`、创建开始菜单快捷方式并启动小窗口；不写 Program Files/HKLM，无需管理员。也可直接双击 exe 便携运行。
 - Windows 版**支持网页自动更新**：与 Linux/OpenWrt 共用“更新”页与官方 GitHub Release 清单（`latest.json`，留空或默认均回退官方地址）；Windows 清单项 `windows-x86_64` 为单文件 exe（`kind="exe"`），下载 SHA-256/PE 头校验后暂存到 `data_dir/updates`；服务以退出码 75 退出后，启动器拉起暂存 exe 作为更新助手，等待旧启动器退出后替换安装目录 exe（保留 `.previous`）并重新拉起（`NSGG_FORCE_SHOW=1` 显示窗口）。
 - 首次启动若 Windows 防火墙弹窗，请允许“专用网络”；局域网其他设备需能访问本机 UDP/TCP 53。
+
+## 0.2.3 修复：端口稳定、最小化防闪、按钮样式与上游自动修正（2026-12-25）
+
+- **端口复用**：`util::bind_tcp_listener_reuse` 通过 socket2 设置 `SO_REUSEADDR`，`pick_available_port` 先用 `TcpStream::connect_timeout` 判断是否存在活跃监听者，再用复用绑定确认；面板监听改用同一绑定方法。点击“应用”先停旧子进程再探测，因此应用当前端口不再自增；启动日志记录 `panel port 3000 ready` 或 `panel port N occupied, auto shifted to M`。Wine 实测连续应用 3000、重启启动器后 `panel_port` 均保持 3000。
+- **最小化防闪**：`timer_tick` 在 `IsIconic || !IsWindowVisible` 时跳过 TCP 探测并清零失败计数；`set_status_locked` 仅在可见且非最小化时 `InvalidateRect`；`WM_PAINT` 最小化时直接 `EndPaint` 返回；`WM_SIZE` 仅在非最小化时刷新一次；TCP 探测连续失败 2 次才把状态从“运行中”改成“正在启动服务…”。
+- **启动器外观**：`draw_owner_button` 先用 `COLOR_CARD` 铺满 `rcItem` 再画圆角（同时处理 `WM_CTLCOLORBTN`），消除圆角外的系统灰方块；“应用”使用浅蓝底/蓝边/蓝字，“重启服务”使用中性浅灰底并右移 20px 贴边修复；端口说明独立一行；窗口 580×448。
+- **上游引导 IP 自动修正**：`preset_bootstrap` 内置常用域名推荐 IP；`bootstrap_candidates` 按“用户填写 → 预设 → 系统解析”列出候选；`probe_upstream_query` 对每个候选执行真实 `example.com` 查询，测试与保存均选第一个可用引导 IP（Wine 实测 `119.29.29.29:443` → `1.12.12.12:443`，前端自动回填输入框）；错误响应包含完整原因链。
+- **系统代理**：reqwest 增加 `system-proxy` feature，DoH（含测试与运行时）自动读取 Windows 系统代理。Wine 设置 WinINET `ProxyEnable=1 / ProxyServer=127.0.0.1:18888` 后，Cloudflare/Google/Quad9/AdGuard DoH 测试均 `reachable=true`，本地代理日志出现 `CONNECT cloudflare-dns.com:443` / `CONNECT dns.adguard-dns.com:443`；DoT/DoQ 不走系统代理，界面有提示。国外快捷预设调整为四个 DoH。
 
 ## 启动器界面重做、隐藏启动与自动更新（2026-12-25）
 

@@ -67,13 +67,36 @@ mod tests {
 }
 
 
-/// 从 `start` 起尝试绑定 TCP 端口，返回第一个可用端口（默认网页端口 3000 被占用时顺延）。
+/// 绑定 TCP 监听套接字并启用地址复用，避免 Windows 上旧连接处于 TIME_WAIT 时无法复用固定端口。
+/// 调用方在抢占已由其它进程监听的端口前，应先用 `TcpStream::connect_timeout` 确认无人监听。
+pub fn bind_tcp_listener_reuse(addr: std::net::SocketAddr) -> std::io::Result<std::net::TcpListener> {
+    use socket2::{Domain, Protocol, Socket, Type};
+    let domain = if addr.is_ipv4() { Domain::IPV4 } else { Domain::IPV6 };
+    let socket = Socket::new(domain, Type::STREAM, Some(Protocol::TCP))?;
+    socket.set_reuse_address(true)?;
+    socket.bind(&addr.into())?;
+    socket.listen(1024)?;
+    Ok(socket.into())
+}
+
+/// 判断本机地址端口是否有活跃监听者（能连上即认为被占用）。
+fn port_has_listener(addr: std::net::SocketAddr) -> bool {
+    use std::net::TcpStream;
+    use std::time::Duration;
+    TcpStream::connect_timeout(&addr, Duration::from_millis(120)).is_ok()
+}
+
+/// 从 `start` 起尝试获取可用 TCP 端口，返回第一个可用端口（默认网页端口 3000 被占用时顺延）。
+/// 只有存在活跃监听者或即使启用地址复用也无法绑定时才顺延；TIME_WAIT 的残留连接不会导致端口漂移。
 pub fn pick_available_port(host: std::net::IpAddr, start: u16) -> Result<u16, String> {
-    use std::net::{SocketAddr, TcpListener};
+    use std::net::SocketAddr;
     let start = start.max(1);
     for port in start..=u16::MAX {
         let addr = SocketAddr::new(host, port);
-        if TcpListener::bind(addr).is_ok() {
+        if port_has_listener(addr) {
+            continue;
+        }
+        if bind_tcp_listener_reuse(addr).is_ok() {
             return Ok(port);
         }
     }

@@ -48,7 +48,15 @@ Windows 版的“网页端口/监听地址”由桌面小窗口统一管理（�
   请在 Windows 防火墙中放行该程序的 UDP/TCP 53 入站（或放行专用网络）。
 - 网页管理面板只监听本机回环 127.0.0.1，不对局域网暴露。
 
-五、数据与日志位置
+五、国外上游与系统代理
+------------------------
+• 国外 DoH 上游（Cloudflare / Google / Quad9 / AdGuard 等）自动使用 Windows 系统代理：
+  请先在 Clash / v2rayN 等代理软件中开启“系统代理”，再在网页“上游”中测试/保存。
+• DoT / DoQ 为直连协议，不使用系统代理；受限网络请优先选择 DoH。
+• 上游“引导 IP”留空会自动使用推荐节点；填写的引导 IP 连不通时，测试/保存会自动探测候选
+  IP 并修正（测试成功后弹窗里的引导 IP 会自动更新为可用值）。
+
+六、数据与日志位置
 -----------------
 默认都在：%LOCALAPPDATA%\NSGoGoGo Home\
 - config.toml                 配置文件（首次启动自动生成）
@@ -57,7 +65,7 @@ Windows 版的“网页端口/监听地址”由桌面小窗口统一管理（�
 - data\cache.bin              缓存快照（退出/重启时保存）
 - logs\server.log             进程标准输出日志（网页“实时日志”读取的是同一进程内存日志）
 
-六、版本更新
+七、版本更新
 ------------
 网页左侧“更新”页支持检查更新、自动更新设置与一键安装，默认使用 GitHub Releases 官方清单
 （https://github.com/izyw/NSGoGoGo-Home/releases/latest/download/latest.json，也可填写自建清单）。
@@ -66,7 +74,7 @@ NSGoGoGo-Home.exe（旧版保留为 NSGoGoGo-Home.exe.previous）→ 自动重�
 配置、缓存、账号与数据都保存在 %LOCALAPPDATA%\NSGoGoGo Home\，更新不会丢失。
 也可以在托盘菜单退出后，手动下载最新 Windows 压缩包并替换 exe。
 
-七、卸载
+八、卸载
 --------
 1. 取消窗口中的“开机自启”和“启动时隐藏到托盘”，再右键托盘图标选择“退出 NSGoGoGo Home”（仅点窗口 X 只会隐藏到托盘，服务仍运行）；
 2. 删除 %LOCALAPPDATA%\Programs\NSGoGoGo Home 目录和开始菜单快捷方式；

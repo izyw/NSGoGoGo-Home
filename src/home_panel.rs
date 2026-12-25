@@ -20,8 +20,8 @@ use crate::auth::{AdminStore, random_token, validate_new_password};
 use crate::config::Config;
 use crate::ecs::EcsSettings;
 use crate::home_settings::{
-    HomeSettings, HomeUpdateSettings, HomeUpstream, default_upstreams, normalize_upstream,
-    resolve_bootstrap,
+    HomeSettings, HomeUpdateSettings, HomeUpstream, bootstrap_candidates, default_upstreams,
+    normalize_upstream, preset_bootstrap, resolve_bootstrap,
 };
 use crate::querylog::{QueryEntry, QueryLog};
 use crate::resolver::Resolver;
@@ -608,9 +608,12 @@ fn render_response(resp: &HttpResponse, close: bool) -> Vec<u8> {
 // ---------------------------------------------------------------------------
 
 pub async fn serve(listen: SocketAddr, state: HomePanelState) -> Result<()> {
-    let listener = TcpListener::bind(listen)
-        .await
+    let std_listener = crate::util::bind_tcp_listener_reuse(listen)
         .with_context(|| format!("绑定 Web 管理面板失败: {listen}"))?;
+    std_listener
+        .set_nonblocking(true)
+        .context("设置 Web 管理面板非阻塞失败")?;
+    let listener = TcpListener::from_std(std_listener).context("接管 Web 管理面板监听失败")?;
     info!(%listen, "NSGoGoGo Home web panel listening (HTTP)");
     loop {
         let (stream, peer) = match listener.accept().await {
@@ -1190,8 +1193,7 @@ fn upstream_presets() -> Value {
         {"id": "cloudflare_doh", "group": "foreign", "protocol": "doh", "address": "https://cloudflare-dns.com/dns-query", "bootstrap": "1.1.1.1:443", "label": "Cloudflare DoH"},
         {"id": "google_doh", "group": "foreign", "protocol": "doh", "address": "https://dns.google/dns-query", "bootstrap": "8.8.8.8:443", "label": "Google DoH"},
         {"id": "quad9_doh", "group": "foreign", "protocol": "doh", "address": "https://dns.quad9.net/dns-query", "bootstrap": "9.9.9.9:443", "label": "Quad9 DoH"},
-        {"id": "adguard_doq", "group": "foreign", "protocol": "doq", "address": "dns.adguard-dns.com", "bootstrap": "94.140.14.14:853", "label": "AdGuard DNS DoQ"},
-        {"id": "cloudflare_dot", "group": "foreign", "protocol": "dot", "address": "cloudflare-dns.com", "bootstrap": "1.1.1.1:853", "label": "Cloudflare DoT"}
+        {"id": "adguard_doh", "group": "foreign", "protocol": "doh", "address": "https://dns.adguard-dns.com/dns-query", "bootstrap": "94.140.14.14:443", "label": "AdGuard DoH"}
     ])
 }
 
@@ -1282,10 +1284,45 @@ async fn handle_upstream_save(req: &Req, state: &HomePanelState) -> HttpResponse
         }
     };
     candidate = normalized;
-    candidate.bootstrap = match resolve_bootstrap(&candidate).await {
+    let requested_bootstrap = candidate.bootstrap.clone();
+    let normalized_bootstrap = match resolve_bootstrap(&candidate).await {
         Ok(value) => value,
         Err(err) => return api_error(400, "invalid_bootstrap", &err),
     };
+    let preset = preset_bootstrap(&candidate);
+    let custom_for_preset = preset
+        .as_deref()
+        .is_some_and(|preset| preset != normalized_bootstrap);
+    candidate.bootstrap = if custom_for_preset {
+        // 内置预设域名（如 doh.pub）常见的解析 IP 未必提供 DoH/DoT：实测当前引导 IP，
+        // 不连通就自动尝试推荐节点，避免保存后测试连接必定报“上游 xx 查询失败”。
+        match bootstrap_candidates(&candidate).await {
+            Ok(candidates) => {
+                let mut chosen = normalized_bootstrap.clone();
+                for candidate_bs in candidates.iter().take(2) {
+                    if probe_upstream_query(&candidate, candidate_bs, state)
+                        .await
+                        .is_ok()
+                    {
+                        chosen = candidate_bs.clone();
+                        break;
+                    }
+                }
+                chosen
+            }
+            Err(err) => return api_error(400, "invalid_bootstrap", &err),
+        }
+    } else {
+        normalized_bootstrap
+    };
+    if !requested_bootstrap.is_empty() && requested_bootstrap != candidate.bootstrap {
+        info!(
+            address = %candidate.address,
+            from = %requested_bootstrap,
+            to = %candidate.bootstrap,
+            "引导 IP 连接不通，已自动改用可用节点"
+        );
+    }
 
     let _guard = state.settings_guard.lock().await;
     let mut settings = match load_settings(state) {
@@ -1393,6 +1430,74 @@ async fn handle_upstream_reset(state: &HomePanelState) -> HttpResponse {
     json_resp(200, &payload)
 }
 
+async fn probe_upstream_query(
+    candidate: &HomeUpstream,
+    bootstrap: &str,
+    state: &HomePanelState,
+) -> Result<(hickory_server::proto::op::Message, f64), String> {
+    let name = "home-test-upstream".to_string();
+    let (url, host) = match candidate.protocol.as_str() {
+        "doh" | "doh3" => (Some(candidate.address.clone()), None),
+        _ => (None, Some(candidate.address.clone())),
+    };
+    let upstream_cfg = crate::config::UpstreamConfig {
+        name: name.clone(),
+        protocol: candidate.protocol.clone(),
+        url,
+        host,
+        bootstrap: bootstrap.to_string(),
+        ecs: candidate.ecs,
+        timeout_ms: 2500,
+    };
+    let groups = crate::config::GroupsConfig {
+        domestic: vec![name.clone()],
+        foreign: vec![name.clone()],
+        custom: HashMap::new(),
+    };
+    let ecs = EcsSettings::from_config(&state.base_config.ecs)
+        .map_err(|err| err.to_string())?
+        .with_enabled(false);
+    let pool = crate::upstream::UpstreamPool::new(
+        std::slice::from_ref(&upstream_cfg),
+        &groups,
+        ecs,
+        &state.base_config.performance,
+    )
+    .map_err(|err| err.to_string())?;
+    let qname = hickory_server::proto::rr::Name::from_ascii("example.com.")
+        .map_err(|err| err.to_string())?;
+    let mut msg = hickory_server::proto::op::Message::new(
+        rand::random::<u16>(),
+        hickory_server::proto::op::MessageType::Query,
+        hickory_server::proto::op::OpCode::Query,
+    );
+    msg.add_query(hickory_server::proto::op::Query::query(
+        qname,
+        hickory_server::proto::rr::RecordType::A,
+    ));
+    msg.metadata.recursion_desired = true;
+    let started = Instant::now();
+    let result = tokio::time::timeout(
+        Duration::from_secs(4),
+        pool.query_group(
+            "domestic",
+            &msg,
+            "127.0.0.1"
+                .parse::<IpAddr>()
+                .unwrap_or(IpAddr::from([127, 0, 0, 1])),
+        ),
+    )
+    .await;
+    match result {
+        Ok(Ok(response)) => {
+            let latency_ms = (started.elapsed().as_secs_f64() * 1000.0 * 10.0).round() / 10.0;
+            Ok((response, latency_ms))
+        }
+        Ok(Err(err)) => Err(format!("{err:#}")),
+        Err(_) => Err("测试查询超时（4 秒）".to_string()),
+    }
+}
+
 async fn handle_upstream_test(req: &Req, state: &HomePanelState) -> HttpResponse {
     #[derive(Deserialize)]
     struct TestReq {
@@ -1429,120 +1534,59 @@ async fn handle_upstream_test(req: &Req, state: &HomePanelState) -> HttpResponse
             return api_error(400, code, &err);
         }
     };
-    let bootstrap = match resolve_bootstrap(&candidate).await {
+    let candidates = match bootstrap_candidates(&candidate).await {
         Ok(value) => value,
         Err(err) => return api_error(400, "invalid_bootstrap", &err),
     };
-    let name = "home-test-upstream".to_string();
-    let (url, host) = match candidate.protocol.as_str() {
-        "doh" | "doh3" => (Some(candidate.address.clone()), None),
-        _ => (None, Some(candidate.address.clone())),
-    };
-    let upstream_cfg = crate::config::UpstreamConfig {
-        name: name.clone(),
-        protocol: candidate.protocol.clone(),
-        url,
-        host,
-        bootstrap: bootstrap.clone(),
-        ecs: candidate.ecs,
-        timeout_ms: 4000,
-    };
-    let groups = crate::config::GroupsConfig {
-        domestic: vec![name.clone()],
-        foreign: vec![name.clone()],
-        custom: HashMap::new(),
-    };
-    let ecs = match EcsSettings::from_config(&state.base_config.ecs) {
-        Ok(ecs) => ecs.with_enabled(false),
-        Err(err) => return api_error(500, "internal_error", &err.to_string()),
-    };
-    let pool = match crate::upstream::UpstreamPool::new(
-        std::slice::from_ref(&upstream_cfg),
-        &groups,
-        ecs,
-        &state.base_config.performance,
-    ) {
-        Ok(pool) => pool,
-        Err(err) => return api_error(400, "invalid_upstream", &err.to_string()),
-    };
-    let name_result = hickory_server::proto::rr::Name::from_ascii("example.com.");
-    let Ok(qname) = name_result else {
-        return api_error(500, "internal_error", "测试域名无效");
-    };
-    let mut msg = hickory_server::proto::op::Message::new(
-        rand::random::<u16>(),
-        hickory_server::proto::op::MessageType::Query,
-        hickory_server::proto::op::OpCode::Query,
-    );
-    msg.add_query(hickory_server::proto::op::Query::query(
-        qname,
-        hickory_server::proto::rr::RecordType::A,
-    ));
-    msg.metadata.recursion_desired = true;
-    let started = Instant::now();
-    let result = tokio::time::timeout(
-        Duration::from_secs(8),
-        pool.query_group(
-            "domestic",
-            &msg,
-            "127.0.0.1"
-                .parse::<IpAddr>()
-                .unwrap_or(IpAddr::from([127, 0, 0, 1])),
-        ),
-    )
-    .await;
-    match result {
-        Ok(Ok(response)) => {
-            let latency_ms = (started.elapsed().as_secs_f64() * 1000.0 * 10.0).round() / 10.0;
-            let rcode = format!("{:?}", response.metadata.response_code).to_ascii_uppercase();
-            let answers: Vec<String> = response
-                .answers
-                .iter()
-                .filter(|record| record.record_type() != hickory_server::proto::rr::RecordType::OPT)
-                .take(3)
-                .map(|record| format!("{} {}", record.record_type(), record.data))
-                .collect();
-            let answer_count = response
-                .answers
-                .iter()
-                .filter(|record| record.record_type() != hickory_server::proto::rr::RecordType::OPT)
-                .count();
-            let ok = rcode == "NOERROR";
-            json_resp(
-                200,
-                &json!({
-                    "ok": true,
-                    "reachable": ok,
-                    "latency_ms": latency_ms,
-                    "rcode": rcode,
-                    "answer_count": answer_count,
-                    "answers": answers,
-                    "bootstrap": bootstrap,
-                    "address": candidate.address,
-                }),
-            )
+    let mut last_error = "没有可用的引导 IP".to_string();
+    let mut last_bootstrap = candidates.first().cloned().unwrap_or_default();
+    for test_bootstrap in &candidates {
+        last_bootstrap = test_bootstrap.clone();
+        match probe_upstream_query(&candidate, test_bootstrap, state).await {
+            Ok((response, latency_ms)) => {
+                let rcode = format!("{:?}", response.metadata.response_code).to_ascii_uppercase();
+                let answers: Vec<String> = response
+                    .answers
+                    .iter()
+                    .filter(|record| record.record_type() != hickory_server::proto::rr::RecordType::OPT)
+                    .take(3)
+                    .map(|record| format!("{} {}", record.record_type(), record.data))
+                    .collect();
+                let answer_count = response
+                    .answers
+                    .iter()
+                    .filter(|record| record.record_type() != hickory_server::proto::rr::RecordType::OPT)
+                    .count();
+                let ok = rcode == "NOERROR";
+                return json_resp(
+                    200,
+                    &json!({
+                        "ok": true,
+                        "reachable": ok,
+                        "latency_ms": latency_ms,
+                        "rcode": rcode,
+                        "answer_count": answer_count,
+                        "answers": answers,
+                        "bootstrap": test_bootstrap,
+                        "address": candidate.address,
+                    }),
+                );
+            }
+            Err(err) => {
+                last_error = err;
+            }
         }
-        Ok(Err(err)) => json_resp(
-            200,
-            &json!({
-                "ok": true,
-                "reachable": false,
-                "error": err.to_string(),
-                "bootstrap": bootstrap,
-                "address": candidate.address,
-            }),
-        ),
-        Err(_) => json_resp(
-            200,
-            &json!({
-                "ok": true,
-                "reachable": false,
-                "error": "测试查询超时（8 秒）",
-                "bootstrap": bootstrap,
-                "address": candidate.address,
-            }),
-        ),
     }
+    json_resp(
+        200,
+        &json!({
+            "ok": true,
+            "reachable": false,
+            "error": last_error,
+            "bootstrap": last_bootstrap,
+            "address": candidate.address,
+        }),
+    )
 }
 
 async fn handle_update_check(state: &HomePanelState) -> HttpResponse {

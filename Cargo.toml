@@ -1,6 +1,6 @@
 [package]
 name = "nsgogogo-home"
-version = "0.2.2"
+version = "0.2.3"
 edition = "2024"
 rust-version = "1.88"
 description = "NSGoGoGo Home — 面向家庭和小型局域网的加密 DNS 转发网关（DoH/DoH3/DoT/DoQ 上游 + 可视化管理面板）"
@@ -44,6 +44,7 @@ rand = "0.9"
 reqwest = { version = "0.12", default-features = false, features = [
     "rustls-tls-webpki-roots",
     "http2",
+    "system-proxy",
 ] }
 ring = "0.17"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }

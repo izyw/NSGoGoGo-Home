@@ -21,7 +21,7 @@ use windows_sys::Win32::Foundation::{
 use windows_sys::Win32::Graphics::Gdi::{
     BeginPaint, BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, CreateFontW, CreatePen,
     CreateSolidBrush, DT_CENTER, DT_END_ELLIPSIS, DT_LEFT, DT_NOPREFIX, DT_RIGHT, DT_SINGLELINE,
-    DT_TOP, DT_VCENTER, DeleteDC, DeleteObject, DrawTextW, Ellipse, EndPaint, FillRect, HBRUSH,
+    DT_VCENTER, DeleteDC, DeleteObject, DrawTextW, Ellipse, EndPaint, FillRect, HBRUSH,
     HDC, HGDIOBJ, InvalidateRect, PAINTSTRUCT, PS_SOLID, RoundRect, SRCCOPY, SelectObject,
     SetBkColor, SetBkMode, SetTextColor, TRANSPARENT,
 };
@@ -43,16 +43,15 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     DestroyMenu, DestroyWindow, DispatchMessageW, ES_AUTOHSCROLL, ES_NUMBER, ES_READONLY,
     FindWindowW, GetClientRect, GetCursorPos, GetMessageW, GetSystemMetrics, GetWindowTextLengthW,
     GetWindowTextW, HICON, ICON_BIG, ICON_SMALL, IDC_ARROW, IDI_APPLICATION, IMAGE_ICON, IsIconic,
-    KillTimer, LR_DEFAULTCOLOR, LoadCursorW, LoadIconW, LoadImageW, MB_ICONERROR, MB_ICONQUESTION,
-    MB_OK,
-    MB_YESNO, MF_SEPARATOR, MF_STRING, MSG, MessageBoxW, PostMessageW, PostQuitMessage,
-    RegisterClassExW, RegisterWindowMessageW, SM_CXICON, SM_CXSCREEN, SM_CXSMICON, SM_CYICON,
-    SM_CYSCREEN, SM_CYSMICON, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWNORMAL, SendMessageW,
-    SetForegroundWindow, SetProcessDPIAware, SetTimer, SetWindowTextW, ShowWindow,
-    TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage,
-    WNDCLASSEXW, WM_APP, WM_CLOSE, WM_COMMAND, WM_CONTEXTMENU, WM_CTLCOLOREDIT,
+    IsWindowVisible, KillTimer, LR_DEFAULTCOLOR, LoadCursorW, LoadIconW, LoadImageW, MB_ICONERROR,
+    MB_ICONQUESTION, MB_OK, MB_YESNO, MF_SEPARATOR, MF_STRING, MSG, MessageBoxW, PostMessageW,
+    PostQuitMessage, RegisterClassExW, RegisterWindowMessageW, SIZE_MINIMIZED, SM_CXICON,
+    SM_CXSCREEN, SM_CXSMICON, SM_CYICON, SM_CYSCREEN, SM_CYSMICON, SW_HIDE, SW_RESTORE, SW_SHOW,
+    SW_SHOWNORMAL, SendMessageW, SetForegroundWindow, SetProcessDPIAware, SetTimer, SetWindowTextW,
+    ShowWindow, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage,
+    WNDCLASSEXW, WM_APP, WM_CLOSE, WM_COMMAND, WM_CONTEXTMENU, WM_CTLCOLORBTN, WM_CTLCOLOREDIT,
     WM_CTLCOLORSTATIC, WM_DESTROY, WM_DRAWITEM, WM_ERASEBKGND, WM_LBUTTONDBLCLK, WM_LBUTTONUP,
-    WM_NULL, WM_PAINT, WM_RBUTTONUP, WM_SETICON, WM_SETFONT, WM_TIMER, WS_CAPTION,
+    WM_NULL, WM_PAINT, WM_RBUTTONUP, WM_SETICON, WM_SETFONT, WM_SIZE, WM_TIMER, WS_CAPTION,
     WS_CHILD, WS_CLIPCHILDREN, WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU, WS_TABSTOP, WS_VISIBLE,
 };
 
@@ -86,6 +85,14 @@ const COLOR_RED: u32 = 0xB42318;
 const COLOR_BLUE: u32 = 0xEB6325; // #2563EB
 const COLOR_BLUE_PRESSED: u32 = 0xD84E1D; // #1D4ED8
 const COLOR_BLUE_SOFT: u32 = 0xFFF6EF; // #EFF6FF
+const COLOR_APPLY_BG: u32 = 0xFFF6EF; // #EFF6FF
+const COLOR_APPLY_PRESSED: u32 = 0xFEEADB; // #DBEAFE
+const COLOR_APPLY_BORDER: u32 = 0xFEDBBF; // #BFDBFE
+const COLOR_APPLY_TEXT: u32 = 0xD84E1D; // #1D4ED8
+const COLOR_SECONDARY_BG: u32 = 0xF9F5F1; // #F1F5F9
+const COLOR_SECONDARY_PRESSED: u32 = 0xF0E8E2; // #E2E8F0
+const COLOR_SECONDARY_BORDER: u32 = 0xE1D5CB; // #CBD5E1
+const COLOR_SECONDARY_TEXT: u32 = 0x554133; // #334155
 const COLOR_HEADER: u32 = 0x2A170F; // #0F172A
 const COLOR_HEADER_PLATE: u32 = 0x3B2A1E; // #1E293B
 const COLOR_HEADER_BORDER: u32 = 0x55433A; // #334155
@@ -95,10 +102,10 @@ const COLOR_INPUT_BG: u32 = 0xFCF9F8; // #F8FAFC
 const COLOR_WHITE: u32 = 0xFFFFFF;
 
 const WIN_W: i32 = 580;
-const WIN_H: i32 = 438;
+const WIN_H: i32 = 448;
 const CARD1_Y: i32 = 114;
-const CARD1_H: i32 = 152;
-const CARD2_Y: i32 = 278;
+const CARD1_H: i32 = 166;
+const CARD2_Y: i32 = 292;
 const CARD2_H: i32 = 140;
 const URL_BOX_X: i32 = 40;
 const URL_BOX_Y: i32 = 156;
@@ -108,22 +115,23 @@ const OPEN_BTN_X: i32 = 422;
 const OPEN_BTN_Y: i32 = 156;
 const OPEN_BTN_W: i32 = 118;
 const OPEN_BTN_H: i32 = 40;
-const PORT_BOX_X: i32 = 104;
+const PORT_BOX_X: i32 = 110;
 const PORT_BOX_Y: i32 = 206;
 const PORT_BOX_W: i32 = 92;
 const PORT_BOX_H: i32 = 38;
-const APPLY_BTN_X: i32 = 204;
+const APPLY_BTN_X: i32 = 212;
 const APPLY_BTN_Y: i32 = 206;
-const APPLY_BTN_W: i32 = 66;
+const APPLY_BTN_W: i32 = 68;
 const APPLY_BTN_H: i32 = 38;
-const RESTART_BTN_X: i32 = 464;
-const RESTART_BTN_Y: i32 = 288;
+const PORT_HINT_Y: i32 = 252;
+const RESTART_BTN_X: i32 = 444;
+const RESTART_BTN_Y: i32 = 302;
 const RESTART_BTN_W: i32 = 96;
 const RESTART_BTN_H: i32 = 32;
 const AUTO_CHECK_X: i32 = 38;
-const AUTO_CHECK_Y: i32 = 322;
+const AUTO_CHECK_Y: i32 = 336;
 const HIDDEN_CHECK_X: i32 = 38;
-const HIDDEN_CHECK_Y: i32 = 352;
+const HIDDEN_CHECK_Y: i32 = 366;
 const CHECK_W: i32 = 500;
 const CHECK_H: i32 = 28;
 
@@ -199,6 +207,7 @@ struct Handles {
     font_status: isize,
     status_kind: u8,
     status_text: String,
+    probe_failures: u8,
     dpi: f32,
 }
 
@@ -501,6 +510,7 @@ fn run_launcher(cli: Cli) -> i32 {
         font_status,
         status_kind: 0,
         status_text: "正在启动服务…".to_string(),
+        probe_failures: 0,
         dpi,
     };
     {
@@ -552,6 +562,7 @@ fn run_launcher(cli: Cli) -> i32 {
         }
         unsafe {
             ShowWindow(hwnd, SW_SHOW);
+            InvalidateRect(hwnd, std::ptr::null(), 0);
         }
     }
     unsafe {
@@ -607,6 +618,11 @@ fn ensure_config_and_port(requested_path: PathBuf) -> Result<(PathBuf, u16), Str
     };
     let listen = "127.0.0.1";
     let actual = pick_panel_port(start, cfg.home.dns_port)?;
+    if actual != start {
+        launcher_log(&format!("panel port {start} occupied, auto shifted to {actual}"));
+    } else {
+        launcher_log(&format!("panel port {actual} ready"));
+    }
     let text = if actual != start || cfg.home.panel_listen != listen {
         let updated = config::update_home_panel_toml(&text, listen, actual);
         Config::parse_str(&updated, base, false)
@@ -879,8 +895,13 @@ fn set_status_locked(launcher: &mut Launcher, text: &str, kind: u8) {
     launcher.handles.status_kind = kind;
     launcher.handles.status_text = text.to_string();
     if launcher.handles.hwnd != 0 {
-        unsafe {
-            InvalidateRect(launcher.handles.hwnd as HWND, std::ptr::null(), 0);
+        let hwnd = launcher.handles.hwnd as HWND;
+        // 最小化或隐藏到托盘期间不触发任何重绘，避免任务栏缩略图/窗口标题闪烁。
+        let paintable = unsafe { IsIconic(hwnd) == 0 && IsWindowVisible(hwnd) != 0 };
+        if paintable {
+            unsafe {
+                InvalidateRect(hwnd, std::ptr::null(), 0);
+            }
         }
     }
 }
@@ -920,10 +941,19 @@ fn apply_port_from_control(hwnd: isize) {
         "apply port: desired={desired} old_port={old_port} dns_port={dns_port} config={}",
         config_path.display()
     ));
+    let mut guard = LAUNCHER.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(launcher) = guard.as_mut() else { return };
+    set_status_locked(launcher, "正在重启服务…", 0);
+    // 先停掉自己的旧服务再探测端口：否则应用当前相同端口时会把自己的监听误判为“被占用”而每次 +1。
+    stop_child_locked(launcher, 3500);
+    launcher.handles.probe_failures = 0;
     let actual = match pick_panel_port(desired, dns_port) {
         Ok(p) => p,
         Err(err) => {
             launcher_log(&format!("apply port: pick failed: {err}"));
+            let _ = start_child_locked(launcher);
+            set_status_locked(launcher, "正在启动服务…", 0);
+            drop(guard);
             msg_box(hwnd, &err, "网页端口", MB_OK | MB_ICONERROR);
             return;
         }
@@ -940,29 +970,30 @@ fn apply_port_from_control(hwnd: isize) {
     })();
     if let Err(err) = result {
         launcher_log(&format!("apply port: save failed: {err}"));
+        let _ = start_child_locked(launcher);
+        set_status_locked(launcher, "正在启动服务…", 0);
+        drop(guard);
         msg_box(hwnd, &err, "网页端口", MB_OK | MB_ICONERROR);
         return;
     }
     launcher_log("apply port: config written, restarting child");
-    let mut guard = LAUNCHER.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(launcher) = guard.as_mut() {
-        launcher.port = actual;
-        update_url_locked(launcher);
-        stop_child_locked(launcher, 3500);
-        let note = if actual != desired {
-            format!("端口 {desired} 已被占用，已自动改用 {actual}")
-        } else {
-            format!("网页端口已改为 {actual}")
-        };
-        set_status_locked(launcher, "正在重启服务…", 0);
-        match start_child_locked(launcher) {
-            Ok(()) => {
-                let _ = note;
-            }
-            Err(_err) => set_status_locked(launcher, "启动失败", 2),
+    launcher.port = actual;
+    launcher.handles.probe_failures = 0;
+    update_url_locked(launcher);
+    if actual != desired {
+        launcher_log(&format!("apply port: desired {desired} occupied, fallback {actual}"));
+    }
+    match start_child_locked(launcher) {
+        Ok(()) => {
+            launcher_log(&format!("apply port: restarted on {actual}"));
+        }
+        Err(err) => {
+            launcher_log(&format!("apply port: start child failed: {err}"));
+            set_status_locked(launcher, "启动失败", 2);
+            drop(guard);
+            msg_box(hwnd, &err, "网页端口", MB_OK | MB_ICONERROR);
         }
     }
-    let _ = old_port;
 }
 
 fn restart_from_control(hwnd: isize) {
@@ -1208,6 +1239,7 @@ fn show_main_window(hwnd: isize) {
             ShowWindow(hwnd, SW_SHOW);
         }
         SetForegroundWindow(hwnd);
+        InvalidateRect(hwnd, std::ptr::null(), 0);
     }
     launcher_log("main window shown");
 }
@@ -1473,6 +1505,7 @@ fn timer_tick() {
         return;
     }
     if restart {
+        launcher.handles.probe_failures = 0;
         set_status_locked(launcher, "正在重启服务…", 0);
         if let Err(err) = start_child_locked(launcher) {
             launcher_log(&format!("restart child failed: {err}"));
@@ -1481,12 +1514,26 @@ fn timer_tick() {
         return;
     }
     if launcher.child.is_some() {
+        let hwnd = launcher.handles.hwnd as HWND;
+        // 最小化/隐藏到托盘时不做 TCP 探测也不刷新界面：任务栏缩略图不会再周期性闪烁。
+        let visible = !hwnd.is_null() && unsafe { IsIconic(hwnd) == 0 && IsWindowVisible(hwnd) != 0 };
+        if !visible {
+            launcher.handles.probe_failures = 0;
+            return;
+        }
         let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), launcher.port);
-        let up = TcpStream::connect_timeout(&addr, Duration::from_millis(80)).is_ok();
-        if up && launcher.handles.status_kind != 1 {
-            set_status_locked(launcher, "服务运行中", 1);
-        } else if !up && launcher.handles.status_kind == 1 {
-            set_status_locked(launcher, "正在启动服务…", 0);
+        let up = TcpStream::connect_timeout(&addr, Duration::from_millis(220)).is_ok();
+        if up {
+            launcher.handles.probe_failures = 0;
+            if launcher.handles.status_kind != 1 {
+                set_status_locked(launcher, "服务运行中", 1);
+            }
+        } else {
+            // 连续两次探测失败才改状态，避免偶发超时让状态胶囊在“启动中/运行中”之间闪烁。
+            launcher.handles.probe_failures = launcher.handles.probe_failures.saturating_add(1);
+            if launcher.handles.probe_failures >= 2 && launcher.handles.status_kind == 1 {
+                set_status_locked(launcher, "正在启动服务…", 0);
+            }
         }
     }
 }
@@ -1556,6 +1603,10 @@ fn paint_window(hwnd: isize) {
     unsafe {
         let mut ps: PAINTSTRUCT = std::mem::zeroed();
         let hdc = BeginPaint(hwnd as HWND, &mut ps);
+        if IsIconic(hwnd as HWND) != 0 {
+            EndPaint(hwnd as HWND, &ps);
+            return;
+        }
         let mut client = RECT {
             left: 0,
             top: 0,
@@ -1563,8 +1614,12 @@ fn paint_window(hwnd: isize) {
             bottom: 0,
         };
         GetClientRect(hwnd as HWND, &mut client);
-        let width = client.right.max(1);
-        let height = client.bottom.max(1);
+        if client.right <= 0 || client.bottom <= 0 {
+            EndPaint(hwnd as HWND, &ps);
+            return;
+        }
+        let width = client.right;
+        let height = client.bottom;
         let mem = CreateCompatibleDC(hdc);
         let bmp = CreateCompatibleBitmap(hdc, width, height);
         let old_bmp = SelectObject(mem, bmp as HGDIOBJ);
@@ -1718,18 +1773,18 @@ fn paint_window(hwnd: isize) {
         );
         fill_round_rect(mem, s(PORT_BOX_X), s(PORT_BOX_Y), s(PORT_BOX_W), s(PORT_BOX_H), s(10), COLOR_INPUT_BG, COLOR_BORDER);
         let port_hint = RECT {
-            left: s(282),
-            top: s(PORT_BOX_Y + 1),
+            left: s(40),
+            top: s(PORT_HINT_Y),
             right: width - s(40),
-            bottom: s(PORT_BOX_Y + PORT_BOX_H - 1),
+            bottom: s(PORT_HINT_Y + 18),
         };
         draw_text_in(
             mem,
-            "默认 3000，占用时自动顺延\n修改端口后服务自动重启",
+            "默认 3000，端口被占用时自动顺延；修改端口后服务会自动重启",
             port_hint,
             f_small,
             COLOR_MUTED,
-            DT_LEFT | DT_TOP | DT_NOPREFIX,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS,
         );
 
         // 卡片 2：启动与后台
@@ -1783,15 +1838,15 @@ fn draw_owner_button(dis: &DRAWITEMSTRUCT) {
             "打开网页",
         ),
         ID_APPLY_PORT => (
-            if selected { rgb(241, 245, 249) } else { COLOR_WHITE },
-            COLOR_BORDER,
-            COLOR_TEXT,
+            if selected { COLOR_APPLY_PRESSED } else { COLOR_APPLY_BG },
+            COLOR_APPLY_BORDER,
+            COLOR_APPLY_TEXT,
             "应用",
         ),
         ID_RESTART => (
-            if selected { rgb(241, 245, 249) } else { rgb(248, 250, 252) },
-            COLOR_BORDER,
-            COLOR_TEXT,
+            if selected { COLOR_SECONDARY_PRESSED } else { COLOR_SECONDARY_BG },
+            COLOR_SECONDARY_BORDER,
+            COLOR_SECONDARY_TEXT,
             "重启服务",
         ),
         _ => (COLOR_WHITE, COLOR_BORDER, COLOR_TEXT, ""),
@@ -1804,6 +1859,8 @@ fn draw_owner_button(dis: &DRAWITEMSTRUCT) {
     let rect = dis.rcItem;
     let width = rect.right - rect.left;
     let height = rect.bottom - rect.top;
+    // 先用卡片底色铺满整个按钮矩形，圆角外的四角不再露出系统按钮灰底/方块。
+    fill_rect_color(dis.hDC, &rect, COLOR_CARD);
     fill_round_rect(dis.hDC, rect.left, rect.top, width, height, 9, fill, border);
     let font = {
         let guard = LAUNCHER.lock().unwrap_or_else(|e| e.into_inner());
@@ -1821,6 +1878,22 @@ fn draw_owner_button(dis: &DRAWITEMSTRUCT) {
         text_color,
         DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
     );
+}
+
+fn handle_ctlcolor_button(wparam: WPARAM) -> LRESULT {
+    let hdc = wparam as HDC;
+    let mut brush = 0isize;
+    if let Ok(guard) = LAUNCHER.try_lock()
+        && let Some(launcher) = guard.as_ref()
+    {
+        brush = launcher.handles.brush_card;
+    }
+    unsafe {
+        SetBkMode(hdc, TRANSPARENT as i32);
+        SetBkColor(hdc, COLOR_CARD);
+        SetTextColor(hdc, COLOR_TEXT);
+    }
+    brush as LRESULT
 }
 
 fn handle_ctlcolor(wparam: WPARAM, lparam: LPARAM, is_edit: bool) -> LRESULT {
@@ -1900,6 +1973,16 @@ unsafe extern "system" fn wnd_proc(
         WM_ERASEBKGND => 1,
         WM_CTLCOLORSTATIC => handle_ctlcolor(wparam, lparam, false),
         WM_CTLCOLOREDIT => handle_ctlcolor(wparam, lparam, true),
+        WM_CTLCOLORBTN => handle_ctlcolor_button(wparam),
+        WM_SIZE => {
+            // 最小化时不重绘；恢复/最大化时统一刷新一次，避免持续刷新造成闪烁。
+            if wparam as u32 != SIZE_MINIMIZED {
+                unsafe {
+                    InvalidateRect(hwnd, std::ptr::null(), 0);
+                }
+            }
+            0
+        }
         WM_TIMER => {
             if wparam == TIMER_ID {
                 timer_tick();

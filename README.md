@@ -15,7 +15,7 @@
 本机按国内 / 国外域名分流，将查询通过 **DoH / DoH3 / DoT / DoQ** 加密转发到你设置的上游，
 并提供带账号登录、中英文切换、查询统计、查询日志和自动更新的可视化管理面板。
 
-- 版本：0.2.2
+- 版本：0.2.3
 - 可执行文件：`NSGoGoGo-Home`
 - 配置文件：`/etc/nsgogogo-home/config.toml`
 - 数据目录：`/var/lib/nsgogogo-home`
@@ -77,7 +77,7 @@ NSGoGoGo Home 运行在局域网里的一台常开设备（软路由、NAS、树
 | 热重载 | 配置、`home-settings.json`、ACL allow_file、域名规则文件约 3 秒自动检测；面板保存立即触发；`SIGHUP` 立即重载；监听/端口/面板账号等启动项需重启 |
 | 跨架构 | x86_64 / aarch64 静态 musl 发布包，不依赖目标机 glibc；另提供 OpenWrt 版（`.ipk` / tar.gz，支持 x86_64、aarch64、armv7） |
 | OpenWrt 集成 |  `openwrt/` 打包：procd 服务、dnsmasq 自动转发与还原、真实客户端 IP 还原（`add-subnet` ECS）、OpenWrt 默认配置；详见 [`openwrt/README.openwrt.md`](openwrt/README.openwrt.md) |
-| Windows 版 | 单 exe：默认打开 580×438 现代卡片式 Win32 小型启动窗口（状态、网页地址/打开网页、网页端口默认 `127.0.0.1:3000` 占用自动顺延、开机自启、启动时隐藏到托盘、重启服务）；后台无窗口子进程跑 DNS/面板；端口与自启在小窗口，其余全部在网页配置；详见 [`docs/windows.md`](docs/windows.md) |
+| Windows 版 | 单 exe：默认打开 580×448 现代卡片式 Win32 小型启动窗口（状态、网页地址/打开网页、网页端口默认 `127.0.0.1:3000` 占用自动顺延、开机自启、启动时隐藏到托盘、重启服务）；后台无窗口子进程跑 DNS/面板；端口与自启在小窗口，其余全部在网页配置；详见 [`docs/windows.md`](docs/windows.md) |
 | 配置与调试（全平台统一） | 所有版本共用网页“配置与调试”页：平台/入口、4 个快捷入口、启动与访问、运行诊断、实时日志（内存环）、完整 `config.toml` 在线校验/保存/热重载/重启提示；Windows 显示开机自启开关与重启服务；详见 [`docs/unified-config-panel.md`](docs/unified-config-panel.md) |
 
 ## 性能实测（0.2.1，五方同轮）
@@ -309,8 +309,9 @@ Windows 版没有传统软件主界面，只有一个**小型启动窗口** + �
 2. 现代卡片式小窗口显示网页管理地址（默认 `http://127.0.0.1:3000`；**3000 被占用会从 3000 向后自动顺延**并显示实际端口）、“打开网页”、“网页端口 + 应用”、“开机自启（登录 Windows 后自动启动）”、“启动时隐藏到托盘（后台运行，不显示窗口）”、“重启服务”。点击右上角 X 隐藏到系统托盘（DNS 服务继续运行）；托盘左键单击/双击恢复窗口，右键菜单可显示主窗口、打开网页面板或退出；再次双击程序也会唤起已有窗口。
 3. 网页首次登录 `admin` / `admin`，立即改密；左侧 **“配置与调试”** 页集中所有 DNS/上游/缓存/ECS/ACL/日志/调试设置，并可在“完整配置（config.toml）”中在线校验、保存、热重载；监听/缓存/查询日志等需重启的设置会提示并可用“重启服务”自动重启。
 4. 局域网设备把 DNS 指向这台 Windows 电脑的局域网 IP（程序默认监听 `0.0.0.0:53`，UDP/TCP）；概览页 DNS 地址卡片优先显示本机 `127.0.0.1`（标注“本机”），再显示局域网地址（标注“其他设备”）。首次启动如弹出 Windows 防火墙提示请允许“专用网络”，否则需手动放行 UDP/TCP 53 入站。管理面板只监听 `127.0.0.1`。
-5. 配置文件、管理员账号、上游/更新设置、启动器偏好与缓存快照都在 `%LOCALAPPDATA%\NSGoGoGo Home\`（`config.toml`、`launcher.json`、`data\`、`logs\server.log`）；入口目录与程序目录分离，替换 exe 不会丢数据。开机自启写在当前用户 `HKCU\…\Run`（注册表 Run 项），无需管理员。
-6. **升级**：在网页“更新”页检查并点击更新即可（默认使用官方 GitHub Release 清单，也支持自建清单）；Windows 由启动器下载校验并暂存新 exe，服务退出后替换安装目录 exe（旧文件保留为 `.previous`）并自动重新启动，配置与数据保留。也可手动替换 exe。
+5. **国外上游与系统代理**：DoH 上游会自动使用 Windows 系统代理（例如 Clash / v2rayN 开启“系统代理”）；DoT/DoQ 走直连不使用系统代理。上游编辑框的“引导 IP”留空或失效时，测试/保存会自动在预设与系统解析的候选 IP 中实测并修正。
+6. 配置文件、管理员账号、上游/更新设置、启动器偏好与缓存快照都在 `%LOCALAPPDATA%\NSGoGoGo Home\`（`config.toml`、`launcher.json`、`data\`、`logs\server.log`）；入口目录与程序目录分离，替换 exe 不会丢数据。开机自启写在当前用户 `HKCU\…\Run`（注册表 Run 项），无需管理员。
+7. **升级**：在网页“更新”页检查并点击更新即可（默认使用官方 GitHub Release 清单，也支持自建清单）；Windows 由启动器下载校验并暂存新 exe，服务退出后替换安装目录 exe（旧文件保留为 `.previous`）并自动重新启动，配置与数据保留。也可手动替换 exe。
 
 构建/打包：`CARGO_TARGET_DIR=… CARGO_NET_OFFLINE=true ./scripts/build-windows.sh`（需要 Rust `x86_64-pc-windows-gnu` 目标与 `x86_64-w64-mingw32-gcc`），产物 `dist/NSGoGoGo-Home-<版本>-windows-x86_64.zip` + `.sha256` + JSON。
 

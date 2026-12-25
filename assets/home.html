@@ -1027,12 +1027,14 @@ const I18N = {
     up_stats:"成功 {ok} · 失败 {fail} · 延迟 {ms}", up_health:"健康度 {p}", up_throttled:"失败降权中", up_no_stats:"暂无运行统计",
     up_modal_add:"添加上游", up_modal_edit:"编辑上游", up_group:"分组", up_group_domestic:"国内上游", up_group_foreign:"国外上游",
     up_protocol:"协议", up_address:"上游地址", up_address_ph_doh:"https://dns.alidns.com/dns-query 或 dns.alidns.com", up_address_ph_dot:"例如 dns.alidns.com", up_address_help_doh:"支持完整 https:// URL，也可只填主机名（自动补全 https:// 与 /dns-query）。", up_address_help_dot:"填主机名即可，真实连接地址由引导 IP 决定；默认端口 853。",
-    up_bootstrap:"引导 IP（bootstrap）", up_bootstrap_ph:"例如 223.5.5.5:443；留空自动解析", up_bootstrap_help:"固定上游 IP，避免依赖系统 DNS；留空将用系统解析结果填入一次并保存。",
+    up_bootstrap:"引导 IP（bootstrap）", up_bootstrap_ph:"例如 223.5.5.5:443；留空自动解析", up_bootstrap_help:"固定上游 IP，避免依赖系统 DNS；留空自动选择可用节点，连不通时测试/保存会自动修正。",
     up_ecs_label:"向上游发送 ECS（客户端子网）", up_presets:"常用预设", up_test_btn:"测试连接", up_save:"保存并生效", up_saving:"保存中…", up_testing:"测试中…",
+    up_foreign_proxy_hint:"国外 DoH 会自动使用 Windows 系统代理（如 Clash / v2rayN 开启系统代理即可）；若无法直连，请先在代理软件中开启系统代理。",
+    up_foreign_raw_hint:"DoT/DoQ 走直连，不使用系统代理；受限网络建议改用 DoH。",
     up_delete_title:"删除上游", up_delete_body:"确定要删除上游 {addr} 吗？删除后会立即触发热重载。", up_reset_title:"恢复默认上游", up_reset_body:"将把国内、国外上游列表恢复为内置默认预设（阿里/DNSPod 与 Cloudflare/Google），当前自定义上游会被覆盖。",
     cancel:"取消", confirm:"确认", close:"关闭",
     toast_saved:"已保存，正在热重载", toast_deleted:"已删除，正在热重载", toast_reset:"已恢复默认上游", toast_copied:"已复制",
-    toast_test_ok:"连接正常：{rcode} · {ms} ms", toast_test_bad:"连接失败：{err}", toast_pw_changed:"密码已更新", toast_settings_saved:"设置已保存",
+    toast_test_ok:"连接正常：{rcode} · {ms} ms", toast_test_fixed:"连接正常：{rcode} · {ms} ms（引导 IP 已自动修正为 {bootstrap}）", toast_test_fixed_unsaved:"连接正常：{rcode} · {ms} ms（当前引导 IP 不可用，测试改用 {bootstrap}；请编辑保存修正）", toast_test_bad:"连接失败：{err}", toast_pw_changed:"密码已更新", toast_settings_saved:"设置已保存",
     toast_check_done:"检查完成", toast_up_to_date:"当前已是最新版本", toast_update_installed:"更新已安装", toast_logged_out:"已退出登录",
     toast_update_restarting:"更新已安装，正在重启服务…", toast_updated_relogin:"更新完成，服务已重启，请重新登录。",
     upd_current:"当前版本", upd_latest:"最新版本", upd_latest_unknown:"尚未检查", upd_has_new:"发现新版本 v{version}", upd_is_latest:"已是最新版本", upd_last_check:"上次检查：{time}", upd_never_checked:"尚未检查",
@@ -1133,10 +1135,12 @@ const I18N = {
     up_protocol:"Protocol", up_address:"Upstream address", up_address_ph_doh:"https://dns.alidns.com/dns-query or dns.alidns.com", up_address_ph_dot:"e.g. dns.alidns.com", up_address_help_doh:"Accepts a full https:// URL or just a hostname (https:// and /dns-query are added automatically).", up_address_help_dot:"Enter the hostname only; the real endpoint comes from the bootstrap IP. Default port 853.",
     up_bootstrap:"Bootstrap IP", up_bootstrap_ph:"e.g. 223.5.5.5:443; leave empty to resolve", up_bootstrap_help:"Pin the upstream IP to avoid relying on system DNS. If empty, the system resolver result is stored once.",
     up_ecs_label:"Send ECS (client subnet) to upstream", up_presets:"Quick presets", up_test_btn:"Test connection", up_save:"Save & apply", up_saving:"Saving…", up_testing:"Testing…",
+    up_foreign_proxy_hint:"Foreign DoH uses the Windows system proxy automatically (enable System Proxy in Clash / v2rayN, etc.). If direct access is blocked, turn on the system proxy first.",
+    up_foreign_raw_hint:"DoT/DoQ connect directly and do not use the system proxy; use DoH on restricted networks.",
     up_delete_title:"Delete upstream", up_delete_body:"Delete upstream {addr}? It will trigger a hot reload immediately.", up_reset_title:"Restore default upstreams", up_reset_body:"Domestic and foreign lists will be reset to the built-in defaults (AliDNS/DNSPod and Cloudflare/Google). Custom upstreams will be overwritten.",
     cancel:"Cancel", confirm:"Confirm", close:"Close",
     toast_saved:"Saved — hot reloading", toast_deleted:"Deleted — hot reloading", toast_reset:"Default upstreams restored", toast_copied:"Copied",
-    toast_test_ok:"Reachable: {rcode} · {ms} ms", toast_test_bad:"Connection failed: {err}", toast_pw_changed:"Password updated", toast_settings_saved:"Settings saved",
+    toast_test_ok:"Reachable: {rcode} · {ms} ms", toast_test_fixed:"Reachable: {rcode} · {ms} ms (bootstrap IP auto-fixed to {bootstrap})", toast_test_fixed_unsaved:"Reachable: {rcode} · {ms} ms (current bootstrap IP failed; tested with {bootstrap}; edit and save to fix)", toast_test_bad:"Connection failed: {err}", toast_pw_changed:"Password updated", toast_settings_saved:"Settings saved",
     toast_check_done:"Check complete", toast_up_to_date:"You are on the latest version", toast_update_installed:"Update installed", toast_logged_out:"Signed out",
     toast_update_restarting:"Update installed, restarting service…", toast_updated_relogin:"Update complete, service restarted. Please sign in again.",
     upd_current:"Current version", upd_latest:"Latest version", upd_latest_unknown:"Not checked yet", upd_has_new:"Version {version} available", upd_is_latest:"Up to date", upd_last_check:"Last checked: {time}", upd_never_checked:"Never checked",
@@ -1744,8 +1748,7 @@ const PROTOCOL_PRESETS = {
     { protocol:"doh", address:"https://cloudflare-dns.com/dns-query", bootstrap:"1.1.1.1:443", label:"Cloudflare DoH" },
     { protocol:"doh", address:"https://dns.google/dns-query", bootstrap:"8.8.8.8:443", label:"Google DoH" },
     { protocol:"doh", address:"https://dns.quad9.net/dns-query", bootstrap:"9.9.9.9:443", label:"Quad9 DoH" },
-    { protocol:"doq", address:"dns.adguard-dns.com", bootstrap:"94.140.14.14:853", label:"AdGuard DoQ" },
-    { protocol:"dot", address:"cloudflare-dns.com", bootstrap:"1.1.1.1:853", label:"Cloudflare DoT" },
+    { protocol:"doh", address:"https://dns.adguard-dns.com/dns-query", bootstrap:"94.140.14.14:443", label:"AdGuard DoH" },
   ]
 };
 function openUpstreamModal(existing) {
@@ -1801,7 +1804,9 @@ function openUpstreamModal(existing) {
   function refreshFormHints() {
     const isDoh = protocol === "doh" || protocol === "doh3";
     addrInput.placeholder = t(isDoh ? "up_address_ph_doh" : "up_address_ph_dot");
-    help.textContent = t(isDoh ? "up_address_help_doh" : "up_address_help_dot");
+    let helpText = t(isDoh ? "up_address_help_doh" : "up_address_help_dot");
+    if (group === "foreign") helpText += " " + t(isDoh ? "up_foreign_proxy_hint" : "up_foreign_raw_hint");
+    help.textContent = helpText;
     const presets = (PROTOCOL_PRESETS[group] || []).filter(p => p.protocol === protocol || (protocol === "doh3" && p.protocol === "doh"));
     chips.innerHTML = presets.length ? '<span class="muted small" style="margin-right:4px">' + esc(t("up_presets")) + ':</span>' + presets.map((p, i) =>
       '<button type="button" class="chip" data-preset="' + i + '">' + esc(p.label) + '</button>').join("") : "";
@@ -1841,7 +1846,9 @@ function openUpstreamModal(existing) {
       const res = await api("/api/upstreams/test", { method: "POST", body });
       if (res.reachable) {
         testBox.className = "test-result show ok";
-        testBox.textContent = t("toast_test_ok", { rcode: res.rcode, ms: res.latency_ms });
+        const fixed = !!res.bootstrap && res.bootstrap !== body.bootstrap;
+        if (fixed) $("#upBootstrap", modal).value = res.bootstrap;
+        testBox.textContent = t(fixed ? "toast_test_fixed" : "toast_test_ok", { rcode: res.rcode, ms: res.latency_ms, bootstrap: res.bootstrap });
       } else {
         testBox.className = "test-result show bad";
         testBox.textContent = t("toast_test_bad", { err: res.error || "unreachable" });
@@ -1903,8 +1910,10 @@ async function testExistingUpstream(u) {
   toast(t("up_testing"), "info");
   try {
     const res = await api("/api/upstreams/test", { method: "POST", body: { group: u.group, protocol: u.protocol, address: u.address, bootstrap: u.bootstrap, ecs: u.ecs } });
-    if (res.reachable) toast(t("toast_test_ok", { rcode: res.rcode, ms: res.latency_ms }), "ok");
-    else toast(t("toast_test_bad", { err: res.error || "unreachable" }), "err");
+    if (res.reachable) {
+      const fixed = !!res.bootstrap && res.bootstrap !== u.bootstrap;
+      toast(t(fixed ? "toast_test_fixed_unsaved" : "toast_test_ok", { rcode: res.rcode, ms: res.latency_ms, bootstrap: res.bootstrap }), "ok");
+    } else toast(t("toast_test_bad", { err: res.error || "unreachable" }), "err");
   } catch (err) { toast(errText(err), "err"); }
 }
 

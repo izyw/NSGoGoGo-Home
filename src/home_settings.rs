@@ -472,6 +472,9 @@ pub async fn resolve_bootstrap(upstream: &HomeUpstream) -> std::result::Result<S
     if !upstream.bootstrap.trim().is_empty() {
         return parse_bootstrap(&upstream.bootstrap, default_port(upstream));
     }
+    if let Some(preset) = preset_bootstrap(upstream) {
+        return Ok(preset);
+    }
     let host = host_for_lookup(upstream)?;
     let port = default_port(upstream);
     // 优先把主机名当作 IP 字面量处理。
@@ -490,6 +493,69 @@ pub async fn resolve_bootstrap(upstream: &HomeUpstream) -> std::result::Result<S
         .next()
         .map(format_socket_addr)
         .ok_or_else(|| "未解析到可用 IP，请手动填写 bootstrap（IP:端口）".to_string())
+}
+
+/// 内置常用上游的推荐引导 IP:端口（与面板预设保持一致）。
+/// 某些域名解析到多台服务器，其中并非每台都提供 DoH/DoT/DoQ 服务，优先使用已知可用节点。
+pub fn preset_bootstrap(upstream: &HomeUpstream) -> Option<String> {
+    let host = host_for_lookup(upstream).ok()?.to_ascii_lowercase();
+    let ip = match (upstream.protocol.as_str(), host.as_str()) {
+        ("doh" | "doh3", "dns.alidns.com") => "223.5.5.5",
+        ("doh" | "doh3", "doh.pub") => "1.12.12.12",
+        ("doh" | "doh3", "doh.360.cn") => "101.226.4.6",
+        ("dot", "dns.alidns.com") => "223.5.5.5",
+        ("doh" | "doh3", "cloudflare-dns.com") => "1.1.1.1",
+        ("doh" | "doh3", "dns.google") => "8.8.8.8",
+        ("doh" | "doh3", "dns.quad9.net") => "9.9.9.9",
+        ("doh" | "doh3", "dns.adguard-dns.com") => "94.140.14.14",
+        ("doq", "dns.adguard-dns.com") => "94.140.14.14",
+        ("dot", "cloudflare-dns.com") => "1.1.1.1",
+        _ => return None,
+    };
+    let port = default_port(upstream);
+    Some(format!("{ip}:{port}"))
+}
+
+/// 生成按优先级排列的引导 IP 候选：用户填写值 → 内置预设 → 系统 DNS 解析结果。
+/// 用于测试连接和自动修正失效的引导 IP（不保证每个候选可连通）。
+pub async fn bootstrap_candidates(
+    upstream: &HomeUpstream,
+) -> std::result::Result<Vec<String>, String> {
+    let port = default_port(upstream);
+    let mut out: Vec<String> = Vec::new();
+    if !upstream.bootstrap.trim().is_empty() {
+        let value = parse_bootstrap(&upstream.bootstrap, port)?;
+        out.push(value);
+    }
+    if let Some(preset) = preset_bootstrap(upstream)
+        && !out.contains(&preset)
+    {
+        out.push(preset);
+    }
+    if let Ok(host) = host_for_lookup(upstream) {
+        if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+            let value = format_socket_addr(std::net::SocketAddr::new(ip, port));
+            if !out.contains(&value) {
+                out.push(value);
+            }
+        } else if let Ok(Ok(lookup)) = tokio::time::timeout(
+            std::time::Duration::from_millis(1500),
+            tokio::net::lookup_host((host.as_str(), port)),
+        )
+        .await
+        {
+            for addr in lookup.take(4) {
+                let value = format_socket_addr(addr);
+                if !out.contains(&value) {
+                    out.push(value);
+                }
+            }
+        }
+    }
+    if out.is_empty() {
+        out.push(resolve_bootstrap(upstream).await?);
+    }
+    Ok(out)
 }
 
 /// 为新增上游生成唯一 id/name。
@@ -530,6 +596,41 @@ mod tests {
             bootstrap: bootstrap.to_string(),
             ecs: true,
         }
+    }
+
+    #[test]
+    fn preset_bootstrap_matches_builtin_presets() {
+        let doh_pub = sample_upstream(
+            "domestic",
+            "doh",
+            "https://doh.pub/dns-query",
+            "119.29.29.29:443",
+        );
+        assert_eq!(preset_bootstrap(&doh_pub).as_deref(), Some("1.12.12.12:443"));
+        let alidns = sample_upstream(
+            "domestic",
+            "doh",
+            "https://dns.alidns.com/dns-query",
+            "",
+        );
+        assert_eq!(preset_bootstrap(&alidns).as_deref(), Some("223.5.5.5:443"));
+        let adguard_doh = sample_upstream(
+            "foreign",
+            "doh",
+            "https://dns.adguard-dns.com/dns-query",
+            "",
+        );
+        assert_eq!(
+            preset_bootstrap(&adguard_doh).as_deref(),
+            Some("94.140.14.14:443")
+        );
+        let doq = sample_upstream("foreign", "doq", "dns.adguard-dns.com", "");
+        assert_eq!(
+            preset_bootstrap(&doq).as_deref(),
+            Some("94.140.14.14:853")
+        );
+        let custom = sample_upstream("domestic", "dot", "dot.example.com", "");
+        assert_eq!(preset_bootstrap(&custom), None);
     }
 
     #[test]
