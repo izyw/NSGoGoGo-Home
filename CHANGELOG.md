@@ -1,5 +1,16 @@
 # NSGoGoGo Home 更新日志
 
+## 0.2.2 - 2026-12-25
+
+自 0.2.1 首个发布快照以来的累积更新汇总发布（Linux / Windows / OpenWrt 同步重建）：
+
+- **Windows 启动器全面重做**：580×438 逻辑像素现代卡片式界面（深色品牌顶栏、状态胶囊、两张圆角卡片、蓝色主按钮与浅色次按钮），内嵌 Common Controls v6 + PerMonitorV2 应用清单与图标；离屏双缓冲绘制、`WS_CLIPCHILDREN`、`WM_ERASEBKGND` 不刷背景、状态仅在变化时重绘，修复窗口/状态闪烁。
+- **Windows 启动与托盘体验**：托盘图标（左键恢复、右键菜单“显示主窗口/打开网页面板/退出”）、点击窗口 X 隐藏到托盘并保持 DNS 服务运行、再次运行 exe 唤起已有窗口；新增“启动时隐藏到托盘（后台运行，不显示窗口）”选项（保存于 `launcher.json`，开机自启同样生效，托盘注册失败自动回退显示窗口）。
+- **全平台版本更新修复**：默认清单地址回退官方 GitHub Release `latest.json`（配置留空也可检查/更新）；按平台选择清单项并重新生成含 `linux-*`、`windows-x86_64`、`openwrt-*`（兼容旧键）的真实下载地址统一清单；Windows 支持网页检查更新、SHA-256/PE 校验、暂存新 exe、服务退出后由启动器拉起更新助手替换 exe（保留 `.previous`）并自动重启；Linux/OpenWrt 保持原替换二进制并重启流程。
+- **网页面板修复**：查询日志“自动刷新”开关不再被设置页 `.switch` 样式压成 44px 导致文字遮挡/挤压，工具栏操作按钮不收缩、窄屏自动换行；概览页 DNS 地址卡片优先显示本机 `127.0.0.1`（本机），其次显示局域网地址（其他设备），DNS 仅监听回环时不显示不可达的局域网地址；`/api/overview` 返回 `dns.client_addresses`。
+- **构建与发布**：新增 `scripts/update-manifest.py` 汇总各平台产物生成统一 `latest.json`；`build-release.sh`、`build-windows.sh`、`openwrt/build-openwrt.sh` 默认 GitHub Release URL；Windows 额外发布单文件 exe + `.sha256` 供自动更新直接下载；安装/升级文档同步。
+- **验证**：`cargo test --locked` 101 passed；Linux 与 Windows 目标 `clippy -D warnings` 通过；Wine 10 实测现代启动器界面、隐藏启动/二次唤起、界面改端口 13000→13001、关闭隐藏与托盘恢复、`WM_CLOSE` 行为；本地 0.2.2 清单在旧版触发 check→apply→退出 75→helper 替换→重启 API 200 的完整 Windows 更新链路；三架构二进制与全部发布包校验通过。
+
 ## Windows 启动器体验与版本更新修复 - 2026-12-25
 
 - **Windows 启动器界面重做**：580×438 逻辑像素现代卡片式界面（深色品牌顶栏、状态胶囊、两张圆角卡片、自绘蓝色主按钮与次级按钮），内嵌 Common Controls v6 + PerMonitorV2 应用清单；双缓冲离屏绘制、`WS_CLIPCHILDREN`、`WM_ERASEBKGND` 返回 1、状态文本仅在变化时重绘，修复窗口/状态闪烁。

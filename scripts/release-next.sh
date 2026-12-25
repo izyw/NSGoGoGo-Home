@@ -3,7 +3,7 @@
 # 用法：
 #   1) 先在 CHANGELOG.md 顶部写入 `## <新版本> - <日期>` 与实际修改；
 #   2) ./scripts/release-next.sh
-# 环境变量 UPDATE_BASE_URL 用于生成 latest.json 下载地址（默认占位）。
+# 环境变量 UPDATE_BASE_URL 用于生成 latest.json 下载地址（默认 GitHub Release 资产地址）。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -64,6 +64,6 @@ PY
 chmod 755 scripts/*.sh
 CARGO_NET_OFFLINE="${CARGO_NET_OFFLINE:-true}" cargo test --locked
 CARGO_NET_OFFLINE="${CARGO_NET_OFFLINE:-true}" cargo clippy --locked --all-targets -- -D warnings
-UPDATE_BASE_URL="${UPDATE_BASE_URL:-https://your-domain.example/nsgogogo-home}" ./scripts/build-release.sh
+UPDATE_BASE_URL="${UPDATE_BASE_URL:-https://github.com/izyw/NSGoGoGo-Home/releases/download/v${NEW}}" ./scripts/build-release.sh
 
 echo "完成: NSGoGoGo-Home ${NEW} 已打包，清单见 dist/latest.json"

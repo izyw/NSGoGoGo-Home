@@ -4,7 +4,7 @@
 # 测试/沙箱：./install.sh --prefix /tmp/nsgg --no-systemd --dns-port 15353 --panel-port 18088
 set -euo pipefail
 
-VERSION="0.2.1"
+VERSION="0.2.2"
 BIN_NAME="NSGoGoGo-Home"
 SERVICE_NAME="nsgogogo-home"
 DNS_PORT=53
