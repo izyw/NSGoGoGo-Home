@@ -1,3 +1,11 @@
+## 0.4.3 - 2026-12-26
+
+- **网络体检新增「设备是否真的在用 Home」检查（`clients_using`）**：之前网络体检只检查 Home 自己的配置是否最优，没有检查客户端是否真的把 DNS 指到 Home；如果设备和路由器 DNS 仍指向路由器/别处，上游和缓存调得再好也不会让用户变快。现在：
+  - `NetcheckInput` 增加 `queries_total/cache_hits/cache_misses/uptime_secs`，`GET /api/network/checkup` 从运行指标与启动时间取值；网络体检第一项检查自本次启动以来的实际 DNS 查询数（启动预热查询不计入）。
+  - 查询数为 0 时提示「Home 没有收到 DNS 查询，DNS 还指向别处」，给出可执行步骤：本机用 `127.0.0.1`、其它设备用 Home 局域网 IP（附「去概览看接入地址」按钮）、Windows/手机 DNS 设置、路由器 DHCP DNS、OpenWrt `nsgogogo-home-setup apply/apply-direct`，以及 `nslookup www.baidu.com` 验证；有查询时显示已处理查询、缓存命中、回源次数。
+  - 中英文 i18n 与文档同步；新增单测覆盖无查询/有查询两种状态，`cargo test --locked` **146 passed**。
+  - 本地实例验证：未向 Home 发查询时 `clients_using=warn(queries=0)`；发送一次真实 UDP DNS 查询后变为 `ok(queries=1, cache_misses=1)`。
+- **把「系统代理与浏览器 DNS」检查改得可落地**：原提示只说浏览器经过代理、Home 不参与，用户不知道下一步。现明确代理软件内部的 Direct DNS 也可能不是 Home（实测办公室电脑 v2rayN 7.20.2 的 Direct DNS 为 `https://dns.alidns.com/dns-query`、Windows Wi-Fi DNS 为 `192.168.1.1`）；给出 v2rayN 示例步骤：「设置 → DNS 设置 → 直连 DNS 改为 `127.0.0.1:53`（或 `localhost` + Windows IPv4 DNS 设为 `127.0.0.1`，前提 Home 已运行并开机自启）→ 远程 DNS 不动 → 保存并重启核心 → 路由选绕过大陆 → 回体检看「设备是否真的在用 Home」查询数」；并说明经代理的国外页面速度由代理节点决定、Home 不能加速节点。
 ## 0.4.2 - 2026-12-26
 
 - **新增侧边栏「网络体检」页（只读检查 + 一键修复 + 分步建议）**：

@@ -1743,6 +1743,11 @@ const I18N = {
     nc_goto_upstreams:"去上游 DNS 页",
     nc_goto_config:"去设置页",
     nc_goto_pw:"去修改密码",
+    nc_clients_using_title:"设备是否真的在用 Home",
+    nc_clients_using_warn:"自本次启动以来，Home 没有收到任何 DNS 查询（启动预热查询不计入）。这通常表示电脑/手机/路由器的 DNS 还指向别处；这时调整上游或缓存都不会让实际上网变快。",
+    nc_clients_using_ok:"自本次启动以来已处理 {queries} 次 DNS 查询（缓存命中 {hits}，回源 {misses}）。Home 已经在实际解析链路里。",
+    nc_clients_using_steps:"先确认 DNS 指向哪里：本机用 127.0.0.1；其它设备用 Home 所在设备的局域网 IP（可在「概览 → 其他设备接入地址」查看，不要填 127.0.0.1）。\nWindows：设置 → 网络和 Internet → Wi-Fi/以太网 → DNS 服务器指派 → 编辑，把 IPv4 DNS 改为 127.0.0.1（本机）或 Home 的局域网 IP（其它设备），保存。\n手机/平板：Wi-Fi 详情 → 配置 DNS → 手动，把 DNS 填为 Home 的局域网 IP；路由器后台：把 DHCP 下发的 DNS 改为 Home 的局域网 IP（OpenWrt 用 nsgogogo-home-setup apply 或 apply-direct 接管 dnsmasq）。\n改完打开一个网页，或在电脑执行 nslookup www.baidu.com，再回本页点「重新体检」；查询数开始增加说明 Home 真的在工作了。",
+    nc_goto_dashboard:"去概览看接入地址",
     nc_router_dns_title:"路由器 DNS（国内直连）",
     nc_router_dns_warn:"Default gateway {gateway} detected. {address} is the local DNS relay on your router/ISP gateway, not a public DNS. Adding it to the domestic group usually saves a few hops, but real speed depends on router cache / ISP recursion and it may be hijacked by the router. Add it and compare on this page or with the page experience check.",
     nc_router_dns_ok:"Router DNS ({address}) is in the domestic group. Domestic lookups can use the router/ISP cache; remove it on the Upstream DNS page if measurements or hijacking suggest otherwise.",
@@ -1763,9 +1768,9 @@ const I18N = {
     nc_foreign_proxy_ok:"国外上游已全部配置代理，或已有可用解析结果。",
     nc_foreign_proxy_steps:"打开「上游 DNS」→ 国外分组 → 编辑没有代理的 DoH 上游。\n在「代理方式」里按你正在使用的代理软件选择：v2rayN（本机 10808）、Passwall（本机 1070）、OpenClash（本机 7893）、Clash/Mihomo（本机 7890）、Clash Verge（本机 7897）；端口改过就选「自定义代理地址」。\n点「测试连接」成功后保存。Windows 未开系统代理时必须选代理方式；OpenWrt 路由器上的 Home 选对应插件端口。\n若你的网络可以直接访问国外，可忽略；之后回本页点「重新体检」。",
     nc_browser_proxy_title:"系统代理与浏览器 DNS",
-    nc_browser_proxy_warn:"检测到 Windows 系统代理正在使用（{proxy}）。通过这个代理访问的域名由代理解析，浏览器页面不会经过 Home DNS；Home 的加速主要作用于不走系统代理的应用、直连站点与缓存命中。",
+    nc_browser_proxy_warn:"检测到 Windows 系统代理正在使用（{proxy}）。这时浏览器把请求交给代理软件，浏览器自身的 DNS 查询不经过 Home；代理软件内部的「直连 DNS」也可能不是 Home（例如 v2rayN 默认直连 DNS 是阿里 DoH）。所以仅启动 Home 和打开系统代理，浏览器页面还享受不到 Home。",
     nc_browser_proxy_ok:"未检测到 Windows 系统代理；浏览器和系统解析会按系统 DNS 配置使用 Home。",
-    nc_browser_proxy_steps:"如果你必须用代理才能访问国外网站：浏览器经系统代理的页面速度主要由代理节点决定，Home DNS 不会让这部分页面更快，这属于正常拓扑，不必强行关闭系统代理。\n想让浏览器也吃上 Home 的分流：让代理软件改用分流模式（只代理国外域名，国内直连），或使用 OpenWrt + Passwall/OpenClash 的 DNS/流量同规则分流；未走代理的国内站点会使用 Home DHCP/DNS。\n也可以保持现状：Home 仍会加速系统解析、其他不走系统代理的应用和缓存命中查询。",
+    nc_browser_proxy_steps:"以 v2rayN + 本机 Home 为例（Clash/其它代理软件同理，找「直连 DNS / DNS 设置」）：v2rayN →「设置」→「DNS 设置」→「DNS 基础设置/简易 DNS」。\n把「直连 DNS（Direct DNS）」改成 127.0.0.1:53；如果下拉框只接受预设，可选 localhost（它使用系统 DNS，前提是下一步 Windows DNS 已设为 127.0.0.1）。「远程 DNS（Remote DNS）」保持原来的国外 DoH 不变。保存后按提示重启核心（或重启 v2rayN）让 DNS 生效。\n打开 Windows「设置 → 网络和 Internet → Wi-Fi/以太网 → DNS 服务器指派 → 编辑」，把 IPv4 DNS 设为 127.0.0.1（注意：必须先确认 Home 正在运行且已设为开机自启，否则 Home 停止时本机会断网）；其它设备/手机填 Home 的局域网 IP。\nv2rayN 的「路由」选择「绕过大陆/白名单」。这样国内域名走直连并由 Home 解析，国外域名仍走代理；注意经代理的国外页面速度由代理节点决定，Home 不能加速代理节点。\n改完打开几个国内网站，回到本页点「重新体检」：如果上方「设备是否真的在用 Home」显示查询数增加，就说明接通了。仍为 0 时检查 DirectDNS 是否为 127.0.0.1:53（或 localhost + 系统 DNS 已指向 Home），并确认已重启 v2rayN 核心。不想用系统代理时，也可以改用浏览器插件只代理需要的域名，或把 Home 部署到 OpenWrt + Passwall/OpenClash 让 DNS 和流量按同一套规则分流。",
     nc_lan_listen_title:"局域网设备接入",
     nc_lan_listen_warn:"当前 DNS 只监听 {listen}:{port}，只有本机能用；手机、平板和其他电脑无法把 Home 当 DNS。",
     nc_lan_listen_ok:"当前 DNS 监听 {listen}:{port}，已允许局域网设备访问。",
@@ -2140,6 +2145,11 @@ const I18N = {
     nc_goto_upstreams:"Go to Upstream DNS",
     nc_goto_config:"Go to Settings",
     nc_goto_pw:"Change password",
+    nc_clients_using_title:"Are devices actually using Home?",
+    nc_clients_using_warn:"Home has received no DNS queries since this start (startup warm-up queries are not counted). This usually means your PC/phone/router DNS still points elsewhere; tuning upstreams or cache will not speed up real browsing yet.",
+    nc_clients_using_ok:"Home handled {queries} DNS queries since this start (cache hits {hits}, upstream misses {misses}). Home is in the real resolution path.",
+    nc_clients_using_steps:"Check where DNS points: 127.0.0.1 for this machine; the Home host's LAN IP for other devices (see Dashboard → Other devices addresses; do not use 127.0.0.1 on other devices).\nWindows: Settings → Network & Internet → Wi-Fi/Ethernet → DNS server assignment → Edit, set IPv4 DNS to 127.0.0.1 (this PC) or Home's LAN IP (other PCs), save.\nPhone/tablet: Wi-Fi details → Configure DNS → Manual, enter Home's LAN IP; router admin: set DHCP-advertised DNS to Home's LAN IP (on OpenWrt run nsgogogo-home-setup apply or apply-direct to take over dnsmasq).\nOpen a web page (or run nslookup www.baidu.com), then click “Run checkup again”; query count should start increasing.",
+    nc_goto_dashboard:"Dashboard: access addresses",
     nc_router_dns_title:"Router DNS (domestic direct)",
     nc_router_dns_warn:"Default gateway {gateway} detected. {address} is the local DNS relay on your router/ISP gateway, not a public DNS. Adding it to the domestic group usually saves a few hops (measured around 6–11 ms), but real speed depends on router cache / ISP recursion and it may be hijacked by the router. Add it and compare on this page or with the page experience check.",
     nc_router_dns_ok:"Router DNS ({name}, {address}) is in the domestic group. Domestic lookups can use the router/ISP cache; remove it on the Upstream DNS page if measurements or hijacking suggest otherwise.",
@@ -2160,9 +2170,9 @@ const I18N = {
     nc_foreign_proxy_ok:"All foreign upstreams have a proxy configured, or resolution is already working.",
     nc_foreign_proxy_steps:"Open Upstream DNS → Foreign group → edit a DoH upstream without proxy.\nUnder Proxy, pick the preset for your proxy app: v2rayN (local 10808), Passwall (1070), OpenClash (7893), Clash/Mihomo (7890), Clash Verge (7897); choose Custom if the port differs.\nClick “Test connection” and save. On Windows without system proxy, you must set a proxy; on an OpenWrt router pick the matching plugin port.\nIf direct foreign access works, ignore this; run the checkup again afterwards.",
     nc_browser_proxy_title:"System proxy and browser DNS",
-    nc_browser_proxy_warn:"Windows system proxy is active ({proxy}). Domains opened through it are resolved by the proxy, so browser pages do not use Home DNS; Home speeds up non-proxied apps, direct sites and cache hits.",
+    nc_browser_proxy_warn:"Windows system proxy is active ({proxy}). The browser hands requests to the proxy app, so browser DNS lookups bypass Home; the proxy app's own Direct DNS may not be Home either (v2rayN defaults Direct DNS to AliDNS DoH). Starting Home with the system proxy on is not enough for browser pages to benefit.",
     nc_browser_proxy_ok:"No Windows system proxy detected; browser and system lookups should use the configured DNS.",
-    nc_browser_proxy_steps:"If you need a proxy for foreign sites: page speed through the system proxy is mostly determined by the proxy node; Home DNS will not speed up those pages. That is expected, and you do not have to disable the proxy.\nTo let the browser benefit from Home split routing: use a split mode (proxy only foreign domains, direct for domestic) or OpenWrt + Passwall/OpenClash with matching DNS and traffic rules; non-proxied domestic sites use Home via DHCP/DNS.\nOr leave it as is: Home still accelerates system resolution, non-proxy apps and cache hits.",
+    nc_browser_proxy_steps:"Using v2rayN with local Home as an example (same idea for Clash/other proxy apps — find “Direct DNS / DNS settings”): v2rayN → Settings → DNS Settings → simple/basic DNS.\nSet Direct DNS to 127.0.0.1:53. If the field only accepts presets, pick localhost (it uses the system resolver, so Windows DNS must be 127.0.0.1 as in the next step). Leave Remote DNS as your existing foreign DoH. Save, then restart the core (or v2rayN) as prompted so DNS changes take effect.\nOpen Windows Settings → Network & Internet → Wi-Fi/Ethernet → DNS server assignment → Edit and set IPv4 DNS to 127.0.0.1 (only after confirming Home is running and set to auto-start; otherwise this PC loses DNS when Home stops). For other devices/phones use Home host's LAN IP.\nSet v2rayN routing to “Bypass mainland / Whitelist”. Domestic domains go direct through Home; foreign domains still go through the proxy node. Note: proxied foreign page speed is determined by the proxy node; Home cannot speed up the node.\nOpen a few domestic sites, return here and click “Run checkup again”: if “Are devices actually using Home?” starts showing queries, it is connected. If it stays 0, check DirectDNS is 127.0.0.1:53 (or localhost with system DNS set to Home) and that the v2rayN core was restarted. You can also skip the system proxy for browser traffic via a browser proxy extension, or deploy Home on OpenWrt + Passwall/OpenClash so DNS and traffic share one split-routing policy.",
     nc_lan_listen_title:"LAN device access",
     nc_lan_listen_warn:"DNS is listening on {listen}:{port} only — local machine only. Phones, tablets and other PCs cannot use Home as DNS.",
     nc_lan_listen_ok:"DNS is listening on {listen}:{port}, reachable by LAN devices.",
@@ -3310,6 +3320,7 @@ function ncSteps(key) {
 }
 function ncGotoFor(id) {
   const map = {
+    clients_using: ["dashboard", "nc_goto_dashboard", ""],
     router_dns: ["upstreams", "nc_goto_upstreams", ""],
     domestic_upstreams: ["upstreams", "nc_goto_upstreams", ""],
     upstream_failures: ["upstreams", "nc_goto_upstreams", ""],
@@ -3335,6 +3346,9 @@ function ncCheckView(item) {
   const d = item.data || {};
   const ok = item.status === "ok";
   switch (item.id) {
+    case "clients_using":
+      if (ok) return { title: t("nc_clients_using_title"), body: t("nc_clients_using_ok", { queries: d.queries || 0, hits: d.cache_hits || 0, misses: d.cache_misses || 0 }), steps: [] };
+      return { title: t("nc_clients_using_title"), body: t("nc_clients_using_warn"), steps: ncSteps("nc_clients_using_steps") };
     case "router_dns":
       return { title: t("nc_router_dns_title"), body: ok ? t("nc_router_dns_ok", { address: d.address || "" }) : t("nc_router_dns_warn", { gateway: d.gateway || "", address: d.address || "" }), steps: [] };
     case "domestic_upstreams": {

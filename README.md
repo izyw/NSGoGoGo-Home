@@ -8,14 +8,14 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MITNC--1.0%20(No%20Claude)-red.svg" alt="License: MITNC-1.0"></a>
   <img src="https://img.shields.io/badge/Rust-1.88%2B-orange.svg" alt="Rust 1.88+">
   <img src="https://img.shields.io/badge/platform-Linux%20%7C%20OpenWrt%20%7C%20Windows-lightgrey.svg" alt="Linux / OpenWrt / Windows">
-  <img src="https://img.shields.io/badge/tests-145%20passed-brightgreen.svg" alt="145 tests passed">
+  <img src="https://img.shields.io/badge/tests-146%20passed-brightgreen.svg" alt="146 tests passed">
 </p>
 
 面向家庭与小型局域网的 DNS 转发网关：局域网设备把 DNS 指向本机（UDP/TCP 53），
 本机按国内 / 国外域名分流，默认通过 **DoH / DoH3 / DoT / DoQ** 加密转发，也支持显式添加 **UDP / TCP** 明文上游（国内运营商 DNS 直连最快），
 并提供带账号登录、中英文切换、查询统计、查询日志和自动更新的可视化管理面板。
 
-- 版本：0.4.2
+- 版本：0.4.3
 - 可执行文件：`NSGoGoGo-Home`
 - 配置文件：`/etc/nsgogogo-home/config.toml`
 - 数据目录：`/var/lib/nsgogogo-home`
@@ -71,7 +71,7 @@ NSGoGoGo Home 运行在局域网里的一台常开设备（软路由、NAS、树
 | 缓存条目管理 | 0.3.5 起「设置 → 缓存条目管理」支持按域名搜索、记录类型筛选、分页加载；显示 TTL/已存时间/命中次数/近似大小/ECS/View/负缓存/乐观过期状态；可**按精确缓存键删除单条**（同时清失败短缓存），下一次查询重新回源；列表不逐条解码 wire，服务端一次遍历筛选排序 |
 | 打开网页体验体检 | 0.3.7 起「设置 → 打开网页体验体检」手动触发：从本机直连测默认 8 个（最多 12 个自定义）站点的冷 DNS（真实分流、不读缓存）、IPv4 TCP 连接、HTTPS 首字节 TTFB、HTTP 状态与 IPv6 连通性；给出 DNS P50 / 首字节 P50、逐 IP 明细与 IPv6/DNS/连接建议，可复制报告；不写缓存/日志，不改变默认行为；上游卡片同时显示 P50/P95/P99/失败率/样本数；详见 [`docs/experience-check.md`](docs/experience-check.md) |
 | IPv6 优化 / AAAA 过滤 | 0.3.8 起「设置 → IPv6 优化 / AAAA 过滤」手动开关（默认关闭，`[performance].filter_aaaa`）：开启后 AAAA 查询直接返回 NOERROR 空应答（不查上游，旧缓存也不返回），HTTPS/SVCB 应答移除 `ipv6hint` 并清除 AD；缓存原应答不改写，热重载立即生效/关闭恢复；DNSSEC 严格校验客户端请勿开启 |
-| 网络体检 | 0.4.2 起侧边栏「网络体检」：只读检查路由器 DNS、国内上游延迟与数量、上游可用性、国外上游代理、Windows 系统代理、局域网监听、DNS 端口、OpenWrt 接入、乐观缓存与默认密码；能确定的优化提供一键修复（添加路由器 DNS / 保留最快 2 个国内上游 / 开启乐观缓存，写入需重启的会提示），其余卡片给出可执行的分步建议，可复制报告；详见 [`docs/network-checkup.md`](docs/network-checkup.md) |
+| 网络体检 | 0.4.2 起侧边栏「网络体检」：只读检查是否真的有客户端在用 Home、路由器 DNS、国内上游延迟与数量、上游可用性、国外上游代理、Windows 系统代理、局域网监听、DNS 端口、OpenWrt 接入、乐观缓存与默认密码；能确定的优化提供一键修复（添加路由器 DNS / 保留最快 2 个国内上游 / 开启乐观缓存，写入需重启的会提示），其余卡片给出可执行的分步建议，可复制报告；详见 [`docs/network-checkup.md`](docs/network-checkup.md) |
 | 账号登录 | 默认 `admin` / `admin`，PBKDF2-HMAC-SHA256 加盐哈希（100,000 次迭代）存于 `admin.json`（0600）；HttpOnly + SameSite=Lax 会话 Cookie（内存会话，重启失效）；登录失败节流；修改密码后其他会话失效 |
 | 面板安全 | 所有写操作要求 `X-Requested-With: nsgogogo-home` 头（CSRF 防护）；CSP、X-Frame-Options、nosniff 等响应头；面板与 DNS 端口分离 |
 | 中英文切换 | 登录页与整个管理面板均支持简体中文 / English，随时切换并记忆在浏览器；登录页默认语言可由 `home.language` 指定 |

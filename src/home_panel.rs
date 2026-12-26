@@ -1594,6 +1594,7 @@ async fn handle_network_checkup(state: &HomePanelState) -> HttpResponse {
     };
     let account = state.admin.snapshot();
     let cfg = &state.base_config;
+    let metrics = state.resolver.metrics.snapshot();
     let input = crate::netcheck::NetcheckInput {
         platform,
         version: state.info.version.to_string(),
@@ -1607,6 +1608,10 @@ async fn handle_network_checkup(state: &HomePanelState) -> HttpResponse {
         gateway,
         system_proxy,
         upstreams: netcheck_upstream_views(state, &settings),
+        queries_total: metrics.queries_total,
+        cache_hits: metrics.cache_hits.saturating_add(metrics.cache_stale_hits),
+        cache_misses: metrics.cache_misses,
+        uptime_secs: state.started.elapsed().as_secs(),
     };
     let report = crate::netcheck::build_report(&input);
     json_resp(200, &json!({ "ok": true, "report": report }))

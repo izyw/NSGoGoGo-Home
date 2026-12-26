@@ -42,6 +42,11 @@ pub struct NetcheckInput {
     /// Windows 系统代理地址（仅当系统代理开启时 Some）；其它平台 None。
     pub system_proxy: Option<String>,
     pub upstreams: Vec<UpstreamView>,
+    /// 自本次启动以来实际客户端 DNS 查询数（启动预热不计入）。
+    pub queries_total: u64,
+    pub cache_hits: u64,
+    pub cache_misses: u64,
+    pub uptime_secs: u64,
 }
 
 #[derive(Debug, Clone)]
@@ -170,6 +175,32 @@ fn failed_upstream(u: &UpstreamView) -> bool {
 pub fn build_report(input: &NetcheckInput) -> Value {
     let mut checks: Vec<Value> = Vec::new();
     let mut summary = (0u32, 0u32, 0u32);
+
+    // 0. 是否真的有客户端在用 Home 解析；否则后续上游/缓存优化都不会影响实际上网。
+    let usage_item = if input.queries_total == 0 {
+        check(
+            "clients_using",
+            "warn",
+            "usage",
+            None,
+            json!({ "queries": 0, "uptime_secs": input.uptime_secs }),
+        )
+    } else {
+        check(
+            "clients_using",
+            "ok",
+            "usage",
+            None,
+            json!({
+                "queries": input.queries_total,
+                "cache_hits": input.cache_hits,
+                "cache_misses": input.cache_misses,
+                "uptime_secs": input.uptime_secs,
+            }),
+        )
+    };
+    push_count(&mut summary, usage_item["status"].as_str().unwrap_or(""));
+    checks.push(usage_item);
 
     // 1. 路由器 DNS（本地网关）是否已作为国内 UDP 上游。
     if let Some(gateway) = input.gateway.as_deref().filter(|g| !g.trim().is_empty()) {
@@ -474,6 +505,10 @@ mod tests {
             openwrt_mode: None,
             gateway: Some("192.168.1.1".into()),
             system_proxy: None,
+            queries_total: 42,
+            cache_hits: 30,
+            cache_misses: 12,
+            uptime_secs: 600,
             upstreams: vec![
                 up("router", "domestic", "udp", "192.168.1.1:53", Some(8.0)),
                 up("ali", "domestic", "doh", "https://dns.alidns.com/dns-query", Some(20.0)),
@@ -582,4 +617,24 @@ mod tests {
         let os2 = r2["checks"].as_array().unwrap().iter().find(|c| c["id"] == "openwrt_setup").unwrap();
         assert_eq!(os2["status"], "ok");
     }
+    #[test]
+    fn flags_no_client_queries_and_passes_when_queries_exist() {
+        let mut i = input();
+        i.queries_total = 0;
+        let r = build_report(&i);
+        let checks = r["checks"].as_array().unwrap();
+        let first = &checks[0];
+        assert_eq!(first["id"], "clients_using");
+        assert_eq!(first["status"], "warn");
+        assert_eq!(r["summary"]["fixable"], 0);
+        i.queries_total = 7;
+        i.cache_hits = 5;
+        i.cache_misses = 2;
+        let r2 = build_report(&i);
+        let first2 = &r2["checks"][0];
+        assert_eq!(first2["id"], "clients_using");
+        assert_eq!(first2["status"], "ok");
+        assert_eq!(first2["data"]["queries"], 7);
+    }
+
 }
