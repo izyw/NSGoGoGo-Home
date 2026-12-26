@@ -176,7 +176,7 @@
       });
     }
   }).catch(function () {
-    /* 静态兜底：v0.3.5 + Releases 页面链接 */
+    /* 静态兜底：v0.3.7 + Releases 页面链接 */
   }).then(function () {
     window.clearTimeout(timeout);
   });
