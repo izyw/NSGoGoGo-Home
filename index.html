@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NSGoGoGo Home — 家庭与小型局域网的加密 DNS 网关</title>
+  <meta name="description" content="NSGoGoGo Home 把局域网的 UDP/TCP 53 查询按国内 / 国外域名自动分流，加密转发到 DoH、DoH3、DoT、DoQ 上游；带中英双语管理面板、查询统计、缓存单条管理与高级 DNS 诊断工具箱，支持 Linux、OpenWrt 与 Windows。">
+  <link rel="canonical" href="https://izyw.github.io/NSGoGoGo-Home/">
+  <meta name="theme-color" content="#0b1222">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="NSGoGoGo Home">
+  <meta property="og:title" content="NSGoGoGo Home — 把 DNS 留在自己手里">
+  <meta property="og:description" content="局域网一次配置，DNS 加密出站。按国内 / 国外域名分流到 DoH / DoH3 / DoT / DoQ 上游，带可视化面板、缓存管理与高级 DNS 诊断工具箱。">
+  <meta property="og:url" content="https://izyw.github.io/NSGoGoGo-Home/">
+  <meta property="og:image" content="https://izyw.github.io/NSGoGoGo-Home/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/favicon.ico" sizes="any">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "NSGoGoGo Home",
+    "applicationCategory": "NetworkingApplication",
+    "operatingSystem": "Linux, OpenWrt, Windows",
+    "description": "家庭与小型局域网的加密 DNS 网关：局域网 UDP/TCP 53 入口，按国内/国外域名分流至 DoH/DoH3/DoT/DoQ 上游，带全平台统一网页面板。",
+    "license": "https://github.com/izyw/NSGoGoGo-Home/blob/main/LICENSE",
+    "url": "https://izyw.github.io/NSGoGoGo-Home/",
+    "downloadUrl": "https://github.com/izyw/NSGoGoGo-Home/releases/latest",
+    "codeRepository": "https://github.com/izyw/NSGoGoGo-Home"
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+
+  <header class="site-header" id="top">
+    <div class="shell header-inner">
+      <a class="brand" href="#top" aria-label="NSGoGoGo Home 首页">
+        <img src="assets/logo.svg" width="36" height="36" alt="">
+        <span class="brand-name">NSGoGoGo <span class="brand-home">Home</span></span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
+        <span class="nav-toggle-bars" aria-hidden="true"><i></i><i></i></span>
+        <span class="nav-toggle-label">菜单</span>
+      </button>
+      <nav class="site-nav" id="site-nav" aria-label="主导航">
+        <a href="#how">工作原理</a>
+        <a href="#features">功能</a>
+        <a href="#toolkit">新特性</a>
+        <a href="#performance">性能</a>
+        <a href="#install">安装</a>
+      </nav>
+      <div class="header-actions">
+        <a class="version-pill" href="https://github.com/izyw/NSGoGoGo-Home/releases/latest" target="_blank" rel="noopener">
+          <span class="version-dot" aria-hidden="true"></span>
+          <span data-latest-version>v0.3.6</span>
+        </a>
+        <a class="header-github" href="https://github.com/izyw/NSGoGoGo-Home" target="_blank" rel="noopener">
+          GitHub <span aria-hidden="true">↗</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+
+    <!-- Hero -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-grid" aria-hidden="true"></div>
+      <div class="shell hero-layout">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="pulse-dot" aria-hidden="true"></span>家庭与小型局域网的 DNS 网关</p>
+          <h1 id="hero-title">把 DNS<br><em>留在自己手里。</em></h1>
+          <p class="hero-lead">设备照常使用普通 DNS，NSGoGoGo Home 按国内 / 国外域名自动分流，把查询加密送往你自己选的上游。全程有面板可看、可调、可诊断。</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#install">开始安装 <span aria-hidden="true">→</span></a>
+            <a class="btn btn-ghost-light" href="https://github.com/izyw/NSGoGoGo-Home" target="_blank" rel="noopener">查看源码</a>
+          </div>
+          <dl class="hero-specs">
+            <div><dt>局域网入口</dt><dd>UDP / TCP 53</dd></div>
+            <div><dt>加密出站</dt><dd>DoH · DoH3 · DoT · DoQ</dd></div>
+            <div><dt>国内分流</dt><dd>107,721 条后缀</dd></div>
+          </dl>
+        </div>
+        <div class="hero-visual">
+          <figure class="browser-frame">
+            <div class="browser-top">
+              <span class="browser-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="browser-address">127.0.0.1:3000 <span>管理面板</span></span>
+              <span class="browser-version">面板实拍</span>
+            </div>
+            <img src="assets/dashboard.webp" width="1440" height="678" alt="NSGoGoGo Home 管理面板概览页：展示总查询量、当前 QPS、缓存命中率、平均响应延迟、DNS 接入地址与两张趋势图。">
+          </figure>
+          <div class="hero-stamp" aria-label="同机回归实测：0.3.5 缓存命中 UDP q100 245,791 QPS，零丢包">
+            <span class="stamp-kicker">同机回归实测 · v0.3.5</span>
+            <strong>245,791 <small>QPS</small></strong>
+            <span class="stamp-detail">UDP q100 · 缓存命中 · 0 丢包</span>
+          </div>
+        </div>
+      </div>
+      <div class="hero-strip">
+        <div class="shell hero-strip-inner">
+          <span>独立软件，不依赖 NSGoGoGo 运行</span>
+          <span>Linux x86_64 / aarch64</span>
+          <span>OpenWrt 三架构</span>
+          <span>Windows x64</span>
+          <span>中 / EN 面板</span>
+          <span>MITNC-1.0</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 01 How it works -->
+    <section class="section" id="how" aria-labelledby="how-title">
+      <div class="shell">
+        <header class="section-head reveal">
+          <p class="kicker"><span>01</span>一次查询的路径</p>
+          <div>
+            <h2 id="how-title">设备零改动，<br>出站由你定。</h2>
+            <p class="lead">手机、电脑、电视只需把 DNS 指向 NSGoGoGo Home。它按域名把查询分流到国内或国外上游，默认全部加密出站，也能选明文直连，或给国外 DoH 单独走代理。</p>
+          </div>
+        </header>
+
+        <div class="flow-panel reveal" role="img" aria-label="流量示意：局域网设备通过 UDP/TCP 53 请求 NSGoGoGo Home；国内域名转到国内上游，其余域名转到国外上游，出站使用 DoH、DoH3、DoT、DoQ，或可选 UDP/TCP 明文直连。">
+          <div class="flow">
+            <div class="flow-node">
+              <span class="node-tag">LAN</span>
+              <strong>局域网设备</strong>
+              <p>手机 · 电脑 · 电视 · NAS</p>
+              <code>DNS = 网关 IP</code>
+            </div>
+            <div class="flow-link" aria-hidden="true"><i></i></div>
+            <div class="flow-node flow-node-core">
+              <span class="node-tag">网关</span>
+              <div class="node-brand">
+                <img src="assets/logo.svg" width="30" height="30" alt="">
+                <strong>NSGoGoGo Home</strong>
+              </div>
+              <p>二进制内嵌 107,721 条国内域名后缀</p>
+              <div class="node-pills"><span>UDP / TCP 53</span><span>缓存</span><span>统计</span><span>ACL</span></div>
+            </div>
+            <div class="flow-link flow-link-split" aria-hidden="true"><span class="split-trunk"></span><span class="split-stem"></span><span class="split-arm split-arm-top"></span><span class="split-arm split-arm-bottom"></span></div>
+            <div class="flow-outs">
+              <div class="flow-out flow-out-cn">
+                <div class="out-head"><span>命中规则</span><strong>国内域名</strong></div>
+                <p class="out-target">→ 国内上游组</p>
+                <div class="proto-row"><span>DoH</span><span>DoH3</span><span>DoT</span><span>DoQ</span><span>UDP</span><span>TCP</span></div>
+                <p class="out-note">默认 AliDNS / DNSPod；加密或明文协议可混用。</p>
+              </div>
+              <div class="flow-out flow-out-intl">
+                <div class="out-head"><span>其余域名</span><strong>国外域名</strong></div>
+                <p class="out-target">→ 国外上游组</p>
+                <div class="proto-row"><span>DoH</span><span>DoH3</span><span>DoT</span><span>DoQ</span><span>UDP</span><span>TCP</span></div>
+                <p class="out-note">默认 Cloudflare / Google；DoH 可单独走 SOCKS5 / HTTP 代理，失败不回退直连。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="how-notes reveal">
+          <article>
+            <h3>分流有规则，也有开关</h3>
+            <p>内置 107,721 条国内后缀；可在「更新」页切换规则来源或填写自定义 URL，也可以单独更新规则文件。需要强制走某一边的域名，用 <code>router_overrides</code> 明确指定。</p>
+          </article>
+          <article>
+            <h3>上游不是一个，是一组</h3>
+            <p>国内 / 国外各自维护多个上游，组内并发竞选支持 <code>fastest</code>、<code>balanced</code>、<code>prefer_positive</code>、<code>consensus</code>；保存后约 3 秒热重载，不用重启服务。</p>
+          </article>
+          <article>
+            <h3>家里的特殊域名也照顾到</h3>
+            <p>可选条件转发把 <code>.lan</code>、<code>home.arpa</code> 与私网 PTR 交回本机 dnsmasq；OpenWrt 上还能通过 ECS 还原真实客户端 IP，继续适配地址段规则。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 Features -->
+    <section class="section section-tint" id="features" aria-labelledby="features-title">
+      <div class="shell">
+        <header class="section-head reveal">
+          <p class="kicker"><span>02</span>一块面板，管完每一层</p>
+          <div>
+            <h2 id="features-title">不只是一个转发器。</h2>
+            <p class="lead">从上游协议、域名规则到查询日志与平台接入，配置都在浏览器里完成；Windows 上只留一个小型启动窗口。</p>
+          </div>
+        </header>
+
+        <div class="feature-duo">
+          <article class="panel reveal">
+            <p class="panel-tag">UPSTREAMS</p>
+            <h3>协议不绑死，<br>上游由你选。</h3>
+            <p>每个分组可混合配置 DoH、DoH3、DoT、DoQ 与明文 UDP / TCP。每个 DoH 上游都能填独立的代理地址；不会写配置也能用预设，测试连接成功再保存。</p>
+            <div class="proto-chips" aria-label="支持的上游协议">
+              <span>DoH</span><span>DoH3</span><span>DoT</span><span>DoQ</span><span>UDP</span><span>TCP</span>
+            </div>
+            <pre class="code-sample" aria-label="上游配置示例"><code><span class="c-comment"># 每个上游独立配置，可走代理</span>
+[[upstreams]]
+name = "cloudflare"
+protocol = "doh"
+url = "https://cloudflare-dns.com/dns-query"
+ecs = true
+<span class="c-comment"># proxy = "socks5h://127.0.0.1:7893"</span></code></pre>
+          </article>
+
+          <article class="panel panel-rules reveal">
+            <p class="panel-tag">RULES</p>
+            <h3>规则是你自己的。</h3>
+            <p>内置规则开箱即用，也可以换成社区维护的名单或自己的 URL。更新后自动校验并热重载，不锁死来源。</p>
+            <div class="rule-count">
+              <strong>107,721</strong>
+              <span>条国内域名后缀<br>二进制内嵌，离线可用</span>
+            </div>
+            <ul class="rule-list">
+              <li><span>官方仓库</span><em>默认来源</em></li>
+              <li><span>dnsmasq-china-list</span><em>社区高频更新</em></li>
+              <li><span>Loyalsoldier china-list</span><em>每日构建</em></li>
+              <li><span>自定义 URL</span><em>支持纯域名 / dnsmasq 格式</em></li>
+            </ul>
+          </article>
+        </div>
+
+        <div class="ledger reveal">
+          <article class="ledger-row">
+            <span class="ledger-index">A</span>
+            <h3>OpenWrt 深度集成</h3>
+            <div class="ledger-body">
+              <p>提供 procd 服务、自动配置 dnsmasq 转发与还原脚本，支持 <code>apply</code> 与 <code>apply-direct</code> 两种接入方式；Passwall / OpenClash 搭配写成了照着点就能做的分步指南。另有 ipk 与通用 tar 包，覆盖 x86_64、aarch64、armv7。</p>
+            </div>
+            <ul class="ledger-tags"><li>ipk / tar.gz</li><li>真实客户端 IP</li><li>dnsmasq 自动还原</li></ul>
+          </article>
+          <article class="ledger-row">
+            <span class="ledger-index">B</span>
+            <h3>Windows 只留一扇小窗</h3>
+            <div class="ledger-body">
+              <p>单个 exe。启动后是小型启动器，负责开机自启、隐藏到托盘和网页端口；其余设置全在浏览器里完成。网页默认从 <code>127.0.0.1:3000</code> 开始，端口被占用会自动顺延。</p>
+            </div>
+            <ul class="ledger-tags"><li>Windows x64</li><li>托盘 / 自启</li><li>端口自动顺延</li></ul>
+          </article>
+          <article class="ledger-row">
+            <span class="ledger-index">C</span>
+            <h3>默认就把门关好</h3>
+            <div class="ledger-body">
+              <p>默认 ACL 只放行回环、私网、链路本地、ULA 与 CGNAT；带每 IP 限速和动态封禁。私有来源 IP 不向上游发送 ECS，查询日志只留在内存；管理面板有 PBKDF2 密码哈希、CSRF 校验、CSP 与登录节流。</p>
+            </div>
+            <ul class="ledger-tags"><li>CSRF / CSP</li><li>PBKDF2 100k</li><li>内存日志</li></ul>
+          </article>
+          <article class="ledger-row">
+            <span class="ledger-index">D</span>
+            <h3>看得见，也改得动</h3>
+            <div class="ledger-body">
+              <p>查询日志展开能看到应答与决策追踪（规则、分组、上游、是否命中缓存）；支持筛选、导出 CSV 与 24 小时趋势图。面板中英双语、浅色 / 深色主题，Linux / OpenWrt / Windows 共用同一套界面。</p>
+            </div>
+            <ul class="ledger-tags"><li>决策追踪</li><li>CSV 导出</li><li>中 / EN · 浅 / 深</li></ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 Toolkit -->
+    <section class="section section-dark" id="toolkit" aria-labelledby="toolkit-title">
+      <div class="shell">
+        <header class="section-head reveal">
+          <p class="kicker kicker-light"><span>03</span>v0.3.5 新加入</p>
+          <div>
+            <h2 id="toolkit-title">出问题时，<br>不用靠猜。</h2>
+            <p class="lead">高级 DNS 诊断工具箱和缓存条目管理都在「设置」页，按需展开。它们不参与日常解析热路径，也不会偷偷改变默认行为。</p>
+          </div>
+        </header>
+
+        <div class="toolkit-layout">
+          <div class="toolkit-copy reveal">
+            <article class="tool-block">
+              <h3><span>01</span>高级 DNS 诊断工具箱</h3>
+              <p>支持 12 种记录类型；PTR 可以直接填 IPv4 / IPv6。按当前分流真实测试，或用 Tokio <code>JoinSet</code> 并发对比整个分组的全部上游，也可以只看指定上游。</p>
+              <div class="type-chips" aria-label="支持的记录类型">
+                <span>A</span><span>AAAA</span><span>HTTPS</span><span>TXT</span><span>MX</span><span>CNAME</span><span>SVCB</span><span>NS</span><span>SOA</span><span>SRV</span><span>CAA</span><span>PTR</span>
+              </div>
+              <ul class="tool-points">
+                <li><strong>不读不写缓存</strong>，不写查询日志。</li>
+                <li><strong>并发对比走只读通道</strong>，不改上游 successes / failures、EWMA、熔断器或延迟统计。</li>
+                <li>逐上游显示 RCODE、耗时、最快标记与应答，可一键复制纯文本结果。</li>
+              </ul>
+            </article>
+            <article class="tool-block">
+              <h3><span>02</span>缓存条目管理</h3>
+              <p>按域名搜索、按记录类型筛选、分页加载。每条显示有效 / 乐观过期状态、TTL、已存时间、命中次数、近似内存大小、ECS、View 与负缓存标记。</p>
+              <ul class="tool-points">
+                <li><strong>按精确缓存键删除单条</strong>，同时清掉对应的失败短缓存；不影响同域名其它类型或 ECS 分片。</li>
+                <li>列表不逐条解码 wire，筛选与排序服务端一次遍历完成。</li>
+                <li>下一次查询重新回源；删除后可在「概览」刷新统计核对。</li>
+              </ul>
+            </article>
+          </div>
+
+          <figure class="toolkit-shot reveal">
+            <div class="shot-label"><span class="live-dot" aria-hidden="true"></span>真实面板 · 并发对比 foreign 分组</div>
+            <div class="shot-frame">
+              <img src="assets/diagnostics.webp" width="1162" height="481" alt="NSGoGoGo Home 0.3.5 高级 DNS 诊断工具箱：查询 cloudflare.com 的 A 记录，并发对比 cloudflare 与 google 两个上游，分别显示 NOERROR、耗时与最快标记。">
+            </div>
+            <figcaption>诊断默认不碰缓存与日志；「并发对比」和「指定上游」模式走只读通道，不改上游健康统计。</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 Performance -->
+    <section class="section" id="performance" aria-labelledby="performance-title">
+      <div class="shell">
+        <header class="section-head reveal">
+          <p class="kicker"><span>04</span>实测，而不是口号</p>
+          <div>
+            <h2 id="performance-title">先看数字，<br>再看架构。</h2>
+            <p class="lead">同一台机器、同一个上游、同一份 19 域名查询集。下表是 0.2.1 五方同轮缓存命中结果；右侧是 0.2.1 → 0.3.5 累计新增功能后的回归对照。</p>
+          </div>
+        </header>
+
+        <div class="perf-layout">
+          <div class="table-wrap reveal" tabindex="0" role="region" aria-label="五方缓存命中性能对照表，可横向滚动">
+            <table class="perf-table">
+              <thead>
+                <tr>
+                  <th scope="col">场景</th>
+                  <th scope="col" class="is-me">NSGoGoGo Home 0.2.1</th>
+                  <th scope="col">Unbound 1.26.3</th>
+                  <th scope="col">SmartDNS 48.5</th>
+                  <th scope="col">MosDNS 5.3.4</th>
+                  <th scope="col">AdGuard Home 1.0.3</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">UDP q100</th>
+                  <td class="is-me"><strong>253,955</strong><small>0.168 ms</small></td>
+                  <td>201,285<small>0.266 ms</small></td>
+                  <td>81,938<small>1.192 ms</small></td>
+                  <td>108,513<small>0.804 ms</small></td>
+                  <td>40,166<small>2.318 ms</small></td>
+                </tr>
+                <tr>
+                  <th scope="row">UDP q1000</th>
+                  <td class="is-me"><strong>280,246</strong><small>1.304 ms</small></td>
+                  <td>254,179<small>2.207 ms</small></td>
+                  <td>82,737<sup>※</sup><small>1.997 ms</small></td>
+                  <td>108,232<sup>※</sup><small>0.865 ms</small></td>
+                  <td>38,500<sup>※</sup><small>5.442 ms</small></td>
+                </tr>
+                <tr>
+                  <th scope="row">TCP q20</th>
+                  <td class="is-me"><strong>107,549</strong><small>0.085 ms</small></td>
+                  <td>83,757<small>0.171 ms</small></td>
+                  <td>61,264<small>0.316 ms</small></td>
+                  <td>69,782<small>0.162 ms</small></td>
+                  <td>35,944<small>0.365 ms</small></td>
+                </tr>
+                <tr>
+                  <th scope="row">TCP q200</th>
+                  <td class="is-me"><strong>199,876</strong><small>0.317 ms</small></td>
+                  <td>175,380<small>0.798 ms</small></td>
+                  <td>73,948<small>2.689 ms</small></td>
+                  <td>118,906<small>1.498 ms</small></td>
+                  <td>43,278<small>4.482 ms</small></td>
+                </tr>
+                <tr>
+                  <th scope="row">TCP q1000</th>
+                  <td class="is-me"><strong>238,646</strong><small>1.025 ms</small></td>
+                  <td>235,837<small>3.006 ms</small></td>
+                  <td>78,044<small>12.751 ms</small></td>
+                  <td>140,514<small>6.743 ms</small></td>
+                  <td>42,469<small>23.278 ms</small></td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="table-note">每格为 <strong>QPS / 平均延迟</strong>，3 轮均值。4 vCPU ARM64 Neoverse-N1、24 GiB、Debian 13，本机回环；dnsperf 2.14.0，客户端与服务端共享 4 vCPU。19 个 A 记录域名，每轮前重新预热。<br>※ UDP q1000 饱和丢包（3 轮累计：SmartDNS 4,992、MosDNS 5,364、AdGuard Home 4,694 条），其平均延迟不可与 0 丢包直接比较。NSGoGoGo Home 与 Unbound 全部档位 0 丢包。完整方法、逐轮范围与内存/CPU 数据见 <a href="https://github.com/izyw/NSGoGoGo-Home/blob/main/docs/performance-0.2.1.md" target="_blank" rel="noopener">性能报告</a> 与 <a href="https://github.com/izyw/NSGoGoGo-Home/blob/main/docs/benchmarks/five-way-cache-hit-0.2.1.json" target="_blank" rel="noopener">原始 JSON</a>。</p>
+          </div>
+
+          <aside class="regression-card reveal" aria-labelledby="regression-title">
+            <p class="panel-tag panel-tag-light">回归实测 · 2026-12-26</p>
+            <h3 id="regression-title">功能变多，<br>解析没有变慢。</h3>
+            <p>在另一轮同机压测中，0.2.1 到 0.3.5 累计加入规则来源、代理、面板、诊断与缓存管理之后：缓存命中吞吐差异在 ±1.1% 以内，属于轮间波动。</p>
+            <dl class="reg-stats">
+              <div><dt>缓存命中 P50</dt><dd>0.036 <small>ms</small></dd><span>0.2.1 为 0.038 ms</span></div>
+              <div><dt>UDP q100 吞吐</dt><dd>245,791 <small>QPS</small></dd><span>3 轮均值 · 0 丢包</span></div>
+              <div><dt>唯一的“损失”</dt><dd>无</dd><span>0 lost · 100% NOERROR</span></div>
+            </dl>
+            <p class="reg-foot">0.3.5 新增的诊断与缓存管理不参与查询热路径。</p>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 Install -->
+    <section class="section section-dark install-section" id="install" aria-labelledby="install-title">
+      <div class="shell">
+        <header class="section-head reveal">
+          <p class="kicker kicker-light"><span>05</span>选择你的设备</p>
+          <div>
+            <h2 id="install-title">三条命令，<br>或者一个 exe。</h2>
+            <p class="lead">安装脚本自动识别架构、下载最新发布包并校验 SHA-256。默认 DNS 端口 53，网页面板端口 3000；首次登录后请立刻修改默认密码。</p>
+          </div>
+        </header>
+
+        <div class="install-box reveal">
+          <div class="tab-list" role="tablist" aria-label="选择安装平台">
+            <button class="tab-btn" id="tab-linux" role="tab" aria-selected="true" aria-controls="panel-linux" tabindex="0">Linux</button>
+            <button class="tab-btn" id="tab-openwrt" role="tab" aria-selected="false" aria-controls="panel-openwrt" tabindex="-1">OpenWrt</button>
+            <button class="tab-btn" id="tab-windows" role="tab" aria-selected="false" aria-controls="panel-windows" tabindex="-1">Windows</button>
+          </div>
+
+          <div class="tab-panel" id="panel-linux" role="tabpanel" aria-labelledby="tab-linux" tabindex="0">
+            <p class="panel-lead">适用于 Debian / Ubuntu / Alpine 等 Linux 的 x86_64 与 aarch64 设备。安装后会写入 systemd 服务，并保留已有配置。</p>
+            <div class="cmd-box">
+              <pre><code id="cmd-linux">curl -fsSL https://raw.githubusercontent.com/izyw/NSGoGoGo-Home/main/scripts/install-online.sh | sudo bash</code></pre>
+              <button class="copy-btn" type="button" data-copy="#cmd-linux">复制</button>
+            </div>
+            <div class="panel-meta">
+              <span>默认面板 <code>http://本机IP:3000</code></span>
+              <a href="https://github.com/izyw/NSGoGoGo-Home/blob/main/scripts/install-online.sh" target="_blank" rel="noopener">查看安装脚本</a>
+              <a href="https://github.com/izyw/NSGoGoGo-Home/blob/main/README.md" target="_blank" rel="noopener">手动安装步骤</a>
+            </div>
+          </div>
+
+          <div class="tab-panel" id="panel-openwrt" role="tabpanel" aria-labelledby="tab-openwrt" tabindex="0" hidden>
+            <p class="panel-lead">适用于 OpenWrt 的 x86_64、aarch64 与 armv7。优先通过 opkg 安装 ipk，自动接入 dnsmasq 并还原真实客户端 IP；已有配置不会被覆盖。</p>
+            <div class="cmd-box">
+              <pre><code id="cmd-openwrt">wget -qO- https://raw.githubusercontent.com/izyw/NSGoGoGo-Home/main/openwrt/install-online.sh | sh</code></pre>
+              <button class="copy-btn" type="button" data-copy="#cmd-openwrt">复制</button>
+            </div>
+            <div class="panel-meta">
+              <span>面板默认 <code>http://路由器IP:3000</code></span>
+              <a href="https://github.com/izyw/NSGoGoGo-Home/blob/main/openwrt/README.openwrt.md" target="_blank" rel="noopener">OpenWrt 指南</a>
+              <a href="https://github.com/izyw/NSGoGoGo-Home/blob/main/openwrt/README.openwrt.md#passwall" target="_blank" rel="noopener">Passwall / OpenClash 搭配</a>
+            </div>
+          </div>
+
+          <div class="tab-panel" id="panel-windows" role="tabpanel" aria-labelledby="tab-windows" tabindex="0" hidden>
+            <p class="panel-lead">单个 exe，无需安装运行时。解压后双击 <code>NSGoGoGo-Home.exe</code>：小窗口只负责开机自启、托盘与网页端口，其余配置都在浏览器里完成。</p>
+            <div class="win-actions">
+              <a class="btn btn-primary" data-windows-download href="https://github.com/izyw/NSGoGoGo-Home/releases/latest" target="_blank" rel="noopener">下载 Windows x64 版 <span aria-hidden="true">↓</span></a>
+              <a class="btn btn-ghost-light" href="https://github.com/izyw/NSGoGoGo-Home/releases/latest" target="_blank" rel="noopener">全部发布包</a>
+            </div>
+            <div class="panel-meta panel-meta-win">
+              <span>打开 <code>http://127.0.0.1:3000</code>，占用自动顺延</span>
+              <a href="https://github.com/izyw/NSGoGoGo-Home/blob/main/windows/README-Windows.txt" target="_blank" rel="noopener">Windows 说明</a>
+            </div>
+          </div>
+        </div>
+
+        <ul class="install-facts reveal">
+          <li><span>01</span><p>默认 DNS 端口 <code>53</code>，同时监听 UDP 与 TCP。</p></li>
+          <li><span>02</span><p>默认账号 <code>admin / admin</code>，首次登录后请修改密码。</p></li>
+          <li><span>03</span><p>发布包附 <code>SHA-256</code>，全部版本在 <a href="https://github.com/izyw/NSGoGoGo-Home/releases" target="_blank" rel="noopener">Releases</a> 可查。</p></li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell">
+      <div class="footer-top">
+        <div class="footer-brand">
+          <a class="brand" href="#top" aria-label="NSGoGoGo Home 首页">
+            <img src="assets/logo.svg" width="38" height="38" alt="">
+            <span class="brand-name">NSGoGoGo <span class="brand-home">Home</span></span>
+          </a>
+          <p>家庭与小型局域网的加密 DNS 网关。<br>独立软件，不内置在 NSGoGoGo 中，也不依赖它运行。</p>
+        </div>
+        <nav class="footer-cols" aria-label="页脚导航">
+          <div>
+            <h4>项目</h4>
+            <a href="https://github.com/izyw/NSGoGoGo-Home" target="_blank" rel="noopener">GitHub 仓库</a>
+            <a href="https://github.com/izyw/NSGoGoGo-Home/releases/latest" target="_blank" rel="noopener">最新发布</a>
+            <a href="https://github.com/izyw/NSGoGoGo-Home/issues" target="_blank" rel="noopener">问题反馈</a>
+          </div>
+          <div>
+            <h4>文档</h4>
+            <a href="https://github.com/izyw/NSGoGoGo-Home/blob/main/README.md" target="_blank" rel="noopener">README</a>
+            <a href="https://github.com/izyw/NSGoGoGo-Home/blob/main/docs/diagnostics-and-cache.md" target="_blank" rel="noopener">诊断与缓存管理</a>
+            <a href="https://github.com/izyw/NSGoGoGo-Home/blob/main/docs/performance-0.2.1.md" target="_blank" rel="noopener">性能实测</a>
+            <a href="https://github.com/izyw/NSGoGoGo-Home/blob/main/docs/windows.md" target="_blank" rel="noopener">Windows 说明</a>
+          </div>
+          <div>
+            <h4>许可</h4>
+            <a href="https://github.com/izyw/NSGoGoGo-Home/blob/main/LICENSE" target="_blank" rel="noopener">MITNC-1.0</a>
+            <span class="footer-note">MIT + NO CLAUDE 条款；商业使用允许。</span>
+          </div>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 NSGoGoGo contributors</span>
+        <span>NSGoGoGo Home 是独立项目</span>
+        <span>页面源码位于仓库 <code>gh-pages</code> 分支</span>
+      </div>
+    </div>
+  </footer>
+
+  <div class="sr-only" id="live-status" aria-live="polite"></div>
+  <noscript><style>.reveal{opacity:1 !important;transform:none !important}</style></noscript>
+  <script src="assets/app.js" defer></script>
+</body>
+</html>
