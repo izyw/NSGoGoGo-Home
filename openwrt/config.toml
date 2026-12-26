@@ -47,9 +47,11 @@ ipv6_prefix = 56
 max_entries = 20000
 min_ttl_secs = 1
 max_ttl_secs = 3600
-stale_secs = 600
+stale_secs = 43200
+# 乐观缓存：过期后仍保留 12 小时，期间命中秒回旧值并在后台刷新（不写 flash）
 stale_policy = "immediate"
 stale_verify_timeout_ms = 200
+stale_reply_ttl_secs = 10
 max_bytes = 16777216
 
 [router]

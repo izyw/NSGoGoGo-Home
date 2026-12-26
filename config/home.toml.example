@@ -53,10 +53,13 @@ ipv6_prefix = 56
 max_entries = 100000
 min_ttl_secs = 1
 max_ttl_secs = 3600
-stale_secs = 600
+stale_secs = 43200
+# 乐观缓存：新鲜 TTL 过期后仍保留 12 小时（43200 秒，参考 AdGuard Home 默认值），期间命中直接秒回旧值并后台刷新
 stale_policy = "immediate"
 # 过期缓存策略：immediate=过期立即回旧值并后台刷新（默认，秒回）；verify=等上游刷新最多 200ms；failure=上游失败才回旧值
 stale_verify_timeout_ms = 200
+# 过期命中应答给客户端的 TTL（秒），默认 10（与 AdGuard Home optimistic cache 一致，避免客户端长期缓存旧记录）
+stale_reply_ttl_secs = 10
 max_bytes = 67108864
 persist_path = "/var/lib/nsgogogo-home/cache.bin"
 persist_interval_secs = 60

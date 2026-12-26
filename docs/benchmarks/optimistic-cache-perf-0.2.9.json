@@ -1,0 +1,150 @@
+{
+  "0.2.8": {
+    "fresh": [
+      {
+        "round": 0,
+        "udp": {
+          "qps": 289864.972031,
+          "lost": 0,
+          "avg_ms": 1.302,
+          "raw_tail": [
+            "  Average packet size:  request 36, response 52",
+            "  Run time (s):         3.001156",
+            "  Queries per second:   289864.972031",
+            "",
+            "  Average Latency (s):  0.001302 (min 0.000011, max 0.011813)",
+            "  Latency StdDev (s):   0.001169"
+          ]
+        },
+        "tcp": {
+          "qps": 259995.07867,
+          "lost": 0,
+          "avg_ms": 1.064,
+          "raw_tail": [
+            "Connection Statistics:",
+            "",
+            "  Connection attempts:  20 (20 successful, 100.00%)",
+            "",
+            "  Average Latency (s):  0.002562 (min 0.000886, max 0.003340)",
+            "  Latency StdDev (s):   0.000660"
+          ]
+        },
+        "upstream_before": 21,
+        "upstream_after": 21
+      },
+      {
+        "round": 1,
+        "udp": {
+          "qps": 283791.258714,
+          "lost": 0,
+          "avg_ms": 1.488,
+          "raw_tail": [
+            "  Average packet size:  request 36, response 52",
+            "  Run time (s):         3.004638",
+            "  Queries per second:   283791.258714",
+            "",
+            "  Average Latency (s):  0.001488 (min 0.000011, max 0.016547)",
+            "  Latency StdDev (s):   0.001195"
+          ]
+        },
+        "tcp": {
+          "qps": 251072.527272,
+          "lost": 0,
+          "avg_ms": 1.023,
+          "raw_tail": [
+            "Connection Statistics:",
+            "",
+            "  Connection attempts:  20 (20 successful, 100.00%)",
+            "",
+            "  Average Latency (s):  0.002706 (min 0.000775, max 0.003723)",
+            "  Latency StdDev (s):   0.000829"
+          ]
+        },
+        "upstream_before": 21,
+        "upstream_after": 21
+      }
+    ],
+    "stale": {
+      "rcode": 0,
+      "n": 100,
+      "p50_ms": 0.263,
+      "p95_ms": 0.598,
+      "avg_ms": 0.442,
+      "upstream_queries_during_stale": 3
+    }
+  },
+  "0.2.9": {
+    "fresh": [
+      {
+        "round": 0,
+        "udp": {
+          "qps": 283192.360791,
+          "lost": 0,
+          "avg_ms": 1.379,
+          "raw_tail": [
+            "  Average packet size:  request 36, response 52",
+            "  Run time (s):         3.000939",
+            "  Queries per second:   283192.360791",
+            "",
+            "  Average Latency (s):  0.001379 (min 0.000011, max 0.010681)",
+            "  Latency StdDev (s):   0.001160"
+          ]
+        },
+        "tcp": {
+          "qps": 261766.236208,
+          "lost": 0,
+          "avg_ms": 1.128,
+          "raw_tail": [
+            "Connection Statistics:",
+            "",
+            "  Connection attempts:  20 (20 successful, 100.00%)",
+            "",
+            "  Average Latency (s):  0.002574 (min 0.000774, max 0.003623)",
+            "  Latency StdDev (s):   0.000764"
+          ]
+        },
+        "upstream_before": 21,
+        "upstream_after": 21
+      },
+      {
+        "round": 1,
+        "udp": {
+          "qps": 288823.973552,
+          "lost": 0,
+          "avg_ms": 1.249,
+          "raw_tail": [
+            "  Average packet size:  request 36, response 52",
+            "  Run time (s):         3.001174",
+            "  Queries per second:   288823.973552",
+            "",
+            "  Average Latency (s):  0.001249 (min 0.000010, max 0.011478)",
+            "  Latency StdDev (s):   0.001133"
+          ]
+        },
+        "tcp": {
+          "qps": 248008.854424,
+          "lost": 0,
+          "avg_ms": 1.072,
+          "raw_tail": [
+            "Connection Statistics:",
+            "",
+            "  Connection attempts:  20 (20 successful, 100.00%)",
+            "",
+            "  Average Latency (s):  0.002665 (min 0.001032, max 0.003624)",
+            "  Latency StdDev (s):   0.000822"
+          ]
+        },
+        "upstream_before": 21,
+        "upstream_after": 21
+      }
+    ],
+    "stale": {
+      "rcode": 0,
+      "n": 100,
+      "p50_ms": 0.252,
+      "p95_ms": 0.335,
+      "avg_ms": 0.273,
+      "upstream_queries_during_stale": 3
+    }
+  }
+}

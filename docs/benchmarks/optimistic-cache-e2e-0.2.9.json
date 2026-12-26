@@ -1,0 +1,101 @@
+{
+  "short_window_1s": {
+    "warm": {
+      "rcode": 0,
+      "ips": [
+        "203.0.113.88"
+      ],
+      "ttl": 1,
+      "ms": 2.53
+    },
+    "after_2_3s_upstream_down": {
+      "rcode": 2,
+      "ips": [],
+      "ttl": null,
+      "ms": 2.22
+    },
+    "upstream_queries": 4
+  },
+  "optimistic_window_10s": {
+    "warm": {
+      "rcode": 0,
+      "ips": [
+        "203.0.113.88"
+      ],
+      "ttl": 1,
+      "ms": 2.22
+    },
+    "after_2_3s_upstream_down": {
+      "rcode": 0,
+      "ips": [
+        "203.0.113.88"
+      ],
+      "ttl": 7,
+      "ms": 1.14
+    },
+    "upstream_queries": 4
+  },
+  "restart_old_0.2.8": {
+    "warm": {
+      "rcode": 0,
+      "ips": [
+        "203.0.113.88"
+      ],
+      "ttl": 1,
+      "ms": 1.22
+    },
+    "snapshot": {
+      "exists": true,
+      "bytes": 12
+    },
+    "after_restart_upstream_down": {
+      "rcode": 2,
+      "ips": [],
+      "ttl": null,
+      "ms": 1.0
+    },
+    "loaded_line": [
+      "2026-12-26T04:20:31.424672Z  INFO loaded embedded domestic domain rules domains=107721",
+      "2026-12-26T04:20:31.424746Z  INFO routing rules loaded domestic_domains=107721 router_overrides=0 local_hosts=0 local_forward=false views=0 foreign_available=true upstreams=[\"mock_udp_a\", \"mock_udp_b\"]",
+      "2026-12-26T04:20:31.505059Z  INFO 收到退出信号，正在保存缓存快照并退出"
+    ],
+    "run1_tail": [
+      "2026-12-26T04:20:29.047295Z  INFO 面板设置文件 settings=/root/.hermes/profiles/nsgogogo/cache/scratch/e2e-optimistic/restart_old_0.2.8/home-settings.json",
+      "2026-12-26T04:20:29.047868Z  INFO NSGoGoGo Home LAN DNS listening (UDP 阻塞数据面 + wire 快路径；TCP 阻塞连接线程 + wire 快路径) addr=127.0.0.1:15456 udp_workers=1 portable_udp=false",
+      "2026-12-26T04:20:31.399887Z  INFO 收到退出信号，正在保存缓存快照并退出"
+    ]
+  },
+  "restart_new": {
+    "warm": {
+      "rcode": 0,
+      "ips": [
+        "203.0.113.88"
+      ],
+      "ttl": 1,
+      "ms": 2.16
+    },
+    "snapshot": {
+      "exists": true,
+      "bytes": 121
+    },
+    "after_restart_upstream_down": {
+      "rcode": 0,
+      "ips": [
+        "203.0.113.88"
+      ],
+      "ttl": 7,
+      "ms": 1.1
+    },
+    "loaded_line": [
+      "2026-12-26T04:20:34.990660Z  INFO loaded embedded domestic domain rules domains=107721",
+      "2026-12-26T04:20:34.991077Z  INFO routing rules loaded domestic_domains=107721 router_overrides=0 local_hosts=0 local_forward=false views=0 foreign_available=true upstreams=[\"mock_udp_a\", \"mock_udp_b\"]",
+      "2026-12-26T04:20:34.991519Z  INFO cache snapshot loaded loaded=1",
+      "2026-12-26T04:20:35.020021Z  INFO 收到退出信号，正在保存缓存快照并退出"
+    ],
+    "run1_tail": [
+      "2026-12-26T04:20:32.290396Z  INFO 面板设置文件 settings=/root/.hermes/profiles/nsgogogo/cache/scratch/e2e-optimistic/restart_new/home-settings.json",
+      "2026-12-26T04:20:32.290560Z  INFO NSGoGoGo Home LAN DNS listening (UDP 阻塞数据面 + wire 快路径；TCP 阻塞连接线程 + wire 快路径) addr=127.0.0.1:15456 udp_workers=1 portable_udp=false",
+      "2026-12-26T04:20:34.613896Z  INFO 收到退出信号，正在保存缓存快照并退出"
+    ]
+  }
+}

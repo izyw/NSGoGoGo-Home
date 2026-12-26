@@ -20,7 +20,8 @@ use moka::sync::Cache;
 use crate::ecs::EcsKey;
 use crate::fastpath::WireTemplate;
 
-const PERSIST_MAGIC: &[u8; 8] = b"NSGGOC02";
+const PERSIST_MAGIC: &[u8; 8] = b"NSGGOC03";
+const PREV_PERSIST_MAGIC: &[u8; 8] = b"NSGGOC02";
 const OLD_PERSIST_MAGIC: &[u8; 8] = b"NSGGOC01";
 const MAX_PERSIST_ENTRIES: u32 = 500_000;
 static PERSIST_TMP_SEQ: AtomicU64 = AtomicU64::new(0);
@@ -138,6 +139,15 @@ enum FastHitState {
 }
 
 fn make_cached_entry(message: &Message, ttl: u32, negative: bool) -> Option<CachedEntry> {
+    make_cached_entry_at(message, ttl, negative, Instant::now())
+}
+
+fn make_cached_entry_at(
+    message: &Message,
+    ttl: u32,
+    negative: bool,
+    inserted: Instant,
+) -> Option<CachedEntry> {
     let wire = StoredWire::from_message(message)?;
     let wire_no_edns = OnceLock::new();
     if message.edns.is_none() {
@@ -146,7 +156,7 @@ fn make_cached_entry(message: &Message, ttl: u32, negative: bool) -> Option<Cach
     Some(CachedEntry {
         wire,
         wire_no_edns,
-        inserted: Instant::now(),
+        inserted,
         ttl,
         hits: AtomicU32::new(0),
         window_id: AtomicU64::new(0),
@@ -220,7 +230,7 @@ impl Expiry<CacheKey, Arc<CachedEntry>> for EntryExpiry {
         value: &Arc<CachedEntry>,
         _created_at: Instant,
     ) -> Option<Duration> {
-        Some(Duration::from_secs(value.ttl as u64 + self.stale_secs))
+        Some(self.remaining(value))
     }
 
     fn expire_after_update(
@@ -230,7 +240,17 @@ impl Expiry<CacheKey, Arc<CachedEntry>> for EntryExpiry {
         _updated_at: Instant,
         _duration_until_expiry: Option<Duration>,
     ) -> Option<Duration> {
-        Some(Duration::from_secs(value.ttl as u64 + self.stale_secs))
+        Some(self.remaining(value))
+    }
+}
+
+impl EntryExpiry {
+    /// 条目可在内存中停留的总时长 = TTL + 乐观缓存窗口；从快照恢复的旧条目
+    /// `inserted` 在过去，因此要扣掉已经过去的年龄，避免过期条目长期占用容量。
+    fn remaining(&self, value: &CachedEntry) -> Duration {
+        let total = value.ttl as u64 + self.stale_secs;
+        let elapsed = value.inserted.elapsed().as_secs();
+        Duration::from_secs(total.saturating_sub(elapsed))
     }
 }
 
@@ -262,7 +282,7 @@ impl DnsCache {
             min_ttl: min_ttl.max(1),
             max_ttl: max_ttl.max(min_ttl.max(1)),
             stale_secs,
-            stale_reply_ttl: 30,
+            stale_reply_ttl: 10,
             detailed_metrics: false,
             stats,
             persist_path: None,
@@ -284,7 +304,7 @@ impl DnsCache {
         self
     }
 
-    /// stale 响应使用的 TTL（秒），默认 30。
+    /// stale 响应使用的 TTL（秒），默认 10（与 AdGuard Home 乐观缓存一致）。
     pub fn with_stale_reply_ttl(mut self, secs: u32) -> Self {
         self.stale_reply_ttl = secs.max(1);
         self
@@ -738,7 +758,9 @@ impl DnsCache {
         true
     }
 
-    /// 将当前新鲜条目快照到磁盘（原子替换），供重启后热启动。
+    /// 将当前新鲜条目以及乐观缓存窗口内的过期条目快照到磁盘（原子替换），供重启后热启动。
+    /// 快照格式 NSGGOC03：每条保存原始 TTL 与已过去秒数，加载时恢复真实年龄，
+    /// 因而重启后仍在窗口内的过期条目可以立即作为乐观缓存应答。
     pub fn persist_save(&self) -> Result<usize> {
         let Some(path) = &self.persist_path else {
             return Ok(0);
@@ -774,16 +796,16 @@ impl DnsCache {
                 let mut written = 0u32;
                 for (key, entry) in self.inner.iter() {
                     let elapsed = entry.inserted.elapsed().as_secs();
-                    if elapsed >= entry.ttl as u64 {
+                    if elapsed >= entry.ttl as u64 + self.stale_secs {
                         continue;
                     }
-                    let remaining = entry.ttl - elapsed as u32;
                     let wire = entry.wire.bytes();
                     if wire.len() > u16::MAX as usize {
                         continue;
                     }
                     write_key(&mut writer, &key)?;
-                    writer.write_all(&remaining.to_le_bytes())?;
+                    writer.write_all(&entry.ttl.to_le_bytes())?;
+                    writer.write_all(&elapsed.to_le_bytes())?;
                     writer.write_all(&(wire.len() as u32).to_le_bytes())?;
                     writer.write_all(wire)?;
                     written = written.saturating_add(1);
@@ -831,7 +853,9 @@ impl DnsCache {
             // 旧版快照没有 view_id/新的 ECS scope 语义：直接忽略，让程序以空缓存启动并写新格式。
             return Ok(0);
         }
-        if magic != PERSIST_MAGIC {
+        let current_format = magic == PERSIST_MAGIC;
+        let previous_format = magic == PREV_PERSIST_MAGIC;
+        if !current_format && !previous_format {
             bail!("缓存快照格式不匹配: {}", path.display());
         }
         let mut pos = PERSIST_MAGIC.len();
@@ -845,24 +869,52 @@ impl DnsCache {
                 break;
             }
             let key = read_key(&data, &mut pos)?;
-            let remaining = read_u32(&data, &mut pos)?;
-            let wire_len = read_u32(&data, &mut pos)? as usize;
-            if wire_len > u16::MAX as usize
-                || pos.checked_add(wire_len).is_none_or(|end| end > data.len())
-            {
-                bail!("缓存快照条目损坏");
-            }
-            let wire = &data[pos..pos + wire_len];
-            pos += wire_len;
-            if remaining == 0 {
-                continue;
-            }
-            if let Ok(message) = Message::from_vec(wire) {
-                let ttl = remaining.min(self.max_ttl).max(1);
-                let negative = is_negative(&message);
-                if let Some(entry) = make_cached_entry(&message, ttl, negative) {
-                    self.inner.insert(key, Arc::new(entry));
-                    loaded += 1;
+            if current_format {
+                let saved_ttl = read_u32(&data, &mut pos)?;
+                let elapsed = read_u64(&data, &mut pos)?;
+                let wire_len = read_u32(&data, &mut pos)? as usize;
+                if wire_len > u16::MAX as usize
+                    || pos.checked_add(wire_len).is_none_or(|end| end > data.len())
+                {
+                    bail!("缓存快照条目损坏");
+                }
+                let wire = &data[pos..pos + wire_len];
+                pos += wire_len;
+                let ttl = saved_ttl.min(self.max_ttl).max(1);
+                if elapsed >= ttl as u64 + self.stale_secs {
+                    continue;
+                }
+                let Some(inserted) = Instant::now().checked_sub(Duration::from_secs(elapsed)) else {
+                    continue;
+                };
+                if let Ok(message) = Message::from_vec(wire) {
+                    let negative = is_negative(&message);
+                    if let Some(entry) = make_cached_entry_at(&message, ttl, negative, inserted) {
+                        self.inner.insert(key, Arc::new(entry));
+                        loaded += 1;
+                    }
+                }
+            } else {
+                // NSGGOC02 旧格式只保存新鲜条目剩余 TTL，按原语义作为新条目加载。
+                let remaining = read_u32(&data, &mut pos)?;
+                let wire_len = read_u32(&data, &mut pos)? as usize;
+                if wire_len > u16::MAX as usize
+                    || pos.checked_add(wire_len).is_none_or(|end| end > data.len())
+                {
+                    bail!("缓存快照条目损坏");
+                }
+                let wire = &data[pos..pos + wire_len];
+                pos += wire_len;
+                if remaining == 0 {
+                    continue;
+                }
+                if let Ok(message) = Message::from_vec(wire) {
+                    let ttl = remaining.min(self.max_ttl).max(1);
+                    let negative = is_negative(&message);
+                    if let Some(entry) = make_cached_entry(&message, ttl, negative) {
+                        self.inner.insert(key, Arc::new(entry));
+                        loaded += 1;
+                    }
                 }
             }
         }
@@ -975,6 +1027,16 @@ fn read_u32(data: &[u8], pos: &mut usize) -> Result<u32> {
     let v = u32::from_le_bytes([data[*pos], data[*pos + 1], data[*pos + 2], data[*pos + 3]]);
     *pos += 4;
     Ok(v)
+}
+
+fn read_u64(data: &[u8], pos: &mut usize) -> Result<u64> {
+    if *pos + 8 > data.len() {
+        bail!("缓存快照提前结束");
+    }
+    let mut raw = [0u8; 8];
+    raw.copy_from_slice(&data[*pos..*pos + 8]);
+    *pos += 8;
+    Ok(u64::from_le_bytes(raw))
 }
 
 fn entry_weight(key: &CacheKey, entry: &Arc<CachedEntry>) -> u32 {
@@ -1174,6 +1236,68 @@ mod tests {
         let loaded = restored.persist_load().unwrap();
         assert_eq!(loaded, 1);
         assert!(restored.get_fresh(&key).is_some());
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn optimistic_stale_served_and_persisted_across_restart() {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "nsgogogo-cache-optimistic-{}-{nanos}.bin",
+            std::process::id()
+        ));
+        let cache = DnsCache::new(100, 1, 300, 43_200).with_persist(Some(path.clone()));
+        let msg = response(100);
+        let key = DnsCache::make_key(&msg, EcsKey::None).unwrap();
+        // 模拟一个 150 秒前写入、TTL=100 的条目：已过期 50 秒，仍在 12 小时乐观窗口内。
+        let inserted = Instant::now() - Duration::from_secs(150);
+        let entry = make_cached_entry_at(&msg, 100, false, inserted).unwrap();
+        cache.inner.insert(key.clone(), Arc::new(entry));
+        assert!(cache.get_fresh(&key).is_none());
+        let stale = cache.get_stale(&key).expect("过期条目应命中乐观缓存");
+        assert_eq!(stale.answers[0].ttl, 10);
+        assert_eq!(cache.persist_save().unwrap(), 1);
+
+        let restored = DnsCache::new(100, 1, 300, 43_200).with_persist(Some(path.clone()));
+        assert_eq!(restored.persist_load().unwrap(), 1);
+        assert!(restored.get_fresh(&key).is_none());
+        let stale = restored
+            .get_stale(&key)
+            .expect("重启后窗口内过期条目仍应立即应答");
+        assert_eq!(stale.answers[0].ttl, 10);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn persist_load_accepts_nsggoc02_snapshot() {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "nsgogogo-cache-c02-{}-{nanos}.bin",
+            std::process::id()
+        ));
+        let msg = response(100);
+        let key = DnsCache::make_key(&msg, EcsKey::None).unwrap();
+        let entry = make_cached_entry(&msg, 100, false).unwrap();
+        let wire = entry.wire.bytes();
+        let mut data = Vec::new();
+        data.extend_from_slice(PREV_PERSIST_MAGIC);
+        data.extend_from_slice(&1u32.to_le_bytes());
+        write_key(&mut data, &key).unwrap();
+        data.extend_from_slice(&100u32.to_le_bytes()); // remaining TTL
+        data.extend_from_slice(&(wire.len() as u32).to_le_bytes());
+        data.extend_from_slice(wire);
+        std::fs::write(&path, &data).unwrap();
+
+        let restored = DnsCache::new(100, 1, 300, 43_200).with_persist(Some(path.clone()));
+        assert_eq!(restored.persist_load().unwrap(), 1);
+        let hit = restored.get_fresh(&key).expect("C02 快照应兼容加载为新鲜条目");
+        assert_eq!(hit.answers[0].ttl, 100);
         let _ = std::fs::remove_file(path);
     }
 

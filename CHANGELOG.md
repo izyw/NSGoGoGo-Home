@@ -1,5 +1,14 @@
 # NSGoGoGo Home 更新日志
 
+## 0.2.9 - 2026-12-26
+
+- **乐观缓存对齐 AdGuard Home**：
+  - 默认 `cache.stale_secs` 从 600 秒（10 分钟）提升为 **43200 秒（12 小时）**（与 AdGuard Home `cache_optimistic_max_age` 默认值一致）；过期条目在窗口内命中时立即返回旧值，同时后台刷新（沿用 `stale_policy=immediate` 与同键 5 秒刷新去重、并发信号量）。
+  - 默认 `cache.stale_reply_ttl_secs` 从 30 秒降为 **10 秒**（与 AdGuard Home 乐观缓存应答 TTL 默认值一致），避免客户端长期缓存旧记录。
+  - **快照持久化升级为 NSGGOC03**：缓存快照保存条目原始 TTL 与已过去秒数，加载时恢复真实年龄；重启后仍在乐观窗口内的过期条目可立即秒回旧值并后台刷新（旧 NSGGOC02 快照兼容加载）。Moka 过期时间会扣除恢复条目的年龄，避免过期条目长期占容量。
+  - 配置模板 `config/home.toml.example`、`openwrt/config.toml` 同步默认值及中文注释；新安装/未显式配置时自动采用新默认。**旧版安装的 config.toml 通常显式写有 `stale_secs = 600`，升级不会覆盖用户配置；要启用 12 小时窗口请把它改为 `43200`（或删除该行使用默认值）。**
+- **验证**：`cargo test --locked` **118 passed**（新增 `optimistic_stale_served_and_persisted_across_restart`、`persist_load_accepts_nsggoc02_snapshot`）；clippy 零警告；E2E 与性能对照见 `docs/feature-evaluation-optimistic-cache.md`。
+
 ## 0.2.8 - 2026-12-26
 
 - **修复 Windows 开机自启与隐藏到托盘不生效**：

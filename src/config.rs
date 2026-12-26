@@ -1185,7 +1185,7 @@ fn default_tcp_workers() -> usize {
     1
 }
 fn default_stale_reply_ttl() -> u32 {
-    30
+    10
 }
 fn default_stale_verify_timeout_ms() -> u64 {
     200
@@ -1266,7 +1266,7 @@ fn default_cache_max_ttl() -> u32 {
     3600
 }
 fn default_cache_stale() -> u64 {
-    600
+    43200
 }
 fn default_cache_persist_interval() -> u64 {
     60
