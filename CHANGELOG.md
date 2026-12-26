@@ -1,5 +1,13 @@
 # NSGoGoGo Home 更新日志
 
+## 0.3.9 - 2026-12-26
+
+- **`[fastest_ip].probe = "tcp" | "https"`（默认 `tcp`，`fastest_ip.enabled` 仍默认关闭）**：
+  - 新增 `FastestIpProbe` 枚举；`https` 模式对冷查询/后台刷新的多个公网 A/AAAA 候选并发请求 `https://域名/`（直连该 IP、`no_proxy`、不跟随重定向、SNI 为原域名），以收到响应头的时间作为 TTFB，最快者置前 reorder，其余候选保留；预算内无成功则原样返回。`https` 模式预算至少 1000ms（配置 `timeout_ms` 上限仍 2–2000 校验/默认 300）。缓存命中不探测；`tcp` 模式完全保持原行为。
+  - 配置模板补充 `probe = "tcp"` 与注释；新增序列化/解析单测；`fastest-ip selected` debug 日志带 `probe=?`。
+  - 本机实测 `probe="https"`：www.baidu.com 164.3ms（2 候选→98.98.225.192）、www.bilibili.com 348.1ms（4→103.151.151.133）、www.cloudflare.com 75.7ms、www.taobao.com 44.6ms、www.jd.com 20.4ms，日志均 `probe=Https`；耗时含探测开销。
+- **验证**：`cargo test --locked` **135 passed**，Linux clippy 零警告；文档 `docs/experience-check.md` 增加 HTTPS 首字节选路说明与实测表；Linux/Windows/OpenWrt 包与 SHA-256 校验通过；仍未有真实 OpenWrt/Windows 硬件与运营商 IPv6/ISP 验证。
+
 ## 0.3.8 - 2026-12-26
 
 - **IPv6 优化 / AAAA 过滤（默认关闭，面板手动开关）**：

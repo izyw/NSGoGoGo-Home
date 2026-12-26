@@ -139,6 +139,8 @@ upstream_consensus_votes = 2
 # 默认关闭；开启后仅对冷查询/后台刷新生效，缓存命中不探测。面板暂不提供开关。
 # 固定行为 reorder：最快 IP 置前，其余候选按原顺序保留。
 enabled = false
+# 探测方式：tcp（默认，仅测 TCP 建连，轻量）/ https（测 HTTPS 首字节 TTFB，更贴近网页但较慢；timeout_ms 至少按 1000ms 执行）
+probe = "tcp"
 # 探测端口：所有 IP×端口并发 TCP connect，最先成功者胜出
 ports = [443, 80]
 # 单次选路总时间预算（毫秒，50–2000）

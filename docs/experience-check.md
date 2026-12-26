@@ -1,4 +1,4 @@
-# 打开网页体验体检（0.3.7，0.3.8 增强）
+# 打开网页体验体检（0.3.7，0.3.8/0.3.9 增强）
 
 服务端 QPS、缓存命中耗时只能说明「NSGoGoGo Home 自己接得住请求」，不能说明用户打开网页、建立连接快不快。0.3.7 新增「设置 → 打开网页体验体检」，把测量对象前移到用户真正经历的路径：
 
@@ -96,6 +96,32 @@ node scripts/experience-browser.mjs --chrome=/path/to/chrome --json https://exam
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | baidu.com | 0 ms（浏览器/系统缓存） | 66.3 ms | 62.6 ms | 159.3 ms | 2791.4 ms | 4227.4 ms | 51 | 890.3 KB |
 | cloudflare.com | 0.2 ms | 8.8 ms | 8.6 ms | 19.5 ms | 979.3 ms | 1129.5 ms | 141 | 1577.7 KB |
+
+## 可选：按 HTTPS 首字节重排 IP（0.3.9，`fastest_ip.probe = "https"`）
+
+`[fastest_ip]` 原本默认关闭，开启后只测 TCP 建连（`probe = "tcp"`，默认行为不变）。0.3.9 增加 `probe = "https"`：
+
+```toml
+[fastest_ip]
+enabled = true       # 默认 false，必须显式开启
+probe = "https"      # 默认 tcp；https 测 TLS 握手 + 响应头 TTFB
+timeout_ms = 2000    # 默认 300；https 模式至少按 1000ms 预算执行（最大 2000）
+max_candidates = 4
+```
+
+工作方式：仅对冷查询/后台刷新拿到的、含 ≥2 个公网 A/AAAA 候选的应答生效（缓存命中不探测）；并发对每个候选 IP:443 发起 HTTPS GET（`no_proxy`、不跟随重定向、SNI 为原域名），以拿到响应头的时间作为 TTFB，最快者移到同类型首地址，其余候选全部保留；预算内没有候选返回则原样返回。会产生真实 HTTPS 请求、最坏增加一个预算的冷查询延迟，且不适用于本机无法直连 HTTPS 的站点（这类网络请保留 `tcp` 或关闭）。`MAX_CANDIDATES` 2–16；日志 debug 输出 `fastest-ip selected ... probe=Https`。
+
+0.3.9 本机实测（列表为单次冷查询，数据随网络波动）：测试实例开启 `probe="https"`、`timeout_ms=2000`、候选 4 个后冷查询：
+
+| 域名 | 冷查询耗时 | 最快候选被置前 | 日志 |
+| --- | ---: | --- | --- |
+| www.baidu.com | 164.3 ms | 98.98.225.192（2 候选） | `probe=Https` |
+| www.bilibili.com | 348.1 ms | 103.151.151.133（4 候选） | `probe=Https` |
+| www.cloudflare.com | 75.7 ms | 104.16.123.96（2 候选） | `probe=Https` |
+| www.taobao.com | 44.6 ms | 155.102.209.237（2 候选） | `probe=Https` |
+| www.jd.com | 20.4 ms | 14.0.46.18（2 候选） | `probe=Https` |
+
+这些耗时包含 HTTPS 探测成本，因此只适合愿意用冷查询延迟换首包质量、且确认客户端网络与 Home 主机路径一致的用户；默认仍关闭。未做自动启用或把体检结果写回查询路径的选择。
 
 ## 0.3.7 同机实测记录（2026-12-26，测试实例）
 

@@ -8,14 +8,14 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MITNC--1.0%20(No%20Claude)-red.svg" alt="License: MITNC-1.0"></a>
   <img src="https://img.shields.io/badge/Rust-1.88%2B-orange.svg" alt="Rust 1.88+">
   <img src="https://img.shields.io/badge/platform-Linux%20%7C%20OpenWrt%20%7C%20Windows-lightgrey.svg" alt="Linux / OpenWrt / Windows">
-  <img src="https://img.shields.io/badge/tests-134%20passed-brightgreen.svg" alt="134 tests passed">
+  <img src="https://img.shields.io/badge/tests-135%20passed-brightgreen.svg" alt="135 tests passed">
 </p>
 
 面向家庭与小型局域网的 DNS 转发网关：局域网设备把 DNS 指向本机（UDP/TCP 53），
 本机按国内 / 国外域名分流，默认通过 **DoH / DoH3 / DoT / DoQ** 加密转发，也支持显式添加 **UDP / TCP** 明文上游（国内运营商 DNS 直连最快），
 并提供带账号登录、中英文切换、查询统计、查询日志和自动更新的可视化管理面板。
 
-- 版本：0.3.8
+- 版本：0.3.9
 - 可执行文件：`NSGoGoGo-Home`
 - 配置文件：`/etc/nsgogogo-home/config.toml`
 - 数据目录：`/var/lib/nsgogogo-home`
@@ -81,7 +81,7 @@ NSGoGoGo Home 运行在局域网里的一台常开设备（软路由、NAS、树
 | 防护 | 默认 ACL 仅放行回环、RFC1918 私网、链路本地、ULA 与 CGNAT 网段；每 IP 令牌桶限速；前缀感知限速 + 动态封禁；拒绝 ANY/AXFR/IXFR；ACL 可配 |
 | 隐私 | 私有来源 IP 默认不向上游发送 ECS（避免泄露内网地址）；查询日志不写磁盘；关闭 `home` 内嵌地理位置查询（默认 `geo_enabled=false`） |
 | 本地 hosts | 兼容配置中的 `[[hosts]]` 静态 A/AAAA 记录（面板暂不提供编辑） |
-| 最快 IP 选路（可选） | `[fastest_ip] enabled=true`：对上游返回的多个 A/AAAA 并发 TCP 建连测速，最先连通的 IP 移到首位（reorder），其余候选保留；默认关闭（实测见 `docs/feature-evaluation-fastest-ip-lazy-cache.md`） |
+| 最快 IP 选路（可选） | `[fastest_ip] enabled=true`（默认关闭）：`probe = "tcp"`（默认）并发 TCP 建连，或 `probe = "https"` 并发测 HTTPS 首字节 TTFB，最快 IP 移到首位（reorder），其余候选保留；仅冷查询/后台刷新生效，缓存命中不探测；实测见 `docs/feature-evaluation-fastest-ip-lazy-cache.md` 与 `docs/experience-check.md` |
 | 热重载 | 配置、`home-settings.json`、ACL allow_file、域名规则文件约 3 秒自动检测；面板保存立即触发；`SIGHUP` 立即重载；监听/端口/面板账号等启动项需重启 |
 | 跨架构 | x86_64 / aarch64 静态 musl 发布包，不依赖目标机 glibc；另提供 OpenWrt 版（`.ipk` / tar.gz，支持 x86_64、aarch64、armv7） |
 | OpenWrt 集成 |  `openwrt/` 打包：procd 服务、dnsmasq 自动转发与还原、真实客户端 IP 还原（`add-subnet` ECS）、OpenWrt 默认配置；详见 [`openwrt/README.openwrt.md`](openwrt/README.openwrt.md) |
