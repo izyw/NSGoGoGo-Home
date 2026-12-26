@@ -759,6 +759,7 @@ async fn route(req: &Req, state: &HomePanelState, peer: IpAddr) -> HttpResponse 
         ("POST", "/api/dns/test") => handle_dns_test(req, state).await,
         ("POST", "/api/dns/diagnose") => handle_dns_diagnose(req, state).await,
         ("POST", "/api/experience/check") => handle_experience_check(req, state).await,
+        ("GET", "/api/system/gateway") => handle_system_gateway().await,
         ("GET", "/api/upstreams") => handle_upstreams(state),
         ("POST", "/api/upstreams") => handle_upstream_save(req, state).await,
         ("POST", "/api/upstreams/delete") => handle_upstream_delete(req, state).await,
@@ -1521,6 +1522,14 @@ async fn handle_dns_diagnose(req: &Req, state: &HomePanelState) -> HttpResponse 
         ),
         Err(err) => api_error(400, "diagnose_unavailable", &format!("{err:#}")),
     }
+}
+
+async fn handle_system_gateway() -> HttpResponse {
+    let gateway = tokio::task::spawn_blocking(crate::gateway::detect_default_gateway_v4)
+        .await
+        .ok()
+        .flatten();
+    json_resp(200, &json!({ "ok": true, "gateway": gateway }))
 }
 
 async fn handle_experience_check(req: &Req, state: &HomePanelState) -> HttpResponse {

@@ -1,0 +1,4435 @@
+{
+  "title": "NSGoGoGo Home Windows 真机（办公室电脑）DNS/浏览器实测 2026-12-26",
+  "environment": {
+    "os": "Windows 11 x64",
+    "browser": "Chrome 159 headless",
+    "node": "22.23.4",
+    "network": "Wi-Fi 192.168.1.3 → 路由器 192.168.1.1；IPv4 DNS 192.168.1.1；系统代理 127.0.0.1:10808 (v2rayN/xray)",
+    "home": "0.4.0 / 0.4.1 Windows x64，测试实例监听 127.0.0.1:53，面板 13000；数据目录独立临时副本",
+    "note": "未修改用户长期设置；临时系统代理关闭、NRPT 规则均在测试后恢复/移除。"
+  },
+  "dns_latency": {
+    "router_direct": [
+      {
+        "server": "192.168.1.1",
+        "rounds": [],
+        "domestic": {
+          "ok": 16,
+          "total": 16,
+          "median": 7.7,
+          "p95": 15.9,
+          "min": 6,
+          "max": 24.8
+        },
+        "foreign": {
+          "ok": 9,
+          "total": 9,
+          "median": 7.6,
+          "p95": 9.1,
+          "min": 6.1,
+          "max": 11.7
+        },
+        "results": [
+          {
+            "domain": "www.baidu.com",
+            "ms": 7.3,
+            "records": [
+              "110.242.69.21",
+              "110.242.70.57"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.taobao.com",
+            "ms": 10.9,
+            "records": [
+              "121.29.104.48",
+              "121.29.104.49"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.bilibili.com",
+            "ms": 9,
+            "records": [
+              "221.204.56.94",
+              "218.60.18.15",
+              "221.204.56.95",
+              "218.60.18.17"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.jd.com",
+            "ms": 8.9,
+            "records": [
+              "124.166.233.65"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.qq.com",
+            "ms": 12.3,
+            "records": [
+              "125.36.181.245",
+              "60.29.240.41"
+            ],
+            "error": null
+          },
+          {
+            "domain": "weibo.com",
+            "ms": 6.8,
+            "records": [
+              "116.133.8.19",
+              "123.125.107.13",
+              "123.125.107.14",
+              "116.133.8.18"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.163.com",
+            "ms": 6.7,
+            "records": [
+              "124.163.161.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.aliyun.com",
+            "ms": 6.4,
+            "records": [
+              "124.165.216.135",
+              "124.165.216.168"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.tmall.com",
+            "ms": 24.8,
+            "records": [
+              "124.165.205.142",
+              "124.165.205.141"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.sohu.com",
+            "ms": 8.1,
+            "records": [
+              "221.204.20.175"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.zhihu.com",
+            "ms": 7,
+            "records": [
+              "119.188.219.16"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.meituan.com",
+            "ms": 6,
+            "records": [
+              "103.37.152.41",
+              "101.236.69.56"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.douyin.com",
+            "ms": 15.9,
+            "records": [
+              "202.6.203.54",
+              "202.6.203.56",
+              "202.6.203.51",
+              "202.6.202.64"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.ctrip.com",
+            "ms": 7.2,
+            "records": [
+              "116.179.52.37",
+              "220.194.76.202"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.sina.com.cn",
+            "ms": 6.6,
+            "records": [
+              "118.80.40.155",
+              "124.166.228.94",
+              "118.80.40.149",
+              "118.80.40.153"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.12306.cn",
+            "ms": 12.6,
+            "records": [
+              "124.166.232.115",
+              "60.26.220.38"
+            ],
+            "error": null
+          },
+          {
+            "domain": "github.com",
+            "ms": 6.1,
+            "records": [
+              "127.0.0.1"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.cloudflare.com",
+            "ms": 6.7,
+            "records": [
+              "104.16.123.96",
+              "104.16.124.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.apple.com",
+            "ms": 7.8,
+            "records": [
+              "221.204.17.7"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.microsoft.com",
+            "ms": 9.1,
+            "records": [
+              "23.55.210.102"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.google.com",
+            "ms": 7.2,
+            "records": [
+              "185.45.5.35"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.youtube.com",
+            "ms": 6.5,
+            "records": [
+              "157.240.7.20"
+            ],
+            "error": null
+          },
+          {
+            "domain": "x.com",
+            "ms": 11.7,
+            "records": [
+              "127.0.0.1"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.wikipedia.org",
+            "ms": 7.6,
+            "records": [
+              "31.13.94.10"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.amazon.com",
+            "ms": 8.9,
+            "records": [
+              "18.154.181.198"
+            ],
+            "error": null
+          }
+        ]
+      }
+    ],
+    "home_040_doh_system_proxy": [
+      {
+        "server": "127.0.0.1",
+        "rounds": [],
+        "domestic": {
+          "ok": 16,
+          "total": 16,
+          "median": 59.2,
+          "p95": 135.5,
+          "min": 31.7,
+          "max": 200
+        },
+        "foreign": {
+          "ok": 9,
+          "total": 9,
+          "median": 64,
+          "p95": 69.9,
+          "min": 60.3,
+          "max": 83.6
+        },
+        "results": [
+          {
+            "domain": "www.baidu.com",
+            "ms": 60.2,
+            "records": [
+              "110.242.69.21",
+              "110.242.70.57"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.taobao.com",
+            "ms": 59.4,
+            "records": [
+              "121.29.104.49",
+              "121.29.104.48"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.bilibili.com",
+            "ms": 57.5,
+            "records": [
+              "218.60.18.14",
+              "218.60.18.15",
+              "218.60.18.16",
+              "218.60.18.17"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.jd.com",
+            "ms": 200,
+            "records": [
+              "124.166.233.65"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.qq.com",
+            "ms": 54.1,
+            "records": [
+              "125.36.181.245",
+              "60.29.240.41"
+            ],
+            "error": null
+          },
+          {
+            "domain": "weibo.com",
+            "ms": 58.4,
+            "records": [
+              "116.133.8.18",
+              "123.125.107.13",
+              "123.125.107.14",
+              "116.133.8.19"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.163.com",
+            "ms": 31.7,
+            "records": [
+              "124.163.161.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.aliyun.com",
+            "ms": 59,
+            "records": [
+              "124.165.216.41",
+              "124.165.216.168"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.tmall.com",
+            "ms": 56.8,
+            "records": [
+              "124.165.205.141",
+              "124.165.205.142"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.sohu.com",
+            "ms": 56.7,
+            "records": [
+              "221.204.20.175"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.zhihu.com",
+            "ms": 88.5,
+            "records": [
+              "119.188.219.16"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.meituan.com",
+            "ms": 54.3,
+            "records": [
+              "101.236.69.56",
+              "103.37.152.41"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.douyin.com",
+            "ms": 60.7,
+            "records": [
+              "124.166.228.46",
+              "124.166.228.48",
+              "124.166.228.52",
+              "124.166.228.47"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.ctrip.com",
+            "ms": 135.5,
+            "records": [
+              "116.179.52.37",
+              "220.194.76.202"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.sina.com.cn",
+            "ms": 102.2,
+            "records": [
+              "118.80.40.155",
+              "124.166.228.91",
+              "221.204.22.22",
+              "118.80.40.154"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.12306.cn",
+            "ms": 84.4,
+            "records": [
+              "124.166.232.115",
+              "60.26.220.38"
+            ],
+            "error": null
+          },
+          {
+            "domain": "github.com",
+            "ms": 63.6,
+            "records": [
+              "20.27.177.113"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.cloudflare.com",
+            "ms": 60.3,
+            "records": [
+              "104.16.124.96",
+              "104.16.123.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.apple.com",
+            "ms": 69.9,
+            "records": [
+              "23.217.180.246"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.microsoft.com",
+            "ms": 63.2,
+            "records": [
+              "23.35.101.225"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.google.com",
+            "ms": 65.9,
+            "records": [
+              "142.251.156.119",
+              "142.251.152.119",
+              "142.251.150.119",
+              "142.251.154.119"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.youtube.com",
+            "ms": 64,
+            "records": [
+              "142.251.156.4",
+              "142.251.155.4",
+              "142.251.153.4",
+              "142.251.152.4"
+            ],
+            "error": null
+          },
+          {
+            "domain": "x.com",
+            "ms": 61.4,
+            "records": [
+              "172.66.0.227"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.wikipedia.org",
+            "ms": 83.6,
+            "records": [
+              "103.102.166.224"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.amazon.com",
+            "ms": 69.2,
+            "records": [
+              "18.172.32.40"
+            ],
+            "error": null
+          }
+        ]
+      },
+      {
+        "server": "127.0.0.1",
+        "rounds": [],
+        "domestic": {
+          "ok": 16,
+          "total": 16,
+          "median": 34.0,
+          "p95": 62.2,
+          "min": 29.9,
+          "max": 139.8
+        },
+        "foreign": {
+          "ok": 9,
+          "total": 9,
+          "median": 67.6,
+          "p95": 70.2,
+          "min": 61.1,
+          "max": 73.6
+        },
+        "results": [
+          {
+            "domain": "www.baidu.com",
+            "ms": 33.8,
+            "records": [
+              "110.242.70.57",
+              "110.242.69.21"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.taobao.com",
+            "ms": 62.2,
+            "records": [
+              "121.29.104.48",
+              "121.29.104.49"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.bilibili.com",
+            "ms": 31,
+            "records": [
+              "218.60.18.18",
+              "218.60.18.15",
+              "218.60.18.13",
+              "218.60.18.17"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.jd.com",
+            "ms": 57.7,
+            "records": [
+              "124.166.233.65"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.qq.com",
+            "ms": 32.2,
+            "records": [
+              "125.36.181.245",
+              "60.29.240.41"
+            ],
+            "error": null
+          },
+          {
+            "domain": "weibo.com",
+            "ms": 29.9,
+            "records": [
+              "123.125.107.14",
+              "116.133.8.19",
+              "116.133.8.18",
+              "123.125.107.13"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.163.com",
+            "ms": 56.4,
+            "records": [
+              "124.163.161.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.aliyun.com",
+            "ms": 33.8,
+            "records": [
+              "124.165.216.135",
+              "124.165.216.144"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.tmall.com",
+            "ms": 139.8,
+            "records": [
+              "124.165.205.141",
+              "124.165.205.142"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.sohu.com",
+            "ms": 34.1,
+            "records": [
+              "221.204.20.175"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.zhihu.com",
+            "ms": 34,
+            "records": [
+              "119.188.219.16"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.meituan.com",
+            "ms": 54.7,
+            "records": [
+              "101.236.69.56",
+              "103.37.152.41"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.douyin.com",
+            "ms": 56.1,
+            "records": [
+              "124.166.228.46",
+              "124.166.228.48",
+              "124.166.228.52",
+              "124.166.228.47"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.ctrip.com",
+            "ms": 30.7,
+            "records": [
+              "220.194.76.202",
+              "116.179.52.37"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.sina.com.cn",
+            "ms": 41.4,
+            "records": [
+              "124.166.228.97",
+              "221.204.22.20",
+              "118.80.40.152",
+              "124.166.228.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.12306.cn",
+            "ms": 31.5,
+            "records": [
+              "60.26.220.38",
+              "124.166.232.115"
+            ],
+            "error": null
+          },
+          {
+            "domain": "github.com",
+            "ms": 70.2,
+            "records": [
+              "20.27.177.113"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.cloudflare.com",
+            "ms": 61.1,
+            "records": [
+              "104.16.124.96",
+              "104.16.123.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.apple.com",
+            "ms": 67.7,
+            "records": [
+              "23.217.180.246"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.microsoft.com",
+            "ms": 62.3,
+            "records": [
+              "23.35.101.225"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.google.com",
+            "ms": 62.5,
+            "records": [
+              "142.251.152.119",
+              "142.251.150.119",
+              "142.251.154.119",
+              "142.251.151.119"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.youtube.com",
+            "ms": 69,
+            "records": [
+              "142.251.153.4",
+              "142.251.156.4",
+              "142.251.154.4",
+              "142.251.152.4"
+            ],
+            "error": null
+          },
+          {
+            "domain": "x.com",
+            "ms": 73.6,
+            "records": [
+              "172.66.0.227"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.wikipedia.org",
+            "ms": 67.6,
+            "records": [
+              "103.102.166.224"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.amazon.com",
+            "ms": 62.8,
+            "records": [
+              "18.172.32.40"
+            ],
+            "error": null
+          }
+        ]
+      }
+    ],
+    "home_050_doh_direct_after_fix": [
+      {
+        "server": "127.0.0.1",
+        "rounds": [],
+        "domestic": {
+          "ok": 16,
+          "total": 16,
+          "median": 20.1,
+          "p95": 27.4,
+          "min": 15.8,
+          "max": 57.5
+        },
+        "foreign": {
+          "ok": 9,
+          "total": 9,
+          "median": 68.3,
+          "p95": 72.9,
+          "min": 64.2,
+          "max": 85.3
+        },
+        "results": [
+          {
+            "domain": "www.baidu.com",
+            "ms": 18.9,
+            "records": [
+              "110.242.69.21",
+              "110.242.70.57"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.taobao.com",
+            "ms": 20.7,
+            "records": [
+              "121.29.104.48",
+              "121.29.104.49"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.bilibili.com",
+            "ms": 27.4,
+            "records": [
+              "221.204.56.86",
+              "218.60.18.15",
+              "218.60.18.13",
+              "221.204.56.91"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.jd.com",
+            "ms": 17.7,
+            "records": [
+              "124.166.233.65"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.qq.com",
+            "ms": 57.5,
+            "records": [
+              "125.36.181.245",
+              "60.29.240.41"
+            ],
+            "error": null
+          },
+          {
+            "domain": "weibo.com",
+            "ms": 26.8,
+            "records": [
+              "123.125.107.13",
+              "116.133.8.19",
+              "116.133.8.18",
+              "123.125.107.14"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.163.com",
+            "ms": 18.4,
+            "records": [
+              "124.163.161.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.aliyun.com",
+            "ms": 26,
+            "records": [
+              "124.165.216.41",
+              "124.165.216.144"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.tmall.com",
+            "ms": 15.9,
+            "records": [
+              "124.165.205.141",
+              "124.165.205.142"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.sohu.com",
+            "ms": 16.5,
+            "records": [
+              "221.204.20.175"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.zhihu.com",
+            "ms": 22.9,
+            "records": [
+              "119.188.219.16"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.meituan.com",
+            "ms": 16.3,
+            "records": [
+              "103.37.152.41",
+              "101.236.69.56"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.douyin.com",
+            "ms": 15.8,
+            "records": [
+              "202.6.203.54",
+              "202.6.203.53",
+              "202.6.203.52",
+              "202.6.203.51"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.ctrip.com",
+            "ms": 19.7,
+            "records": [
+              "220.194.76.202",
+              "116.179.52.37"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.sina.com.cn",
+            "ms": 23.4,
+            "records": [
+              "118.80.40.153",
+              "124.166.228.92",
+              "221.204.22.20",
+              "118.80.40.152"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.12306.cn",
+            "ms": 20.6,
+            "records": [
+              "124.166.232.115",
+              "60.26.220.38"
+            ],
+            "error": null
+          },
+          {
+            "domain": "github.com",
+            "ms": 67.2,
+            "records": [
+              "20.27.177.113"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.cloudflare.com",
+            "ms": 68.3,
+            "records": [
+              "104.16.124.96",
+              "104.16.123.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.apple.com",
+            "ms": 69.7,
+            "records": [
+              "23.63.77.47"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.microsoft.com",
+            "ms": 65,
+            "records": [
+              "23.35.101.225"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.google.com",
+            "ms": 64.2,
+            "records": [
+              "142.251.152.119",
+              "142.251.157.119",
+              "142.251.153.119",
+              "142.251.150.119"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.youtube.com",
+            "ms": 85.3,
+            "records": [
+              "142.251.156.4",
+              "142.251.157.4",
+              "142.251.155.4",
+              "142.251.150.4"
+            ],
+            "error": null
+          },
+          {
+            "domain": "x.com",
+            "ms": 72.9,
+            "records": [
+              "162.159.140.229"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.wikipedia.org",
+            "ms": 72.4,
+            "records": [
+              "103.102.166.224"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.amazon.com",
+            "ms": 66.7,
+            "records": [
+              "3.165.40.25"
+            ],
+            "error": null
+          }
+        ]
+      },
+      {
+        "server": "127.0.0.1",
+        "rounds": [],
+        "domestic": {
+          "ok": 16,
+          "total": 16,
+          "median": 16.9,
+          "p95": 23.4,
+          "min": 15.7,
+          "max": 24.1
+        },
+        "foreign": {
+          "ok": 9,
+          "total": 9,
+          "median": 69.6,
+          "p95": 77.9,
+          "min": 64.7,
+          "max": 175.7
+        },
+        "results": [
+          {
+            "domain": "www.baidu.com",
+            "ms": 20.2,
+            "records": [
+              "110.242.70.57",
+              "110.242.69.21"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.taobao.com",
+            "ms": 15.7,
+            "records": [
+              "121.29.104.49",
+              "121.29.104.48"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.bilibili.com",
+            "ms": 16.9,
+            "records": [
+              "221.204.56.92",
+              "218.60.18.13",
+              "218.60.18.17",
+              "221.204.56.95"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.jd.com",
+            "ms": 17,
+            "records": [
+              "124.166.233.65"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.qq.com",
+            "ms": 23.4,
+            "records": [
+              "60.29.240.41",
+              "125.36.181.245"
+            ],
+            "error": null
+          },
+          {
+            "domain": "weibo.com",
+            "ms": 16.5,
+            "records": [
+              "123.125.107.14",
+              "123.125.107.13",
+              "116.133.8.19",
+              "116.133.8.18"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.163.com",
+            "ms": 18.8,
+            "records": [
+              "124.163.161.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.aliyun.com",
+            "ms": 17.8,
+            "records": [
+              "124.165.216.41",
+              "124.165.216.144"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.tmall.com",
+            "ms": 21.8,
+            "records": [
+              "124.165.205.141",
+              "124.165.205.142"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.sohu.com",
+            "ms": 19.1,
+            "records": [
+              "221.204.20.175"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.zhihu.com",
+            "ms": 16.5,
+            "records": [
+              "119.188.219.16"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.meituan.com",
+            "ms": 24.1,
+            "records": [
+              "101.236.69.56",
+              "103.37.152.41"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.douyin.com",
+            "ms": 16.8,
+            "records": [
+              "221.204.17.51"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.ctrip.com",
+            "ms": 16.2,
+            "records": [
+              "220.194.76.202",
+              "116.179.52.37"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.sina.com.cn",
+            "ms": 16.4,
+            "records": [
+              "118.80.40.154",
+              "124.166.228.93",
+              "221.204.22.21",
+              "118.80.40.153"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.12306.cn",
+            "ms": 16.7,
+            "records": [
+              "60.26.220.38",
+              "124.166.232.115"
+            ],
+            "error": null
+          },
+          {
+            "domain": "github.com",
+            "ms": 65.1,
+            "records": [
+              "20.27.177.113"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.cloudflare.com",
+            "ms": 175.7,
+            "records": [
+              "104.16.124.96",
+              "104.16.123.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.apple.com",
+            "ms": 75,
+            "records": [
+              "23.63.77.47"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.microsoft.com",
+            "ms": 69.8,
+            "records": [
+              "23.35.101.225"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.google.com",
+            "ms": 69.6,
+            "records": [
+              "142.251.157.119",
+              "142.251.153.119",
+              "142.251.150.119",
+              "142.251.151.119"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.youtube.com",
+            "ms": 77.9,
+            "records": [
+              "142.251.151.4",
+              "142.251.154.4",
+              "142.251.153.4",
+              "142.251.156.4"
+            ],
+            "error": null
+          },
+          {
+            "domain": "x.com",
+            "ms": 64.7,
+            "records": [
+              "162.159.140.229"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.wikipedia.org",
+            "ms": 66.6,
+            "records": [
+              "103.102.166.224"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.amazon.com",
+            "ms": 66.4,
+            "records": [
+              "3.165.40.25"
+            ],
+            "error": null
+          }
+        ]
+      }
+    ],
+    "home_udp_public": [
+      {
+        "server": "127.0.0.1",
+        "rounds": [],
+        "domestic": {
+          "ok": 16,
+          "total": 16,
+          "median": 18.5,
+          "p95": 37.5,
+          "min": 14.4,
+          "max": 126.5
+        },
+        "foreign": {
+          "ok": 9,
+          "total": 9,
+          "median": 62.9,
+          "p95": 71.6,
+          "min": 59.4,
+          "max": 72.7
+        },
+        "results": [
+          {
+            "domain": "www.baidu.com",
+            "ms": 18.2,
+            "records": [
+              "110.242.70.57",
+              "110.242.69.21"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.taobao.com",
+            "ms": 15.6,
+            "records": [
+              "121.29.104.48",
+              "121.29.104.49"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.bilibili.com",
+            "ms": 19.9,
+            "records": [
+              "221.204.56.93",
+              "221.204.56.94",
+              "221.204.56.95",
+              "218.60.18.18"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.jd.com",
+            "ms": 19.8,
+            "records": [
+              "124.166.233.65"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.qq.com",
+            "ms": 16.8,
+            "records": [
+              "125.36.181.245",
+              "60.29.240.41"
+            ],
+            "error": null
+          },
+          {
+            "domain": "weibo.com",
+            "ms": 17.1,
+            "records": [
+              "123.125.107.13",
+              "116.133.8.19",
+              "123.125.107.14",
+              "116.133.8.18"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.163.com",
+            "ms": 15.4,
+            "records": [
+              "124.163.161.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.aliyun.com",
+            "ms": 14.4,
+            "records": [
+              "124.165.216.168",
+              "124.165.216.135"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.tmall.com",
+            "ms": 20.3,
+            "records": [
+              "124.165.205.141",
+              "124.165.205.142"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.sohu.com",
+            "ms": 126.5,
+            "records": [
+              "221.204.20.175"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.zhihu.com",
+            "ms": 15.3,
+            "records": [
+              "60.220.196.123",
+              "60.220.195.25"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.meituan.com",
+            "ms": 25.8,
+            "records": [
+              "101.236.69.56",
+              "103.37.152.41"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.douyin.com",
+            "ms": 18.4,
+            "records": [
+              "202.6.202.47",
+              "202.6.203.61",
+              "202.6.203.60",
+              "202.6.203.59"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.ctrip.com",
+            "ms": 18.7,
+            "records": [
+              "220.194.76.202",
+              "116.179.52.37"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.sina.com.cn",
+            "ms": 21.9,
+            "records": [
+              "124.166.228.96",
+              "124.166.228.94",
+              "221.204.22.25",
+              "221.204.22.23"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.12306.cn",
+            "ms": 37.5,
+            "records": [
+              "124.166.232.115",
+              "60.26.220.38"
+            ],
+            "error": null
+          },
+          {
+            "domain": "github.com",
+            "ms": 71.6,
+            "records": [
+              "20.27.163.208"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.cloudflare.com",
+            "ms": 63.4,
+            "records": [
+              "104.16.124.96",
+              "104.16.123.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.apple.com",
+            "ms": 61,
+            "records": [
+              "23.217.180.246"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.microsoft.com",
+            "ms": 65.2,
+            "records": [
+              "23.35.101.225"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.google.com",
+            "ms": 60.5,
+            "records": [
+              "142.251.150.119",
+              "142.251.154.119",
+              "142.251.151.119",
+              "142.251.155.119"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.youtube.com",
+            "ms": 61.2,
+            "records": [
+              "142.251.150.4",
+              "142.251.157.4",
+              "142.251.153.4",
+              "142.251.151.4"
+            ],
+            "error": null
+          },
+          {
+            "domain": "x.com",
+            "ms": 62.9,
+            "records": [
+              "172.66.0.227"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.wikipedia.org",
+            "ms": 72.7,
+            "records": [
+              "103.102.166.224"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.amazon.com",
+            "ms": 59.4,
+            "records": [
+              "3.173.208.224"
+            ],
+            "error": null
+          }
+        ]
+      },
+      {
+        "server": "127.0.0.1",
+        "rounds": [],
+        "domestic": {
+          "ok": 16,
+          "total": 16,
+          "median": 17.2,
+          "p95": 42,
+          "min": 15,
+          "max": 48.6
+        },
+        "foreign": {
+          "ok": 9,
+          "total": 9,
+          "median": 61.5,
+          "p95": 68.9,
+          "min": 58.8,
+          "max": 75.8
+        },
+        "results": [
+          {
+            "domain": "www.baidu.com",
+            "ms": 16.9,
+            "records": [
+              "110.242.70.57",
+              "110.242.69.21"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.taobao.com",
+            "ms": 28,
+            "records": [
+              "121.29.104.48",
+              "121.29.104.49"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.bilibili.com",
+            "ms": 15,
+            "records": [
+              "218.60.18.16",
+              "218.60.18.15",
+              "218.60.18.14",
+              "218.60.18.13"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.jd.com",
+            "ms": 19.3,
+            "records": [
+              "124.166.233.65"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.qq.com",
+            "ms": 16,
+            "records": [
+              "125.36.181.245",
+              "60.29.240.41"
+            ],
+            "error": null
+          },
+          {
+            "domain": "weibo.com",
+            "ms": 17.5,
+            "records": [
+              "123.125.107.14",
+              "123.125.107.13",
+              "116.133.8.19",
+              "116.133.8.18"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.163.com",
+            "ms": 21.8,
+            "records": [
+              "124.163.161.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.aliyun.com",
+            "ms": 16.3,
+            "records": [
+              "124.165.216.168",
+              "124.165.216.41"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.tmall.com",
+            "ms": 16.2,
+            "records": [
+              "124.165.205.141",
+              "124.165.205.142"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.sohu.com",
+            "ms": 20.4,
+            "records": [
+              "221.204.20.175"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.zhihu.com",
+            "ms": 22.3,
+            "records": [
+              "60.220.195.25",
+              "60.220.196.123"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.meituan.com",
+            "ms": 15.3,
+            "records": [
+              "103.37.152.41",
+              "101.236.69.56"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.douyin.com",
+            "ms": 15.7,
+            "records": [
+              "202.6.203.59",
+              "202.6.203.60",
+              "202.6.203.61",
+              "202.6.202.47"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.ctrip.com",
+            "ms": 42,
+            "records": [
+              "220.194.76.202",
+              "116.179.52.37"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.sina.com.cn",
+            "ms": 15.9,
+            "records": [
+              "221.204.22.21",
+              "221.204.22.20",
+              "221.204.22.23",
+              "221.204.22.22"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.12306.cn",
+            "ms": 48.6,
+            "records": [
+              "124.166.232.115",
+              "60.26.220.38"
+            ],
+            "error": null
+          },
+          {
+            "domain": "github.com",
+            "ms": 68.9,
+            "records": [
+              "20.27.163.208"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.cloudflare.com",
+            "ms": 58.8,
+            "records": [
+              "104.16.124.96",
+              "104.16.123.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.apple.com",
+            "ms": 59.5,
+            "records": [
+              "23.217.180.246"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.microsoft.com",
+            "ms": 61.1,
+            "records": [
+              "23.35.101.225"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.google.com",
+            "ms": 65.7,
+            "records": [
+              "142.251.153.119",
+              "142.251.157.119",
+              "142.251.155.119",
+              "142.251.154.119"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.youtube.com",
+            "ms": 75.8,
+            "records": [
+              "142.251.151.4",
+              "142.251.152.4",
+              "142.251.155.4",
+              "142.251.154.4"
+            ],
+            "error": null
+          },
+          {
+            "domain": "x.com",
+            "ms": 61.5,
+            "records": [
+              "172.66.0.227"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.wikipedia.org",
+            "ms": 67.6,
+            "records": [
+              "103.102.166.224"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.amazon.com",
+            "ms": 60.2,
+            "records": [
+              "3.173.208.224"
+            ],
+            "error": null
+          }
+        ]
+      }
+    ],
+    "home_udp_gateway": [
+      {
+        "server": "127.0.0.1",
+        "rounds": [],
+        "domestic": {
+          "ok": 16,
+          "total": 16,
+          "median": 11.1,
+          "p95": 18.7,
+          "min": 6.7,
+          "max": 21.4
+        },
+        "foreign": {
+          "ok": 9,
+          "total": 9,
+          "median": 67,
+          "p95": 72.8,
+          "min": 65.9,
+          "max": 73.2
+        },
+        "results": [
+          {
+            "domain": "www.baidu.com",
+            "ms": 21.4,
+            "records": [
+              "110.242.70.57",
+              "110.242.69.21"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.taobao.com",
+            "ms": 7.7,
+            "records": [
+              "121.29.104.49",
+              "121.29.104.48"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.bilibili.com",
+            "ms": 11.5,
+            "records": [
+              "218.60.18.15",
+              "221.204.56.92",
+              "218.60.18.17",
+              "221.204.56.94"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.jd.com",
+            "ms": 18.7,
+            "records": [
+              "124.166.233.65"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.qq.com",
+            "ms": 15.6,
+            "records": [
+              "60.29.240.41",
+              "125.36.181.245"
+            ],
+            "error": null
+          },
+          {
+            "domain": "weibo.com",
+            "ms": 6.9,
+            "records": [
+              "123.125.107.14",
+              "116.133.8.19",
+              "123.125.107.13",
+              "116.133.8.18"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.163.com",
+            "ms": 7.7,
+            "records": [
+              "124.163.161.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.aliyun.com",
+            "ms": 11.6,
+            "records": [
+              "124.165.216.41",
+              "124.165.216.168"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.tmall.com",
+            "ms": 17.3,
+            "records": [
+              "124.165.205.141",
+              "124.165.205.142"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.sohu.com",
+            "ms": 6.7,
+            "records": [
+              "221.204.20.175"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.zhihu.com",
+            "ms": 7.7,
+            "records": [
+              "119.188.219.16"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.meituan.com",
+            "ms": 8.7,
+            "records": [
+              "101.236.69.56",
+              "103.37.152.41"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.douyin.com",
+            "ms": 13.9,
+            "records": [
+              "202.6.203.60",
+              "202.6.202.53",
+              "202.6.202.63",
+              "202.6.203.52"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.ctrip.com",
+            "ms": 15.1,
+            "records": [
+              "220.194.76.202",
+              "116.179.52.37"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.sina.com.cn",
+            "ms": 8.1,
+            "records": [
+              "124.166.228.96",
+              "118.80.40.153",
+              "124.166.228.97",
+              "221.204.22.25"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.12306.cn",
+            "ms": 10.7,
+            "records": [
+              "124.166.232.115",
+              "60.26.220.38"
+            ],
+            "error": null
+          },
+          {
+            "domain": "github.com",
+            "ms": 72.8,
+            "records": [
+              "20.27.163.208"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.cloudflare.com",
+            "ms": 65.9,
+            "records": [
+              "104.16.123.96",
+              "104.16.124.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.apple.com",
+            "ms": 67,
+            "records": [
+              "23.63.77.47"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.microsoft.com",
+            "ms": 73.2,
+            "records": [
+              "23.35.101.225"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.google.com",
+            "ms": 66.7,
+            "records": [
+              "142.251.151.119",
+              "142.251.153.119",
+              "142.251.154.119",
+              "142.251.157.119"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.youtube.com",
+            "ms": 68.3,
+            "records": [
+              "142.251.151.4",
+              "142.251.153.4",
+              "142.251.150.4",
+              "142.251.152.4"
+            ],
+            "error": null
+          },
+          {
+            "domain": "x.com",
+            "ms": 68,
+            "records": [
+              "172.66.0.227"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.wikipedia.org",
+            "ms": 66.7,
+            "records": [
+              "103.102.166.224"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.amazon.com",
+            "ms": 66.4,
+            "records": [
+              "18.65.170.196"
+            ],
+            "error": null
+          }
+        ]
+      },
+      {
+        "server": "127.0.0.1",
+        "rounds": [],
+        "domestic": {
+          "ok": 16,
+          "total": 16,
+          "median": 6.4,
+          "p95": 13,
+          "min": 3.7,
+          "max": 13.8
+        },
+        "foreign": {
+          "ok": 9,
+          "total": 9,
+          "median": 66.2,
+          "p95": 69.7,
+          "min": 64.1,
+          "max": 71
+        },
+        "results": [
+          {
+            "domain": "www.baidu.com",
+            "ms": 5.1,
+            "records": [
+              "110.242.70.57",
+              "110.242.69.21"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.taobao.com",
+            "ms": 7,
+            "records": [
+              "121.29.104.49",
+              "121.29.104.48"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.bilibili.com",
+            "ms": 7.6,
+            "records": [
+              "218.60.18.15",
+              "221.204.56.92",
+              "218.60.18.17",
+              "221.204.56.94"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.jd.com",
+            "ms": 3.7,
+            "records": [
+              "124.166.233.65"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.qq.com",
+            "ms": 13,
+            "records": [
+              "60.29.240.41",
+              "125.36.181.245"
+            ],
+            "error": null
+          },
+          {
+            "domain": "weibo.com",
+            "ms": 13.8,
+            "records": [
+              "116.133.8.19",
+              "123.125.107.14",
+              "123.125.107.13",
+              "116.133.8.18"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.163.com",
+            "ms": 4.8,
+            "records": [
+              "124.163.161.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.aliyun.com",
+            "ms": 6.8,
+            "records": [
+              "124.165.216.41",
+              "124.165.216.168"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.tmall.com",
+            "ms": 7.4,
+            "records": [
+              "124.165.205.141",
+              "124.165.205.142"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.sohu.com",
+            "ms": 4.2,
+            "records": [
+              "221.204.20.175"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.zhihu.com",
+            "ms": 10.3,
+            "records": [
+              "119.188.219.16"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.meituan.com",
+            "ms": 6,
+            "records": [
+              "101.236.69.56",
+              "103.37.152.41"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.douyin.com",
+            "ms": 7.8,
+            "records": [
+              "202.6.203.60",
+              "202.6.202.53",
+              "202.6.202.63",
+              "202.6.203.52"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.ctrip.com",
+            "ms": 4,
+            "records": [
+              "220.194.76.202",
+              "116.179.52.37"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.sina.com.cn",
+            "ms": 3.8,
+            "records": [
+              "124.166.228.96",
+              "118.80.40.153",
+              "124.166.228.97",
+              "221.204.22.25"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.12306.cn",
+            "ms": 3.7,
+            "records": [
+              "124.166.232.115",
+              "60.26.220.38"
+            ],
+            "error": null
+          },
+          {
+            "domain": "github.com",
+            "ms": 65.7,
+            "records": [
+              "20.27.163.208"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.cloudflare.com",
+            "ms": 68.3,
+            "records": [
+              "104.16.124.96",
+              "104.16.123.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.apple.com",
+            "ms": 64.1,
+            "records": [
+              "23.63.77.47"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.microsoft.com",
+            "ms": 69.7,
+            "records": [
+              "23.35.101.225"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.google.com",
+            "ms": 66,
+            "records": [
+              "142.251.157.119",
+              "142.251.150.119",
+              "142.251.152.119",
+              "142.251.155.119"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.youtube.com",
+            "ms": 65.8,
+            "records": [
+              "142.251.150.4",
+              "142.251.156.4",
+              "142.251.155.4",
+              "142.251.157.4"
+            ],
+            "error": null
+          },
+          {
+            "domain": "x.com",
+            "ms": 68.1,
+            "records": [
+              "172.66.0.227"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.wikipedia.org",
+            "ms": 66.2,
+            "records": [
+              "103.102.166.224"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.amazon.com",
+            "ms": 71,
+            "records": [
+              "18.65.170.196"
+            ],
+            "error": null
+          }
+        ]
+      }
+    ],
+    "home_050_gateway_added_to_doh": [
+      {
+        "server": "127.0.0.1",
+        "rounds": [],
+        "domestic": {
+          "ok": 16,
+          "total": 16,
+          "median": 8.4,
+          "p95": 19.4,
+          "min": 5.9,
+          "max": 24.5
+        },
+        "foreign": {
+          "ok": 9,
+          "total": 9,
+          "median": 63.8,
+          "p95": 68.9,
+          "min": 60.5,
+          "max": 73.5
+        },
+        "results": [
+          {
+            "domain": "www.baidu.com",
+            "ms": 8.5,
+            "records": [
+              "110.242.70.57",
+              "110.242.69.21"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.taobao.com",
+            "ms": 15.1,
+            "records": [
+              "121.29.104.48",
+              "121.29.104.49"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.bilibili.com",
+            "ms": 8.4,
+            "records": [
+              "221.204.56.92",
+              "218.60.18.16",
+              "221.204.56.93",
+              "218.60.18.18"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.jd.com",
+            "ms": 7.8,
+            "records": [
+              "124.166.233.65"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.qq.com",
+            "ms": 7.1,
+            "records": [
+              "60.29.240.41",
+              "125.36.181.245"
+            ],
+            "error": null
+          },
+          {
+            "domain": "weibo.com",
+            "ms": 7.8,
+            "records": [
+              "123.125.107.13",
+              "116.133.8.19",
+              "123.125.107.14",
+              "116.133.8.18"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.163.com",
+            "ms": 6.1,
+            "records": [
+              "124.163.161.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.aliyun.com",
+            "ms": 18,
+            "records": [
+              "124.165.216.135",
+              "124.165.216.144"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.tmall.com",
+            "ms": 11.5,
+            "records": [
+              "124.165.205.142",
+              "124.165.205.141"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.sohu.com",
+            "ms": 8.4,
+            "records": [
+              "221.204.20.175"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.zhihu.com",
+            "ms": 5.9,
+            "records": [
+              "119.188.219.16"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.meituan.com",
+            "ms": 19.4,
+            "records": [
+              "103.37.152.41",
+              "101.236.69.56"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.douyin.com",
+            "ms": 24.5,
+            "records": [
+              "202.6.203.52",
+              "202.6.203.61",
+              "202.6.203.56",
+              "202.6.202.60"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.ctrip.com",
+            "ms": 6.8,
+            "records": [
+              "220.194.76.202",
+              "116.179.52.37"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.sina.com.cn",
+            "ms": 9.4,
+            "records": [
+              "221.204.22.22",
+              "124.166.228.93",
+              "118.80.40.149",
+              "221.204.22.24"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.12306.cn",
+            "ms": 10.4,
+            "records": [
+              "60.26.220.38",
+              "124.166.232.115"
+            ],
+            "error": null
+          },
+          {
+            "domain": "github.com",
+            "ms": 64.4,
+            "records": [
+              "20.27.177.113"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.cloudflare.com",
+            "ms": 63.8,
+            "records": [
+              "104.16.124.96",
+              "104.16.123.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.apple.com",
+            "ms": 66.5,
+            "records": [
+              "23.63.77.47"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.microsoft.com",
+            "ms": 68.9,
+            "records": [
+              "23.35.101.225"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.google.com",
+            "ms": 60.9,
+            "records": [
+              "142.251.151.119",
+              "142.251.152.119",
+              "142.251.153.119",
+              "142.251.150.119"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.youtube.com",
+            "ms": 60.5,
+            "records": [
+              "142.251.152.4",
+              "142.251.156.4",
+              "142.251.151.4",
+              "142.251.154.4"
+            ],
+            "error": null
+          },
+          {
+            "domain": "x.com",
+            "ms": 61.2,
+            "records": [
+              "172.66.0.227"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.wikipedia.org",
+            "ms": 61.2,
+            "records": [
+              "103.102.166.224"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.amazon.com",
+            "ms": 73.5,
+            "records": [
+              "3.173.248.195"
+            ],
+            "error": null
+          }
+        ]
+      },
+      {
+        "server": "127.0.0.1",
+        "rounds": [],
+        "domestic": {
+          "ok": 16,
+          "total": 16,
+          "median": 5.7,
+          "p95": 7,
+          "min": 3.7,
+          "max": 7.6
+        },
+        "foreign": {
+          "ok": 9,
+          "total": 9,
+          "median": 65.7,
+          "p95": 71.8,
+          "min": 60.9,
+          "max": 76.9
+        },
+        "results": [
+          {
+            "domain": "www.baidu.com",
+            "ms": 4.7,
+            "records": [
+              "110.242.70.57",
+              "110.242.69.21"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.taobao.com",
+            "ms": 5.8,
+            "records": [
+              "121.29.104.48",
+              "121.29.104.49"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.bilibili.com",
+            "ms": 4.3,
+            "records": [
+              "221.204.56.92",
+              "218.60.18.16",
+              "221.204.56.93",
+              "218.60.18.18"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.jd.com",
+            "ms": 7,
+            "records": [
+              "124.166.233.65"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.qq.com",
+            "ms": 5.1,
+            "records": [
+              "60.29.240.41",
+              "125.36.181.245"
+            ],
+            "error": null
+          },
+          {
+            "domain": "weibo.com",
+            "ms": 6.8,
+            "records": [
+              "123.125.107.13",
+              "116.133.8.19",
+              "123.125.107.14",
+              "116.133.8.18"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.163.com",
+            "ms": 3.7,
+            "records": [
+              "124.163.161.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.aliyun.com",
+            "ms": 6.8,
+            "records": [
+              "124.165.216.135",
+              "124.165.216.144"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.tmall.com",
+            "ms": 4.6,
+            "records": [
+              "124.165.205.142",
+              "124.165.205.141"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.sohu.com",
+            "ms": 3.7,
+            "records": [
+              "221.204.20.175"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.zhihu.com",
+            "ms": 5.7,
+            "records": [
+              "119.188.219.16"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.meituan.com",
+            "ms": 3.9,
+            "records": [
+              "103.37.152.41",
+              "101.236.69.56"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.douyin.com",
+            "ms": 5.7,
+            "records": [
+              "202.6.203.52",
+              "202.6.203.61",
+              "202.6.203.56",
+              "202.6.202.60"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.ctrip.com",
+            "ms": 7.6,
+            "records": [
+              "116.179.52.37",
+              "220.194.76.202"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.sina.com.cn",
+            "ms": 7,
+            "records": [
+              "221.204.22.22",
+              "124.166.228.93",
+              "118.80.40.149",
+              "221.204.22.24"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.12306.cn",
+            "ms": 6.9,
+            "records": [
+              "60.26.220.38",
+              "124.166.232.115"
+            ],
+            "error": null
+          },
+          {
+            "domain": "github.com",
+            "ms": 66.4,
+            "records": [
+              "20.27.163.208"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.cloudflare.com",
+            "ms": 64.6,
+            "records": [
+              "104.16.123.96",
+              "104.16.124.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.apple.com",
+            "ms": 61.2,
+            "records": [
+              "23.63.77.47"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.microsoft.com",
+            "ms": 76.9,
+            "records": [
+              "23.35.101.225"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.google.com",
+            "ms": 66.9,
+            "records": [
+              "142.251.156.119",
+              "142.251.157.119",
+              "142.251.151.119",
+              "142.251.152.119"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.youtube.com",
+            "ms": 62.9,
+            "records": [
+              "142.251.155.4",
+              "142.251.153.4",
+              "142.251.157.4",
+              "142.251.150.4"
+            ],
+            "error": null
+          },
+          {
+            "domain": "x.com",
+            "ms": 60.9,
+            "records": [
+              "172.66.0.227"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.wikipedia.org",
+            "ms": 65.7,
+            "records": [
+              "103.102.166.224"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.amazon.com",
+            "ms": 71.8,
+            "records": [
+              "23.217.66.142"
+            ],
+            "error": null
+          }
+        ]
+      }
+    ],
+    "home_cache_warm": [
+      {
+        "server": "127.0.0.1",
+        "rounds": [],
+        "domestic": {
+          "ok": 16,
+          "total": 16,
+          "median": 7.6,
+          "p95": 11.1,
+          "min": 0.3,
+          "max": 15.3
+        },
+        "foreign": {
+          "ok": 9,
+          "total": 9,
+          "median": 0.6,
+          "p95": 72.3,
+          "min": 0.3,
+          "max": 123.5
+        },
+        "results": [
+          {
+            "domain": "www.baidu.com",
+            "ms": 8.4,
+            "records": [
+              "110.242.69.21",
+              "110.242.70.57"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.taobao.com",
+            "ms": 8.4,
+            "records": [
+              "121.29.104.49",
+              "121.29.104.48"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.bilibili.com",
+            "ms": 11.1,
+            "records": [
+              "218.60.18.18",
+              "221.204.56.93",
+              "221.204.56.92",
+              "221.204.56.86"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.jd.com",
+            "ms": 6.9,
+            "records": [
+              "124.166.233.65"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.qq.com",
+            "ms": 7.4,
+            "records": [
+              "60.29.240.41",
+              "125.36.181.245"
+            ],
+            "error": null
+          },
+          {
+            "domain": "weibo.com",
+            "ms": 0.5,
+            "records": [
+              "116.133.8.19",
+              "123.125.107.14",
+              "123.125.107.13",
+              "116.133.8.18"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.163.com",
+            "ms": 15.3,
+            "records": [
+              "124.163.161.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.aliyun.com",
+            "ms": 10.1,
+            "records": [
+              "124.165.216.168",
+              "124.165.216.135"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.tmall.com",
+            "ms": 8.5,
+            "records": [
+              "124.165.205.142",
+              "124.165.205.141"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.sohu.com",
+            "ms": 7.1,
+            "records": [
+              "221.204.20.175"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.zhihu.com",
+            "ms": 8.9,
+            "records": [
+              "119.188.219.16"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.meituan.com",
+            "ms": 0.4,
+            "records": [
+              "101.236.69.56",
+              "103.37.152.41"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.douyin.com",
+            "ms": 0.3,
+            "records": [
+              "202.6.203.60",
+              "202.6.202.53",
+              "202.6.202.63",
+              "202.6.203.52"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.ctrip.com",
+            "ms": 0.3,
+            "records": [
+              "220.194.76.202",
+              "116.179.52.37"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.sina.com.cn",
+            "ms": 7.8,
+            "records": [
+              "124.166.228.91",
+              "118.80.40.151",
+              "118.80.40.149",
+              "124.166.228.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.12306.cn",
+            "ms": 7.3,
+            "records": [
+              "124.166.232.115",
+              "60.26.220.38"
+            ],
+            "error": null
+          },
+          {
+            "domain": "github.com",
+            "ms": 71.8,
+            "records": [
+              "20.27.163.208"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.cloudflare.com",
+            "ms": 0.6,
+            "records": [
+              "104.16.124.96",
+              "104.16.123.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.apple.com",
+            "ms": 72.3,
+            "records": [
+              "23.63.77.47"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.microsoft.com",
+            "ms": 67.9,
+            "records": [
+              "23.35.101.225"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.google.com",
+            "ms": 0.5,
+            "records": [
+              "142.251.157.119",
+              "142.251.150.119",
+              "142.251.152.119",
+              "142.251.155.119"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.youtube.com",
+            "ms": 0.3,
+            "records": [
+              "142.251.150.4",
+              "142.251.156.4",
+              "142.251.155.4",
+              "142.251.157.4"
+            ],
+            "error": null
+          },
+          {
+            "domain": "x.com",
+            "ms": 0.3,
+            "records": [
+              "172.66.0.227"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.wikipedia.org",
+            "ms": 0.3,
+            "records": [
+              "103.102.166.224"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.amazon.com",
+            "ms": 123.5,
+            "records": [
+              "18.65.170.196"
+            ],
+            "error": null
+          }
+        ]
+      },
+      {
+        "server": "127.0.0.1",
+        "rounds": [],
+        "domestic": {
+          "ok": 16,
+          "total": 16,
+          "median": 0.3,
+          "p95": 0.9,
+          "min": 0.3,
+          "max": 7
+        },
+        "foreign": {
+          "ok": 9,
+          "total": 9,
+          "median": 0.3,
+          "p95": 69.2,
+          "min": 0.2,
+          "max": 73.7
+        },
+        "results": [
+          {
+            "domain": "www.baidu.com",
+            "ms": 0.9,
+            "records": [
+              "110.242.69.21",
+              "110.242.70.57"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.taobao.com",
+            "ms": 0.4,
+            "records": [
+              "121.29.104.49",
+              "121.29.104.48"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.bilibili.com",
+            "ms": 0.4,
+            "records": [
+              "218.60.18.18",
+              "221.204.56.93",
+              "221.204.56.92",
+              "221.204.56.86"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.jd.com",
+            "ms": 0.3,
+            "records": [
+              "124.166.233.65"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.qq.com",
+            "ms": 0.3,
+            "records": [
+              "60.29.240.41",
+              "125.36.181.245"
+            ],
+            "error": null
+          },
+          {
+            "domain": "weibo.com",
+            "ms": 0.3,
+            "records": [
+              "116.133.8.19",
+              "123.125.107.14",
+              "123.125.107.13",
+              "116.133.8.18"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.163.com",
+            "ms": 0.3,
+            "records": [
+              "124.163.161.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.aliyun.com",
+            "ms": 0.3,
+            "records": [
+              "124.165.216.168",
+              "124.165.216.135"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.tmall.com",
+            "ms": 0.3,
+            "records": [
+              "124.165.205.142",
+              "124.165.205.141"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.sohu.com",
+            "ms": 0.3,
+            "records": [
+              "221.204.20.175"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.zhihu.com",
+            "ms": 0.4,
+            "records": [
+              "119.188.219.16"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.meituan.com",
+            "ms": 0.4,
+            "records": [
+              "101.236.69.56",
+              "103.37.152.41"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.douyin.com",
+            "ms": 0.6,
+            "records": [
+              "202.6.203.60",
+              "202.6.202.53",
+              "202.6.202.63",
+              "202.6.203.52"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.ctrip.com",
+            "ms": 7,
+            "records": [
+              "116.179.52.37",
+              "220.194.76.202"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.sina.com.cn",
+            "ms": 0.4,
+            "records": [
+              "124.166.228.91",
+              "118.80.40.151",
+              "118.80.40.149",
+              "124.166.228.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.12306.cn",
+            "ms": 0.3,
+            "records": [
+              "124.166.232.115",
+              "60.26.220.38"
+            ],
+            "error": null
+          },
+          {
+            "domain": "github.com",
+            "ms": 0.3,
+            "records": [
+              "20.27.163.208"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.cloudflare.com",
+            "ms": 68.5,
+            "records": [
+              "104.16.123.96",
+              "104.16.124.96"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.apple.com",
+            "ms": 69.2,
+            "records": [
+              "23.63.77.47"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.microsoft.com",
+            "ms": 73.7,
+            "records": [
+              "23.35.101.225"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.google.com",
+            "ms": 0.4,
+            "records": [
+              "142.251.157.119",
+              "142.251.150.119",
+              "142.251.152.119",
+              "142.251.155.119"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.youtube.com",
+            "ms": 0.3,
+            "records": [
+              "142.251.150.4",
+              "142.251.156.4",
+              "142.251.155.4",
+              "142.251.157.4"
+            ],
+            "error": null
+          },
+          {
+            "domain": "x.com",
+            "ms": 0.2,
+            "records": [
+              "172.66.0.227"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.wikipedia.org",
+            "ms": 0.3,
+            "records": [
+              "103.102.166.224"
+            ],
+            "error": null
+          },
+          {
+            "domain": "www.amazon.com",
+            "ms": 0.3,
+            "records": [
+              "18.65.170.196"
+            ],
+            "error": null
+          }
+        ]
+      }
+    ]
+  },
+  "browser_direct_no_proxy": {
+    "baseline_router_dns": [
+      {
+        "chrome": "Chrome (Windows)",
+        "generated_at": "2026-12-26T17:24:06.603Z",
+        "results": [
+          {
+            "url": "https://www.baidu.com/",
+            "wall_ms": 1732,
+            "nav": {
+              "dns_ms": 5.1,
+              "tcp_ms": 51.5,
+              "tls_ms": 34.1,
+              "ttfb_ms": 96.6,
+              "dcl_ms": 769.2,
+              "load_ms": 917.8,
+              "transfer_bytes": 180423,
+              "encoded_body_bytes": 180123
+            },
+            "resources": {
+              "count": 52,
+              "transfer_bytes": 911740,
+              "slowest": [
+                {
+                  "name": "https://ms.bdstatic.com/se/pcindex/assets/chunks/skin_rewrite-BKu4KK0B.js",
+                  "ms": 362.8,
+                  "type": "other"
+                },
+                {
+                  "name": "https://ms.bdstatic.com/se/pcindex/assets/chunks/index-core-8Cy9OQ0u.js",
+                  "ms": 362.3,
+                  "type": "other"
+                },
+                {
+                  "name": "https://pss.bdstatic.com/r/www/cache/static/protocol/https/global/js/all_async_search_e2cd12a.js",
+                  "ms": 339.6,
+                  "type": "script"
+                }
+              ]
+            },
+            "title": "百度一下，你就知道",
+            "final_url": "https://www.baidu.com/",
+            "error": null
+          },
+          {
+            "url": "https://www.taobao.com/",
+            "wall_ms": 3174,
+            "nav": {
+              "dns_ms": 14.9,
+              "tcp_ms": 39.5,
+              "tls_ms": 19,
+              "ttfb_ms": 90.1,
+              "dcl_ms": 961,
+              "load_ms": 2352.8,
+              "transfer_bytes": 22684,
+              "encoded_body_bytes": 22384
+            },
+            "resources": {
+              "count": 250,
+              "transfer_bytes": 3274948,
+              "slowest": [
+                {
+                  "name": "https://g.alicdn.com/main-search/new-search-suggest/2.14.8/bundle.js",
+                  "ms": 550.2,
+                  "type": "script"
+                },
+                {
+                  "name": "https://g.alicdn.com/code/npm/@ali/pegasus-project-tbhome-2024/1.11.42/js/215.js",
+                  "ms": 549.8,
+                  "type": "script"
+                },
+                {
+                  "name": "https://g.alicdn.com/code/npm/@ali/pegasus-project-tbhome-2024/1.11.42/js/framework.js",
+                  "ms": 549.3,
+                  "type": "script"
+                }
+              ]
+            },
+            "title": "淘宝",
+            "final_url": "https://www.taobao.com/",
+            "error": null
+          },
+          {
+            "url": "https://github.com/",
+            "wall_ms": 887,
+            "nav": {
+              "dns_ms": 0,
+              "tcp_ms": 0,
+              "tls_ms": 0,
+              "ttfb_ms": 0.7,
+              "dcl_ms": 40.8,
+              "load_ms": 42.7,
+              "transfer_bytes": 0,
+              "encoded_body_bytes": 185088
+            },
+            "resources": {
+              "count": 0,
+              "transfer_bytes": 0,
+              "slowest": []
+            },
+            "title": "github.com",
+            "final_url": "chrome-error://chromewebdata/",
+            "error": null
+          },
+          {
+            "url": "https://www.apple.com/",
+            "wall_ms": 2764,
+            "nav": {
+              "dns_ms": 10.2,
+              "tcp_ms": 20.6,
+              "tls_ms": 8.5,
+              "ttfb_ms": 53.5,
+              "dcl_ms": 694.4,
+              "load_ms": 1950,
+              "transfer_bytes": 43787,
+              "encoded_body_bytes": 43487
+            },
+            "resources": {
+              "count": 48,
+              "transfer_bytes": 1875112,
+              "slowest": [
+                {
+                  "name": "https://www.apple.com/105/media/us/homepage/2026/1bdb0ca8-e18e-4c40-a862-ba60aee14d53/anim/hero/largetall.mp4",
+                  "ms": 1114.2,
+                  "type": "video"
+                },
+                {
+                  "name": "https://www.apple.com/105/media/us/homepage/2026/b8a0c1e2-a3e9-423d-ae5e-a61db02419fb/anim/hero/largetall.mp4",
+                  "ms": 797.9,
+                  "type": "video"
+                },
+                {
+                  "name": "https://securemetrics.apple.com/b/ss/applestoreww/1/JS-2.23.0/s93314846709229?AQB=1&ndh=1&pf=1&t=27%2F11%2F2026%201%3A24%3A1%200%20-480&fid=02FF3F002B24012E-1176F5ABE818A292&ce=UTF-8&cdp=2&cl=1800&pageName=apple%20-%20index%2Ftab%20%28us%29&g=https%3A%2F%2Fwww.apple.com%2F&cc=USD&ch=www.us.homepage&server=ac-2.31.0&h1=www.us.homepage&v3=aos%3A%20us&l3=D%3Das_tex&c4=D%3Dg&v4=D%3DpageName&v14=en-us&c20=aos%3A%20us&v54=D%3Dg&v97=s.t-p&s=800x600&c=24&j=1.6&v=N&k=Y&bw=1350&bh=805&AQE=1",
+                  "ms": 776.6,
+                  "type": "img"
+                }
+              ]
+            },
+            "title": "Apple",
+            "final_url": "https://www.apple.com/",
+            "error": null
+          },
+          {
+            "url": "https://www.cloudflare.com/",
+            "wall_ms": 3150,
+            "nav": {
+              "dns_ms": 3.8,
+              "tcp_ms": 246.8,
+              "tls_ms": 246.5,
+              "ttfb_ms": 539.8,
+              "dcl_ms": 1733.7,
+              "load_ms": 2341.7,
+              "transfer_bytes": 157685,
+              "encoded_body_bytes": 157385
+            },
+            "resources": {
+              "count": 143,
+              "transfer_bytes": 1619128,
+              "slowest": [
+                {
+                  "name": "https://www.cloudflare.com/icons.svg",
+                  "ms": 1487.3,
+                  "type": "link"
+                },
+                {
+                  "name": "https://www.cloudflare.com/go9u/",
+                  "ms": 1244.3,
+                  "type": "script"
+                },
+                {
+                  "name": "https://www.cloudflare.com/companies/21708102-7a68-4230-8ca6-b088879ce262.png",
+                  "ms": 1042.7,
+                  "type": "img"
+                }
+              ]
+            },
+            "title": "Cloudflare: Build for the agent era",
+            "final_url": "https://www.cloudflare.com/",
+            "error": null
+          }
+        ]
+      },
+      {
+        "chrome": "Chrome (Windows)",
+        "generated_at": "2026-12-26T17:24:57.437Z",
+        "results": [
+          {
+            "url": "https://www.baidu.com/",
+            "wall_ms": 2757,
+            "nav": {
+              "dns_ms": 9.4,
+              "tcp_ms": 55.4,
+              "tls_ms": 36.6,
+              "ttfb_ms": 101.2,
+              "dcl_ms": 810.3,
+              "load_ms": 1936.8,
+              "transfer_bytes": 137097,
+              "encoded_body_bytes": 136797
+            },
+            "resources": {
+              "count": 68,
+              "transfer_bytes": 1134015,
+              "slowest": [
+                {
+                  "name": "https://hector.baidu.com/a.js",
+                  "ms": 1125.9,
+                  "type": "script"
+                },
+                {
+                  "name": "https://pss.bdstatic.com/r/www/cache/static/protocol/https/bottom-script/pc/static/all-async-search-920b7332.js",
+                  "ms": 504.5,
+                  "type": "script"
+                },
+                {
+                  "name": "https://pss.bdstatic.com/static/superman/img/topnav/newzhibo-a6a0831ecd.png",
+                  "ms": 475.5,
+                  "type": "img"
+                }
+              ]
+            },
+            "title": "百度一下，你就知道",
+            "final_url": "https://www.baidu.com/",
+            "error": null
+          },
+          {
+            "url": "https://www.taobao.com/",
+            "wall_ms": 3178,
+            "nav": {
+              "dns_ms": 6.4,
+              "tcp_ms": 44.3,
+              "tls_ms": 26.6,
+              "ttfb_ms": 84.9,
+              "dcl_ms": 901.1,
+              "load_ms": 2366,
+              "transfer_bytes": 22688,
+              "encoded_body_bytes": 22388
+            },
+            "resources": {
+              "count": 250,
+              "transfer_bytes": 3302343,
+              "slowest": [
+                {
+                  "name": "https://g.alicdn.com/code/npm/@ali/pegasus-project-tbhome-2024/1.11.42/js/215.js",
+                  "ms": 502.9,
+                  "type": "script"
+                },
+                {
+                  "name": "https://img.alicdn.com/imgextra/i1/O1CN01S3nzFq1VpZE2DjLOU_!!6000000002702-1-tps-480-144.gif",
+                  "ms": 494.3,
+                  "type": "img"
+                },
+                {
+                  "name": "https://h5api.m.taobao.com/h5/mtop.tmall.kangaroo.core.service.route.aldlampservicefixedresv2/1.0/?jsv=2.7.2&appKey=12574478&t=1798305889897&sign=e9184bf44a4ab720b1d79df7130e9ef7&v=1.0&timeout=5000&dataType=jsonp&valueType=original&jsonpIncPrefix=pcrecommend&ttid=1%40tbwang_windows_1.0.0%23pc&api=mtop.tmall.kangaroo.core.service.route.AldLampServiceFixedResV2&type=originaljsonp&callback=mtopjsonppcrecommend16&data=%7B%22params%22%3A%22%7B%5C%22resId%5C%22%3A%5C%2234215459%5C%22%2C%5C%22bizId%5C%22%3A%5C%22443%5C%22%2C%5C%22pageIndex%5C%22%3A0%2C%5C%22pageSize%5C%22%3A25%2C%5C%22count%5C%22%3A300%7D%22%7D",
+                  "ms": 484.9,
+                  "type": "script"
+                }
+              ]
+            },
+            "title": "淘宝",
+            "final_url": "https://www.taobao.com/",
+            "error": null
+          },
+          {
+            "url": "https://github.com/",
+            "wall_ms": 884,
+            "nav": {
+              "dns_ms": 0,
+              "tcp_ms": 0,
+              "tls_ms": 0,
+              "ttfb_ms": 0.7,
+              "dcl_ms": 41.3,
+              "load_ms": 43.5,
+              "transfer_bytes": 0,
+              "encoded_body_bytes": 185088
+            },
+            "resources": {
+              "count": 0,
+              "transfer_bytes": 0,
+              "slowest": []
+            },
+            "title": "github.com",
+            "final_url": "chrome-error://chromewebdata/",
+            "error": null
+          },
+          {
+            "url": "https://www.apple.com/",
+            "wall_ms": 1968,
+            "nav": {
+              "dns_ms": 15.4,
+              "tcp_ms": 20.7,
+              "tls_ms": 11.6,
+              "ttfb_ms": 54.6,
+              "dcl_ms": 803.8,
+              "load_ms": 1151.8,
+              "transfer_bytes": 43787,
+              "encoded_body_bytes": 43487
+            },
+            "resources": {
+              "count": 47,
+              "transfer_bytes": 1691464,
+              "slowest": [
+                {
+                  "name": "https://www.apple.com/us/shop/bag/status?apikey=SFX9YPYY9PPXCU9KH",
+                  "ms": 850.5,
+                  "type": "xmlhttprequest"
+                },
+                {
+                  "name": "https://securemetrics.apple.com/b/ss/applestoreww/1/JS-2.23.0/s93437650365708?AQB=1&ndh=1&pf=1&t=27%2F11%2F2026%201%3A24%3A52%200%20-480&fid=02231FBC83A2CC1F-1D6A124DC8741F41&ce=UTF-8&cdp=2&cl=1800&pageName=apple%20-%20index%2Ftab%20%28us%29&g=https%3A%2F%2Fwww.apple.com%2F&cc=USD&ch=www.us.homepage&server=ac-2.31.0&h1=www.us.homepage&v3=aos%3A%20us&l3=D%3Das_tex&c4=D%3Dg&v4=D%3DpageName&v14=en-us&c20=aos%3A%20us&v54=D%3Dg&v97=s.t-p&s=800x600&c=24&j=1.6&v=N&k=Y&bw=1350&bh=805&AQE=1",
+                  "ms": 781.4,
+                  "type": "img"
+                },
+                {
+                  "name": "https://www.apple.com/metrics/data-relay/1.2.0/scripts/auto-relay.js",
+                  "ms": 525.4,
+                  "type": "script"
+                }
+              ]
+            },
+            "title": "Apple",
+            "final_url": "https://www.apple.com/",
+            "error": null
+          },
+          {
+            "url": "https://www.cloudflare.com/",
+            "wall_ms": 2868,
+            "nav": {
+              "dns_ms": 9.4,
+              "tcp_ms": 212.3,
+              "tls_ms": 211.8,
+              "ttfb_ms": 445,
+              "dcl_ms": 1981,
+              "load_ms": 2060.3,
+              "transfer_bytes": 157896,
+              "encoded_body_bytes": 157596
+            },
+            "resources": {
+              "count": 144,
+              "transfer_bytes": 1623304,
+              "slowest": [
+                {
+                  "name": "https://www.cloudflare.com/icons.svg",
+                  "ms": 1253.9,
+                  "type": "link"
+                },
+                {
+                  "name": "https://www.cloudflare.com/companies/21708102-7a68-4230-8ca6-b088879ce262.png",
+                  "ms": 1113.4,
+                  "type": "img"
+                },
+                {
+                  "name": "https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092",
+                  "ms": 892.8,
+                  "type": "script"
+                }
+              ]
+            },
+            "title": "Cloudflare: Build for the agent era",
+            "final_url": "https://www.cloudflare.com/",
+            "error": null
+          }
+        ]
+      }
+    ],
+    "home_dns_router_udp_domestic": [
+      {
+        "chrome": "Chrome (Windows)",
+        "generated_at": "2026-12-26T17:26:46.197Z",
+        "results": [
+          {
+            "url": "https://www.baidu.com/",
+            "wall_ms": 1768,
+            "nav": {
+              "dns_ms": 17.4,
+              "tcp_ms": 49.1,
+              "tls_ms": 32,
+              "ttfb_ms": 103.1,
+              "dcl_ms": 812.1,
+              "load_ms": 950.3,
+              "transfer_bytes": 179947,
+              "encoded_body_bytes": 179647
+            },
+            "resources": {
+              "count": 51,
+              "transfer_bytes": 914803,
+              "slowest": [
+                {
+                  "name": "https://ms.bdstatic.com/se/pcindex/assets/chunks/index-core-8Cy9OQ0u.js",
+                  "ms": 517.4,
+                  "type": "other"
+                },
+                {
+                  "name": "https://ms.bdstatic.com/se/pcindex/assets/chunks/rolldown-runtime-DkFHn9Ib.js",
+                  "ms": 477.2,
+                  "type": "other"
+                },
+                {
+                  "name": "https://pss.bdstatic.com/r/www/cache/static/protocol/https/global/js/all_async_search_e2cd12a.js",
+                  "ms": 444.5,
+                  "type": "script"
+                }
+              ]
+            },
+            "title": "百度一下，你就知道",
+            "final_url": "https://www.baidu.com/",
+            "error": null
+          },
+          {
+            "url": "https://www.taobao.com/",
+            "wall_ms": 3165,
+            "nav": {
+              "dns_ms": 7.5,
+              "tcp_ms": 41.6,
+              "tls_ms": 21.4,
+              "ttfb_ms": 76,
+              "dcl_ms": 978.5,
+              "load_ms": 2349.6,
+              "transfer_bytes": 22640,
+              "encoded_body_bytes": 22340
+            },
+            "resources": {
+              "count": 250,
+              "transfer_bytes": 3513818,
+              "slowest": [
+                {
+                  "name": "https://o.alicdn.com/tbpc/securitySDK/securitySDK.umd.js",
+                  "ms": 556.4,
+                  "type": "script"
+                },
+                {
+                  "name": "https://o.alicdn.com/tbhome/tbnav/index.js",
+                  "ms": 537.1,
+                  "type": "script"
+                },
+                {
+                  "name": "https://h5api.m.taobao.com/h5/mtop.tmall.kangaroo.core.service.route.aldlampservicefixedresv2/1.0/?jsv=2.7.2&appKey=12574478&t=1798305956521&sign=b6198395c8e133f48c2eec1242ea32f0&v=1.0&timeout=5000&dataType=jsonp&valueType=original&jsonpIncPrefix=pcrecommend&ttid=1%40tbwang_windows_1.0.0%23pc&api=mtop.tmall.kangaroo.core.service.route.AldLampServiceFixedResV2&type=originaljsonp&callback=mtopjsonppcrecommend19&data=%7B%22params%22%3A%22%7B%5C%22resId%5C%22%3A%5C%2234215459%5C%22%2C%5C%22bizId%5C%22%3A%5C%22443%5C%22%2C%5C%22pageIndex%5C%22%3A0%2C%5C%22pageSize%5C%22%3A25%2C%5C%22count%5C%22%3A300%7D%22%7D",
+                  "ms": 510.1,
+                  "type": "script"
+                }
+              ]
+            },
+            "title": "淘宝",
+            "final_url": "https://www.taobao.com/",
+            "error": null
+          },
+          {
+            "url": "https://github.com/",
+            "error": "等待事件超时: Page.loadEventFired"
+          },
+          {
+            "url": "https://www.apple.com/",
+            "wall_ms": 12576,
+            "nav": {
+              "dns_ms": 59.6,
+              "tcp_ms": 921.6,
+              "tls_ms": 616,
+              "ttfb_ms": 1308.1,
+              "dcl_ms": 11414.7,
+              "load_ms": 11763.1,
+              "transfer_bytes": 43602,
+              "encoded_body_bytes": 43302
+            },
+            "resources": {
+              "count": 43,
+              "transfer_bytes": 1352280,
+              "slowest": [
+                {
+                  "name": "https://www.apple.com/ac/localeswitcher/4/en_US/scripts/localeswitcher.built.js",
+                  "ms": 8237.9,
+                  "type": "script"
+                },
+                {
+                  "name": "https://www.apple.com/api-www/global-elements/global-header/v1/flyouts?locale=en_US",
+                  "ms": 5167.2,
+                  "type": "fetch"
+                },
+                {
+                  "name": "https://www.apple.com/metrics/ac-analytics/2.31.0/scripts/ac-analytics.js",
+                  "ms": 5155.3,
+                  "type": "script"
+                }
+              ]
+            },
+            "title": "Apple",
+            "final_url": "https://www.apple.com/",
+            "error": null
+          },
+          {
+            "url": "https://www.cloudflare.com/",
+            "wall_ms": 5328,
+            "nav": {
+              "dns_ms": 60.2,
+              "tcp_ms": 414.6,
+              "tls_ms": 218.6,
+              "ttfb_ms": 719.7,
+              "dcl_ms": 3654.1,
+              "load_ms": 4514.5,
+              "transfer_bytes": 157736,
+              "encoded_body_bytes": 157436
+            },
+            "resources": {
+              "count": 146,
+              "transfer_bytes": 1623137,
+              "slowest": [
+                {
+                  "name": "https://www.cloudflare.com/icons.svg",
+                  "ms": 3179.5,
+                  "type": "link"
+                },
+                {
+                  "name": "https://www.cloudflare.com/companies/21708102-7a68-4230-8ca6-b088879ce262.png",
+                  "ms": 3116.7,
+                  "type": "img"
+                },
+                {
+                  "name": "https://www.cloudflare.com/companies/673e6f52-edfd-4d95-81b6-6a523da89374.svg",
+                  "ms": 3075.9,
+                  "type": "img"
+                }
+              ]
+            },
+            "title": "Cloudflare: Build for the agent era",
+            "final_url": "https://www.cloudflare.com/",
+            "error": null
+          }
+        ]
+      },
+      {
+        "chrome": "Chrome (Windows)",
+        "generated_at": "2026-12-26T17:28:01.866Z",
+        "results": [
+          {
+            "url": "https://www.baidu.com/",
+            "wall_ms": 1682,
+            "nav": {
+              "dns_ms": 6.4,
+              "tcp_ms": 52.4,
+              "tls_ms": 39.1,
+              "ttfb_ms": 96.7,
+              "dcl_ms": 709.3,
+              "load_ms": 868.4,
+              "transfer_bytes": 179933,
+              "encoded_body_bytes": 179633
+            },
+            "resources": {
+              "count": 51,
+              "transfer_bytes": 914804,
+              "slowest": [
+                {
+                  "name": "https://pss.bdstatic.com/r/www/cache/static/protocol/https/bundles/polyfill_9354efa.js",
+                  "ms": 331.3,
+                  "type": "script"
+                },
+                {
+                  "name": "https://ms.bdstatic.com/se/pcindex/assets/chunks/rolldown-runtime-DkFHn9Ib.js",
+                  "ms": 306.8,
+                  "type": "other"
+                },
+                {
+                  "name": "https://ms.bdstatic.com/se/pcindex/assets/chunks/skin_rewrite-BKu4KK0B.js",
+                  "ms": 306.3,
+                  "type": "other"
+                }
+              ]
+            },
+            "title": "百度一下，你就知道",
+            "final_url": "https://www.baidu.com/",
+            "error": null
+          },
+          {
+            "url": "https://www.taobao.com/",
+            "wall_ms": 3145,
+            "nav": {
+              "dns_ms": 10.5,
+              "tcp_ms": 40.7,
+              "tls_ms": 23.3,
+              "ttfb_ms": 73.5,
+              "dcl_ms": 957.8,
+              "load_ms": 2324.7,
+              "transfer_bytes": 22628,
+              "encoded_body_bytes": 22328
+            },
+            "resources": {
+              "count": 250,
+              "transfer_bytes": 3287399,
+              "slowest": [
+                {
+                  "name": "https://log.mmstat.com/eg.js",
+                  "ms": 586.8,
+                  "type": "script"
+                },
+                {
+                  "name": "https://o.alicdn.com/tbpc/securitySDK/securitySDK.umd.js",
+                  "ms": 517.9,
+                  "type": "script"
+                },
+                {
+                  "name": "https://o.alicdn.com/tbhome/tbnav/index.js",
+                  "ms": 480,
+                  "type": "script"
+                }
+              ]
+            },
+            "title": "淘宝",
+            "final_url": "https://www.taobao.com/",
+            "error": null
+          },
+          {
+            "url": "https://github.com/",
+            "wall_ms": 20285,
+            "nav": {
+              "dns_ms": 0,
+              "tcp_ms": 0,
+              "tls_ms": 0,
+              "ttfb_ms": 0.6,
+              "dcl_ms": 19449.6,
+              "load_ms": 19452.2,
+              "transfer_bytes": 0,
+              "encoded_body_bytes": 185150
+            },
+            "resources": {
+              "count": 0,
+              "transfer_bytes": 0,
+              "slowest": []
+            },
+            "title": "github.com",
+            "final_url": "chrome-error://chromewebdata/",
+            "error": null
+          },
+          {
+            "url": "https://www.apple.com/",
+            "wall_ms": 10451,
+            "nav": {
+              "dns_ms": 69.2,
+              "tcp_ms": 1239.2,
+              "tls_ms": 660.4,
+              "ttfb_ms": 1662.7,
+              "dcl_ms": 9227.4,
+              "load_ms": 9640,
+              "transfer_bytes": 43602,
+              "encoded_body_bytes": 43302
+            },
+            "resources": {
+              "count": 42,
+              "transfer_bytes": 1329598,
+              "slowest": [
+                {
+                  "name": "https://www.apple.com/ac/localeswitcher/4/en_US/scripts/localeswitcher.built.js",
+                  "ms": 5912.2,
+                  "type": "script"
+                },
+                {
+                  "name": "https://www.apple.com/metrics/data-relay/1.2.0/scripts/auto-relay.js",
+                  "ms": 5728.4,
+                  "type": "script"
+                },
+                {
+                  "name": "https://www.apple.com/metrics/data-relay/1.2.0/scripts/data-relay.js",
+                  "ms": 5728.3,
+                  "type": "script"
+                }
+              ]
+            },
+            "title": "Apple",
+            "final_url": "https://www.apple.com/",
+            "error": null
+          },
+          {
+            "url": "https://www.cloudflare.com/",
+            "wall_ms": 3800,
+            "nav": {
+              "dns_ms": 0,
+              "tcp_ms": 448.2,
+              "tls_ms": 241.6,
+              "ttfb_ms": 691.3,
+              "dcl_ms": 2460.9,
+              "load_ms": 2986.2,
+              "transfer_bytes": 157977,
+              "encoded_body_bytes": 157677
+            },
+            "resources": {
+              "count": 146,
+              "transfer_bytes": 1622575,
+              "slowest": [
+                {
+                  "name": "https://www.cloudflare.com/icons.svg",
+                  "ms": 2018.5,
+                  "type": "link"
+                },
+                {
+                  "name": "https://www.cloudflare.com/companies/21708102-7a68-4230-8ca6-b088879ce262.png",
+                  "ms": 1853.6,
+                  "type": "img"
+                },
+                {
+                  "name": "https://www.cloudflare.com/companies/1e9d9fd3-c1e8-47df-a4dc-7c97d9f8b6c8.svg",
+                  "ms": 1802.8,
+                  "type": "img"
+                }
+              ]
+            },
+            "title": "Cloudflare: Build for the agent era",
+            "final_url": "https://www.cloudflare.com/",
+            "error": null
+          }
+        ]
+      }
+    ]
+  },
+  "browser_system_proxy": {
+    "baseline_router_dns": {
+      "chrome": "Chrome (Windows)",
+      "generated_at": "2026-12-26T17:05:08.186Z",
+      "results": [
+        {
+          "url": "https://www.baidu.com/",
+          "wall_ms": 1813,
+          "nav": {
+            "dns_ms": 0,
+            "tcp_ms": 72.8,
+            "tls_ms": 71.2,
+            "ttfb_ms": 123.5,
+            "dcl_ms": 838.1,
+            "load_ms": 1005.4,
+            "transfer_bytes": 136392,
+            "encoded_body_bytes": 136092
+          },
+          "resources": {
+            "count": 67,
+            "transfer_bytes": 1134016,
+            "slowest": [
+              {
+                "name": "https://ms.bdstatic.com/se/pcindex/assets/chunks/skin_rewrite-BKu4KK0B.js",
+                "ms": 560.8,
+                "type": "other"
+              },
+              {
+                "name": "https://ms.bdstatic.com/se/pcindex/assets/chunks/index-core-8Cy9OQ0u.js",
+                "ms": 560.4,
+                "type": "other"
+              },
+              {
+                "name": "https://pss.bdstatic.com/r/www/cache/static/protocol/https/bottom-script/pc/static/all-async-search-920b7332.js",
+                "ms": 530.9,
+                "type": "script"
+              }
+            ]
+          },
+          "title": "百度一下，你就知道",
+          "final_url": "https://www.baidu.com/",
+          "error": null
+        },
+        {
+          "url": "https://www.taobao.com/",
+          "wall_ms": 3232,
+          "nav": {
+            "dns_ms": 0,
+            "tcp_ms": 59.5,
+            "tls_ms": 59.5,
+            "ttfb_ms": 81.8,
+            "dcl_ms": 969,
+            "load_ms": 2413.2,
+            "transfer_bytes": 22624,
+            "encoded_body_bytes": 22324
+          },
+          "resources": {
+            "count": 250,
+            "transfer_bytes": 3306534,
+            "slowest": [
+              {
+                "name": "https://g.aplus.taobao.com/aplus.monitor.intercept_expect?gmkey=OTHER&gokey=spm-url%3D%26spm-pre%3D%26spm-cnt%3Da21bo.jianhua%2Fa.0.0.5af92a89M2Pfot%26_f_t%3Dfalse%26pid%3Dwww_taobao_com%26logSendDomain%3Dg.aplus.taobao.com%26clientType%3Dpc%26cache%3Df1f9e%26jsver%3Daplus.js%26lver%3D1.13.29%26customSdkId%3D%26platformType%3Dpc%26device_model%3DWindows%26os%3DWindows%26os_version%3Dwin10%26language%3Dzh-CN%26o%3Dwin10%26w%3Dwebkit%26s%3D800x600%26scr%3D800x600%26m%3D%26ism%3Dpc%26p%3D1%26b%3Dchrome159%26tag%3D1%26stag%3D-1%26lstag%3D-1%26_g_encode%3Dutf-8&cna=uOG2I3SgwRICAQAAAAB5+YGS&spm-cnt=a21bo.jianhua%2Fa.0.0.5af92a89M2Pfot&logtype=2&scr=800x600&_p_url=https%3A%2F%2Fwww.taobao.com%2F",
+                "ms": 559.8,
+                "type": "img"
+              },
+              {
+                "name": "https://o.alicdn.com/tbpc/traceSDK/index.umd.js",
+                "ms": 478.1,
+                "type": "script"
+              },
+              {
+                "name": "https://o.alicdn.com/tbhome/tbnav/index.js",
+                "ms": 477.4,
+                "type": "script"
+              }
+            ]
+          },
+          "title": "淘宝",
+          "final_url": "https://www.taobao.com/",
+          "error": null
+        },
+        {
+          "url": "https://www.cloudflare.com/",
+          "wall_ms": 2344,
+          "nav": {
+            "dns_ms": 0,
+            "tcp_ms": 149.7,
+            "tls_ms": 149.7,
+            "ttfb_ms": 219.6,
+            "dcl_ms": 949.6,
+            "load_ms": 1521.7,
+            "transfer_bytes": 157564,
+            "encoded_body_bytes": 157264
+          },
+          "resources": {
+            "count": 146,
+            "transfer_bytes": 1623082,
+            "slowest": [
+              {
+                "name": "https://ot.www.cloudflare.com/ot/scripttemplates/otSDKStub.js",
+                "ms": 687.6,
+                "type": "script"
+              },
+              {
+                "name": "https://www.cloudflare.com/go9u/",
+                "ms": 682.7,
+                "type": "script"
+              },
+              {
+                "name": "https://www.cloudflare.com/icons.svg",
+                "ms": 523.6,
+                "type": "link"
+              }
+            ]
+          },
+          "title": "Cloudflare: Build for the agent era",
+          "final_url": "https://www.cloudflare.com/",
+          "error": null
+        },
+        {
+          "url": "https://github.com/",
+          "wall_ms": 4079,
+          "nav": {
+            "dns_ms": 0,
+            "tcp_ms": 713.6,
+            "tls_ms": 713.6,
+            "ttfb_ms": 1120,
+            "dcl_ms": 2675.1,
+            "load_ms": 3266.1,
+            "transfer_bytes": 93733,
+            "encoded_body_bytes": 93433
+          },
+          "resources": {
+            "count": 103,
+            "transfer_bytes": 2758285,
+            "slowest": [
+              {
+                "name": "https://github.githubassets.com/assets/tile-gradient-2-bd0a28f700770812.webp",
+                "ms": 1496.9,
+                "type": "css"
+              },
+              {
+                "name": "https://github.githubassets.com/assets/tile-gradient-1-67516fb57f624345.webp",
+                "ms": 1496.8,
+                "type": "css"
+              },
+              {
+                "name": "https://github.githubassets.com/assets/tile-gradient-2-032af4e10b4f5dad.webp",
+                "ms": 1456.3,
+                "type": "css"
+              }
+            ]
+          },
+          "title": "GitHub · Change is constant. GitHub keeps you ahead. · GitHub · GitHub",
+          "final_url": "https://github.com/",
+          "error": null
+        },
+        {
+          "url": "https://www.google.com/",
+          "wall_ms": 1763,
+          "nav": {
+            "dns_ms": 0,
+            "tcp_ms": 0,
+            "tls_ms": 0,
+            "ttfb_ms": 175.6,
+            "dcl_ms": 753.4,
+            "load_ms": 944.1,
+            "transfer_bytes": 63322,
+            "encoded_body_bytes": 63022
+          },
+          "resources": {
+            "count": 29,
+            "transfer_bytes": 728503,
+            "slowest": [
+              {
+                "name": "https://www.gstatic.com/og/_/js/k=og.asy.en_US.GGP6UZC4ddk.2019.O/rt=j/m=_ac,_awd,ada,lldp,qads,abld/exm=/d=1/ed=1/rs=AA2YrTtPskPCWZKKiSHFXlT8Gky88YE66w",
+                "ms": 601.8,
+                "type": "script"
+              },
+              {
+                "name": "https://ogads-pa.clients6.google.com/$rpc/google.internal.onegoogle.asyncdata.v1.AsyncDataService/GetAsyncData",
+                "ms": 554.7,
+                "type": "xmlhttprequest"
+              },
+              {
+                "name": "https://www.google.com/xjs/_/js/k=xjs.hd.zh.m_EC-Akx008.2023.O/am=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYAAgAAAAgAAAAAAAAAAAAAABAABAAAgAAAAAAAAAAAAAAAAAAAAAACBIAABoAAAAAAAAAAAAAAAAABCAAAEAAAAAAAAADAAABIAAUAAAgEAAAAAAAAAAAAAAAAAAAIICBAACCAAAAAACAfwAAAAoAAAAAAAAAAACACAAAAAAAAADAAgAAABAEAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAAAoAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAEAAAAAoAAAgAABAAAAAAAAAAEAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAgABAAAAAAA4AACAAAAAAByAwAMMKTgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABFAAeyEVBIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACD1lMQ/d=1/ed=1/dg=4/rs=ACT90oEbR1LwLXH3tCNWfNvrtxy04-Legg/ee=ALeJib:B8gLwd;AfeaP:TkrAjf;BMxAGc:E5bFse;BgS6mb:fidj5d;BjwMce:cXX2Wb;BuJtU:v6yjN;CIZTGb:Kqhykb;CxXAWb:YyRLvc;D0uLQb:UrRsXe;DQEued:Fevhcf;Dkk6ge:JZmW9e;DpcR3d:zL72xf;ESrPQc:mNTJvc;EVNhjf:pw70Gc;EjXHpb:pSHqh;EmZ2Bf:zr1jrb;EnlcNd:WeHg4;F54IAe:ZgsFh;F9mqte:UoRcbe;FSxmUe:fiZR8b;Fkukfc:i8H2c;Fmv9Nc:O1Tzwc;G0KhTb:LIaoZ;GleZL:J1A7Od;GnNHlb:HMNelc;HtPxrd:Gx8jAb;ImvEf:IBTA4e;IsdWVc:qzxzOb;JXJSm:ii1RGf;JXS8fb:Qj0suc;JqSq7d:y9ePhe;JsbNhc:Xd8iUd;K08hxe:zmbGlf;K5nYTd:ZDZcre;KA3P2:C3JnCe;KDb6nb:fE9n2;KOxcK:OZqGte;KQzWid:ZMKkN;KdIHef:BWtNj;KpRAue:Tia57b;LBgRLc:SdcwHb,XVMNvd;LBn8Cf:bJ9L0c;LEikZe:byfTOb,lsjVmc;LXA8b:q7OdKd;LsNahb:ucGLNb;MNkAde:KMCd1d;NJ1rfe:qTnoBf;NPKaK:SdcwHb;NSEoX:lazG7b;NjIwef:YVgi7d;Np8Qkd:Dpx6qc;Nyt6ic:jn2sGd;O53Aqe:sQbkGd;OIfWUb:qfOYcd;OiqE2c:TFpEK;OoK5v:Sp69O;OohIYe:mpEAQb;Pjplud:PoEs9b;PpTLXd:pJYjx;Q1Ow7b:x5CSu;Q7iJ9c:bVLZ3d;QE20Be:gIltO;QFOGlf:PQ2Aoe;QGR0gd:Mlhmy;QYLF2b:pAQYUd;Qk7yid:BbYS0d;Qw8Feb:jpavUe;R4IIIb:QWfeKf;R9Ulx:CR7Ufe;RCF5Sd:X1kBmd;RZKicf:PQXVv;Raf5me:mgvFMc;SFghJd:YRZpK;SNUn3:ZwDk9d,xD8Kp;SNk4Je:wWMhg;ScI3Yc:e7Hzgb,e7Hzgb;Snahre:mGCtob;SzQQ3e:dNhofb;TIUVQd:lWTJwd;TroZ1d:vVVzjb;U96pRd:FsR04;UDrY1c:N0F29d,W50NVd,eps46d,wciyUe;UVmjEd:EesRsb;UVzb9c:IvPZ6d;UYRIEb:HzTAQc;UyG7Kb:wQd0G;V2HTTe:RolTY;VGRfx:VFqbr;VMuEm:pL7sBc;VOcgDe:YquhTb;VZN6W:CniFLb;VhA7bd:vAmQFf;VsAqSb:PGf2Re;W9QSQe:ynCWwc;WDGyFe:jcVOxd;WXtNeb:QU9BMd;Wfmdue:g3MJlb;Wl55ib:vgbiKb;Y3c5sd:FGbfLe;YIZmRd:A1yn5d;YV5bee:IvPZ6d;YnHUBf:sNsSob;ZRVCSd:E9TASe;ZSH6tc:QAvyLe;ZlOOMb:P0I0Ec;a56pNe:JEfCwb;aAJE9c:WHW6Ef;aCJ9tf:qKftvc;aVZq3e:EMeVIb;aZ61od:arTwJ;aci7y:Z5Tr6c;bUIkwb:WMwEHe;cEt90b:ws9Tlc;cFTWae:gT8qnd;cwf9re:kITigd;dIoSBb:ZgGg9b;dLlj2:Qqt3Gf;dXdZV:a7QTqd;dowIGb:ebZ3mb,ebZ3mb;dtl0hd:lLQWFe;eBAeSb:Ck63tb;eBZ5Nd:audvde;eHDfl:ofjVkb;eJKchc:ATg1be;eO3lse:UefOmb;g8nkx:U4MzKc;gaub4:TN6bMe;gbfHR:qZtzib;gtVSi:ekUOYd;h3MYod:ws9Tlc;hK67qb:QWEO5b;hVic1b:Kqhykb;heHB1:sFczq;hjRo6e:F62sG;hlqGX:FWz1ic;hsLsYc:Vl118;hwoVHd:zw4U8c;iFQyKf:QIhFr;jJj2G:kF2o2b;k1O0rf:pnOULd;kbAm9d:MkHyGd;lOO0Vd:OTA3Ae;liAz7d:kF2o2b;ltMp8e:DrRGae;lzHewf:xbKaAb;mMVOGb:qDM7K;mWzs9c:fz5ukf;mtKMCc:ZG5Tfe;nBZnZe:CvErjb;nE6OJf:Fi4rsc;nEBWNb:MxKX9d;nJw4Gd:dPFZH;nrDcw:SuEoDe;oGtAuc:sOXFj;oUlnpc:RagDlc;oiBhre:OuMkRd;okUaUd:wItadb;osNlFe:eRJvTc;pKJiXd:VCenhc;pNsl2d:j9Yuyc;pXdRYb:JKoKVe;pj82le:ww04Df;qGV2uc:HHi04c;qQEoOc:KUM7Z,d7YSfd;qZx2Fc:j0xrE;qaS3gd:yiLg6e;qafBPd:sgY6Zb;qavrXe:I0C9u;qddgKe:d7YSfd,x4FYXe;rdexKf:FEkKD;rmWaj:PMS6Sd;ropkZ:hjoqoe;sTsDMc:H8cOfd,JksfDf,VF9yLb,xkjGve;sZmdvc:rdGEfc;tH4IIe:Ymry6;teSRSb:BMLai;trZL0b:qY8PFe;uJfyCe:WJ5gBc;uuQkY:u2V3ud;vEYCNb:FaqsVd;vRlMvf:Iw9Xo;vfVwPd:lcrkwe;w3bZCb:ZPGaIb;w9w86d:XwhUEb,dt4g2b,gKD90c,lWVZVe;wFpbG:JbGbBc;wQlYve:aLUfP;wR5FRb:O1Gjze,TtcOte;wV5Pjc:L8KGxe;wxAT5b:tHKmqf;x9N9ie:KH4Qof;xBbsrc:NEW1Qc;xpaRob:AVqZ9b;yiL5Ab:MT0ZBd;ysNiMc:CpIBjd;yxTchf:KUM7Z;z97YGf:oug9te;zaIgPb:Sl0pxd;zuONtb:OLsHQe/m=cdos,cr,hsm,jsa,mb4ZUb,cEt90b,SNUn3,qddgKe,sTsDMc,dtl0hd,eHDfl,YV5bee,d,csi?cb=121509378",
+                "ms": 470.6,
+                "type": "script"
+              }
+            ]
+          },
+          "title": "Google",
+          "final_url": "https://www.google.com/",
+          "error": null
+        },
+        {
+          "url": "https://www.apple.com/",
+          "wall_ms": 1774,
+          "nav": {
+            "dns_ms": 0,
+            "tcp_ms": 36,
+            "tls_ms": 35.4,
+            "ttfb_ms": 45.6,
+            "dcl_ms": 606.5,
+            "load_ms": 963.4,
+            "transfer_bytes": 43787,
+            "encoded_body_bytes": 43487
+          },
+          "resources": {
+            "count": 45,
+            "transfer_bytes": 1664438,
+            "slowest": [
+              {
+                "name": "https://www.apple.com/v/homepage/images/logos/apple-watch-series-12/a/hero_logo_apple_watch_series_12__eze8r897c5me_large.png",
+                "ms": 620.8,
+                "type": "img"
+              },
+              {
+                "name": "https://www.apple.com/v/homepage/images/logos/apple-homeview/a/hero_logo_apple_homeview__supys4dqs92y_large.png",
+                "ms": 576.8,
+                "type": "img"
+              },
+              {
+                "name": "https://securemetrics.apple.com/b/ss/applestoreww/1/JS-2.23.0/s98608682807403?AQB=1&ndh=1&pf=1&t=27%2F11%2F2026%201%3A5%3A6%200%20-480&fid=5296E42BB125B068-0C3C901F96C4C62D&ce=UTF-8&cdp=2&cl=1800&pageName=apple%20-%20index%2Ftab%20%28us%29&g=https%3A%2F%2Fwww.apple.com%2F&cc=USD&ch=www.us.homepage&server=ac-2.31.0&h1=www.us.homepage&v3=aos%3A%20us&l3=D%3Das_tex&c4=D%3Dg&v4=D%3DpageName&v14=en-us&c20=aos%3A%20us&v54=D%3Dg&v97=s.t-p&s=800x600&c=24&j=1.6&v=N&k=Y&bw=1350&bh=805&AQE=1",
+                "ms": 569,
+                "type": "img"
+              }
+            ]
+          },
+          "title": "Apple",
+          "final_url": "https://www.apple.com/",
+          "error": null
+        }
+      ]
+    },
+    "home_nrpt_active": {
+      "chrome": "Chrome (Windows)",
+      "generated_at": "2026-12-26T17:22:01.387Z",
+      "results": [
+        {
+          "url": "https://www.baidu.com/",
+          "wall_ms": 1902,
+          "nav": {
+            "dns_ms": 0,
+            "tcp_ms": 83.1,
+            "tls_ms": 81.6,
+            "ttfb_ms": 200,
+            "dcl_ms": 871.3,
+            "load_ms": 1077.2,
+            "transfer_bytes": 136169,
+            "encoded_body_bytes": 135869
+          },
+          "resources": {
+            "count": 67,
+            "transfer_bytes": 1137080,
+            "slowest": [
+              {
+                "name": "https://hectorstatic.baidu.com/cd37ed75a9387c5b.js",
+                "ms": 454.7,
+                "type": "script"
+              },
+              {
+                "name": "https://ms.bdstatic.com/se/pcindex/assets/chunks/index-core-8Cy9OQ0u.js",
+                "ms": 424.8,
+                "type": "other"
+              },
+              {
+                "name": "https://ms.bdstatic.com/se/pcindex/assets/chunks/rolldown-runtime-DkFHn9Ib.js",
+                "ms": 424.5,
+                "type": "other"
+              }
+            ]
+          },
+          "title": "百度一下，你就知道",
+          "final_url": "https://www.baidu.com/",
+          "error": null
+        },
+        {
+          "url": "https://www.taobao.com/",
+          "wall_ms": 3563,
+          "nav": {
+            "dns_ms": 0,
+            "tcp_ms": 77.8,
+            "tls_ms": 76.3,
+            "ttfb_ms": 98.2,
+            "dcl_ms": 986.4,
+            "load_ms": 2750.8,
+            "transfer_bytes": 22626,
+            "encoded_body_bytes": 22326
+          },
+          "resources": {
+            "count": 250,
+            "transfer_bytes": 3604724,
+            "slowest": [
+              {
+                "name": "https://img.alicdn.com/imgextra/i1/O1CN01S3nzFq1VpZE2DjLOU_!!6000000002702-1-tps-480-144.gif",
+                "ms": 502,
+                "type": "img"
+              },
+              {
+                "name": "https://pc-growht-rta.taobao.com/rta/360redirect",
+                "ms": 464.4,
+                "type": "img"
+              },
+              {
+                "name": "https://o.alicdn.com/tbpc/securitySDK/securitySDK.umd.js",
+                "ms": 434.7,
+                "type": "script"
+              }
+            ]
+          },
+          "title": "淘宝",
+          "final_url": "https://www.taobao.com/",
+          "error": null
+        },
+        {
+          "url": "https://www.cloudflare.com/",
+          "wall_ms": 5026,
+          "nav": {
+            "dns_ms": 0,
+            "tcp_ms": 147,
+            "tls_ms": 147,
+            "ttfb_ms": 213.7,
+            "dcl_ms": 1291,
+            "load_ms": 4208.2,
+            "transfer_bytes": 157430,
+            "encoded_body_bytes": 157130
+          },
+          "resources": {
+            "count": 182,
+            "transfer_bytes": 2166334,
+            "slowest": [
+              {
+                "name": "https://s.company-target.com/s/sync?exc=lr",
+                "ms": 1580.7,
+                "type": "iframe"
+              },
+              {
+                "name": "https://id.rlcdn.com/464526.gif",
+                "ms": 1164.1,
+                "type": "img"
+              },
+              {
+                "name": "https://www.cloudflare.com/go9u/",
+                "ms": 1019.2,
+                "type": "script"
+              }
+            ]
+          },
+          "title": "Cloudflare: Build for the agent era",
+          "final_url": "https://www.cloudflare.com/",
+          "error": null
+        },
+        {
+          "url": "https://github.com/",
+          "wall_ms": 4299,
+          "nav": {
+            "dns_ms": 0,
+            "tcp_ms": 202.7,
+            "tls_ms": 202.7,
+            "ttfb_ms": 376.5,
+            "dcl_ms": 3400.4,
+            "load_ms": 3408.5,
+            "transfer_bytes": 93759,
+            "encoded_body_bytes": 93459
+          },
+          "resources": {
+            "count": 103,
+            "transfer_bytes": 2807920,
+            "slowest": [
+              {
+                "name": "https://github.githubassets.com/assets/chunk-lazy-react-partial-keyboard-shortcuts-dialog-952c6fdaae9593e8.js",
+                "ms": 2696.4,
+                "type": "script"
+              },
+              {
+                "name": "https://github.githubassets.com/assets/chunk-lazy-react-partial-marketing-global-banner-a34f97abbb960e6d.js",
+                "ms": 2696.1,
+                "type": "other"
+              },
+              {
+                "name": "https://github.githubassets.com/assets/chunk-lazy-react-partial-app-install-banner-partial-1497a88c790787af.js",
+                "ms": 2696.1,
+                "type": "other"
+              }
+            ]
+          },
+          "title": "GitHub · Change is constant. GitHub keeps you ahead. · GitHub · GitHub",
+          "final_url": "https://github.com/",
+          "error": null
+        },
+        {
+          "url": "https://www.google.com/",
+          "wall_ms": 1705,
+          "nav": {
+            "dns_ms": 0,
+            "tcp_ms": 0,
+            "tls_ms": 0,
+            "ttfb_ms": 192.9,
+            "dcl_ms": 727.7,
+            "load_ms": 881.7,
+            "transfer_bytes": 63083,
+            "encoded_body_bytes": 62783
+          },
+          "resources": {
+            "count": 29,
+            "transfer_bytes": 728504,
+            "slowest": [
+              {
+                "name": "https://ogads-pa.clients6.google.com/$rpc/google.internal.onegoogle.asyncdata.v1.AsyncDataService/GetAsyncData",
+                "ms": 613.1,
+                "type": "xmlhttprequest"
+              },
+              {
+                "name": "https://www.gstatic.com/og/_/js/k=og.asy.en_US.GGP6UZC4ddk.2019.O/rt=j/m=_ac,_awd,ada,lldp,qads,abld/exm=/d=1/ed=1/rs=AA2YrTtPskPCWZKKiSHFXlT8Gky88YE66w",
+                "ms": 490.9,
+                "type": "script"
+              },
+              {
+                "name": "https://www.gstatic.com/og/_/ss/k=og.asy.EZAXaiNnlKA.L.W.O/m=ll_tdm,adcgm3,ll_fw,abld/excm=/d=1/ed=1/ct=zgms/rs=AA2YrTus7jqir2JdrqMaVIS596_p0A5SrQ",
+                "ms": 462.5,
+                "type": "link"
+              }
+            ]
+          },
+          "title": "Google",
+          "final_url": "https://www.google.com/",
+          "error": null
+        },
+        {
+          "url": "https://www.apple.com/",
+          "wall_ms": 7632,
+          "nav": {
+            "dns_ms": 0,
+            "tcp_ms": 1021.5,
+            "tls_ms": 1021.5,
+            "ttfb_ms": 1361.1,
+            "dcl_ms": 6449.8,
+            "load_ms": 6812.1,
+            "transfer_bytes": 43602,
+            "encoded_body_bytes": 43302
+          },
+          "resources": {
+            "count": 42,
+            "transfer_bytes": 1329598,
+            "slowest": [
+              {
+                "name": "https://www.apple.com/ac/localeswitcher/4/en_US/scripts/localeswitcher.built.js",
+                "ms": 4242.3,
+                "type": "script"
+              },
+              {
+                "name": "https://www.apple.com/metrics/data-relay/1.2.0/scripts/data-relay.js",
+                "ms": 3644.5,
+                "type": "script"
+              },
+              {
+                "name": "https://www.apple.com/wss/fonts/SF-Pro-Display/v3/sf-pro-display_semibold.woff2",
+                "ms": 3053.9,
+                "type": "css"
+              }
+            ]
+          },
+          "title": "Apple",
+          "final_url": "https://www.apple.com/",
+          "error": null
+        }
+      ]
+    }
+  }
+}

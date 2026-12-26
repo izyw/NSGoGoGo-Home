@@ -1440,7 +1440,7 @@ const I18N = {
     exp_running:"体检中…",
     exp_copy:"复制报告",
     exp_copy_ok:"体验体检报告已复制",
-    exp_help:"DNS 走当前真实分流但不读缓存；TCP / TLS / 首字节从运行 NSGoGoGo Home 的设备直连测试（不走代理），需要客户端代理才能访问的国外站点可能显示连接失败，这属于正常结果。",
+    exp_help:"DNS 走当前真实分流但不读缓存；TCP / TLS / 首字节从运行 NSGoGoGo Home 的设备直连测试（不走代理），需要客户端代理才能访问的国外站点可能显示连接失败，这属于正常结果。Windows 上如代理软件开启了「系统代理」，浏览器经代理访问的域名由代理解析 DNS，不经过 Home；Home 的加速主要作用于直连站点、其他应用和缓存。",
     exp_loading:"正在检查站点，约需 3–10 秒…",
     exp_failed:"体验体检失败",
     exp_too_many:"最多一次体检 12 个站点",
@@ -1751,7 +1751,7 @@ const I18N = {
     exp_running:"Checking…",
     exp_copy:"Copy report",
     exp_copy_ok:"Experience report copied",
-    exp_help:"DNS uses the real routing rules without reading cache. TCP / TLS / TTFB probes go directly from the NSGoGoGo Home host without proxy; foreign sites that require a client proxy may show connection failures, which is expected.",
+    exp_help:"DNS uses the real routing rules without reading cache. TCP / TLS / TTFB probes go directly from the NSGoGoGo Home host without proxy; foreign sites that require a client proxy may show connection failures, which is expected. On Windows, when a proxy app enables the system proxy, domains opened through that proxy are resolved by the proxy, not by Home; Home speeds up direct sites, other apps and cached answers.",
     exp_loading:"Checking sites, about 3–10 seconds…",
     exp_failed:"Experience check failed",
     exp_too_many:"At most 12 sites per check",
@@ -1966,6 +1966,9 @@ const state = {
   system: null,
   queries: null,
   upstreamsData: null,
+  gatewayInfo: null,
+  gatewayLoaded: false,
+  quickChoices: [],
   updateStatus: null,
   updatePlatform: null,
   updateLoaded: false,
@@ -2515,6 +2518,16 @@ async function loadUpstreams(silent) {
   const data = await api("/api/upstreams");
   state.upstreamsData = data;
   if (!state.modalOpen) renderUpstreams();
+  if (!state.gatewayLoaded) loadSystemGateway();
+}
+async function loadSystemGateway() {
+  state.gatewayLoaded = true;
+  try {
+    const info = await api("/api/system/gateway");
+    const gw = info && typeof info.gateway === "string" ? info.gateway.trim() : "";
+    state.gatewayInfo = /^(\d{1,3}\.){3}\d{1,3}$/.test(gw) && gw !== "0.0.0.0" ? gw : "";
+  } catch (_) { state.gatewayInfo = ""; }
+  if (state.upstreamsData && !state.modalOpen) renderUpstreams();
 }
 function renderUpstreams() {
   const data = state.upstreamsData; if (!data) return;
@@ -2538,7 +2551,14 @@ const QUICK_UPSTREAMS = [
 function renderUpstreamQuickAdd() {
   const box = $("#upQuickChips"); if (!box) return;
   const existing = (state.upstreamsData && state.upstreamsData.upstreams) || [];
-  box.innerHTML = QUICK_UPSTREAMS.map((p, i) => {
+  const choices = [];
+  if (state.gatewayInfo) {
+    choices.push({ group: "domestic", protocol: "udp", address: state.gatewayInfo + ":53", bootstrap: "",
+      label: "本地网关 UDP · " + state.gatewayInfo + "（国内最快）", en: "Local gateway UDP · " + state.gatewayInfo + " (fastest domestic)", gateway: true });
+  }
+  choices.push(...QUICK_UPSTREAMS);
+  state.quickChoices = choices;
+  box.innerHTML = choices.map((p, i) => {
     const has = existing.some(u => u.group === p.group && u.address === p.address);
     const label = state.lang === "en" ? p.en : p.label;
     return '<button type="button" class="chip" data-quick-up="' + i + '"' + (has ? ' style="opacity:.55"' : '') + '>' +
@@ -2546,7 +2566,7 @@ function renderUpstreamQuickAdd() {
   }).join("");
 }
 async function quickAddUpstream(index) {
-  const p = QUICK_UPSTREAMS[index]; if (!p) return;
+  const p = (state.quickChoices && state.quickChoices[index]) || QUICK_UPSTREAMS[index]; if (!p) return;
   const existing = (state.upstreamsData && state.upstreamsData.upstreams) || [];
   if (existing.some(u => u.group === p.group && u.address === p.address)) { toast(t("up_quick_exists"), "info"); return; }
   try {

@@ -8,14 +8,14 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MITNC--1.0%20(No%20Claude)-red.svg" alt="License: MITNC-1.0"></a>
   <img src="https://img.shields.io/badge/Rust-1.88%2B-orange.svg" alt="Rust 1.88+">
   <img src="https://img.shields.io/badge/platform-Linux%20%7C%20OpenWrt%20%7C%20Windows-lightgrey.svg" alt="Linux / OpenWrt / Windows">
-  <img src="https://img.shields.io/badge/tests-134%20passed-brightgreen.svg" alt="134 tests passed">
+  <img src="https://img.shields.io/badge/tests-138%20passed-brightgreen.svg" alt="138 tests passed">
 </p>
 
 面向家庭与小型局域网的 DNS 转发网关：局域网设备把 DNS 指向本机（UDP/TCP 53），
 本机按国内 / 国外域名分流，默认通过 **DoH / DoH3 / DoT / DoQ** 加密转发，也支持显式添加 **UDP / TCP** 明文上游（国内运营商 DNS 直连最快），
 并提供带账号登录、中英文切换、查询统计、查询日志和自动更新的可视化管理面板。
 
-- 版本：0.4.0
+- 版本：0.4.1
 - 可执行文件：`NSGoGoGo-Home`
 - 配置文件：`/etc/nsgogogo-home/config.toml`
 - 数据目录：`/var/lib/nsgogogo-home`
@@ -61,11 +61,11 @@ NSGoGoGo Home 运行在局域网里的一台常开设备（软路由、NAS、树
 | --- | --- |
 | 局域网 DNS 入口 | UDP + TCP 监听（默认 `0.0.0.0:53`，可配），普通 DNS 请求直接进入转发处理器；不提供递归查询；支持方法二直连模式（直接监听局域网 53） |
 | 上游协议 | DoH / DoH3 / DoT / DoQ 加密上游 + **UDP / TCP 明文上游**（填 `IP:端口`，UDP 收到 TC 自动回退 TCP）；每组可配置多个上游，组内并发竞选（`fastest` / `balanced` / `prefer_positive` / `consensus` 响应语义选择，默认 `balanced`）、EWMA 健康分、失败降权、熔断、跨组回退与自适应 hedge |
-| 每个上游独立代理 | DoH 上游支持 `proxy`（`socks5h://` / `socks5://` / `http://` / `https://`，如 `socks5h://127.0.0.1:1070`）；代理失败不回退直连；UDP/TCP/DoT/DoQ 走直连 |
+| 每个上游独立代理 | DoH 上游支持 `proxy`（`socks5h://` / `socks5://` / `http://` / `https://`，如 `socks5h://127.0.0.1:1070`）；代理失败不回退直连；UDP/TCP/DoT/DoQ 走直连。0.4.1 起国内单组 DoH 在 `proxy` 留空时**真正直连**（不再读取 Windows 系统代理）；`proxy = "direct"` / `"system"` 可显式指定；详见 [`docs/experience-check.md`](docs/experience-check.md) |
 | 本地域名条件转发 | `[local_forward]`：`enabled=true` 时把 `zones` 后缀（默认 `.lan`、`home.arpa`、`local`、私网反向 PTR）转发到本机 `address`（如 `127.0.0.1:53` dnsmasq）；不写入缓存，公网域名路径不变 |
 | 国内外分流 | 二进制内嵌约 10.7 万条国内域名后缀表（开箱即用）；也支持外部规则文件 + `router_overrides` 强制指定；国内 → `domestic` 组，其余 → `foreign` 组 |
 | 国内规则更新 | 「更新」页显示当前规则数量与来源；规则来源下拉可选官方仓库、dnsmasq-china-list（社区高频更新）、Loyalsoldier 每日构建（china-list）或自定义 URL，点「更新规则」下载校验后写回配置并热重载；也支持每行一个域名、dnsmasq `server=/…` 与 `domain:…` 文本格式 |
-| 上游管理 | 面板自由增删改国内/国外上游：协议（DoH/DoH3/DoT/DoQ/UDP/TCP）、地址、引导 IP（可自动解析一次；UDP/TCP 不需要）、ECS 开关、DoH 独立代理、常用预设、在线测试连接；原子写入并热重载 |
+| 上游管理 | 面板自由增删改国内/国外上游：协议（DoH/DoH3/DoT/DoQ/UDP/TCP）、地址、引导 IP（可自动解析一次；UDP/TCP 不需要）、ECS 开关、DoH 独立代理、常用预设、在线测试连接；原子写入并热重载。0.4.1 起「一键添加推荐上游」自动检测本机默认网关并显示「本地网关 UDP · IP（国内最快）」快捷预设（Windows/Linux），点击即可加到国内组；实测冷解析 5.7–8.4 ms、缓存命中 0.3 ms，数据见 [`docs/experience-check.md`](docs/experience-check.md) |
 | 缓存 | 内存缓存（默认 100,000 条 / 64 MB），TTL 与负缓存；**乐观缓存（0.3.0 起，手动开关，默认关闭，对齐 AdGuard Home）**：可在「设置 → DNS 缓存 / 乐观缓存」开启；开启后新鲜 TTL 过期仍默认保留 **12 小时**（`stale_secs=43200`），命中立即回旧值（TTL 10 秒）并后台刷新，后台刷新同键 5 秒去重；可选 `verify`/`failure`；TTL 尾段预取、失败短缓存；**0.3.1 起面板显示缓存条目/内存占用并可一键清空缓存**；快照持久化保存乐观窗口内的过期条目（重启后仍可秒回，旧 C02 快照兼容）；0.1.7 起 A/AAAA 命中走 **wire 模板快路径**；0.1.8 起 UDP 为 **共享阻塞 socket + OS 线程 + recvmmsg/sendmmsg 批 16**；0.1.9 起 TCP 为 **阻塞连接线程 + BufReader + TCP_NODELAY**；**0.2.0 起缓存 wire-only 存储** |
 | 高级 DNS 诊断 | 「设置 → 高级 DNS 诊断工具箱」：A/AAAA/HTTPS/TXT/MX/CNAME/SVCB/NS/SOA/SRV/CAA/PTR（PTR 可直接填 IP）；「按当前分流（不读缓存）」、用 Tokio `JoinSet` **并发对比路由分组的全部上游**、或指定单个上游；对比/指定模式走只读诊断通道，不改变上游健康统计、不读不写缓存、不写查询日志；逐上游显示 RCODE/耗时/最快标记/应答，可复制结果；API `POST /api/dns/diagnose` 返回 JSON；详见 [`docs/diagnostics-and-cache.md`](docs/diagnostics-and-cache.md) |
 | 缓存条目管理 | 0.3.5 起「设置 → 缓存条目管理」支持按域名搜索、记录类型筛选、分页加载；显示 TTL/已存时间/命中次数/近似大小/ECS/View/负缓存/乐观过期状态；可**按精确缓存键删除单条**（同时清失败短缓存），下一次查询重新回源；列表不逐条解码 wire，服务端一次遍历筛选排序 |

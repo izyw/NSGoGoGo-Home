@@ -141,7 +141,10 @@ impl UpstreamPool {
     ) -> Result<Self> {
         let mut upstreams = HashMap::new();
         for cfg in configs {
-            let up = Arc::new(Upstream::with_performance(cfg, performance)?);
+            // 国内分组（且不在国外分组）的 DoH 上游留空代理时始终直连，避免 Windows 系统代理把国内 DoH 也带进代理链路。
+            let domestic_only = groups.domestic.iter().any(|name| name == &cfg.name)
+                && !groups.foreign.iter().any(|name| name == &cfg.name);
+            let up = Arc::new(Upstream::with_performance_policy(cfg, performance, domestic_only)?);
             upstreams.insert(cfg.name.clone(), up);
         }
         let mut group_map = HashMap::new();
@@ -570,6 +573,31 @@ fn build_group(
     Ok(out)
 }
 
+enum ProxyPolicy<'a> {
+    Direct,
+    System,
+    Explicit(&'a str),
+}
+
+/// 决定 DoH 客户端如何处理系统代理。空值：国内单组上游直连，其它保持系统代理（兼容旧行为）；
+/// `direct`/`none` 强制直连；`system` 跟随系统代理；其它按显式代理 URL 处理。
+fn proxy_policy<'a>(proxy: Option<&'a str>, direct_default: bool) -> ProxyPolicy<'a> {
+    let Some(proxy) = proxy.map(str::trim).filter(|value| !value.is_empty()) else {
+        return if direct_default {
+            ProxyPolicy::Direct
+        } else {
+            ProxyPolicy::System
+        };
+    };
+    if proxy.eq_ignore_ascii_case("direct") || proxy.eq_ignore_ascii_case("none") {
+        ProxyPolicy::Direct
+    } else if proxy.eq_ignore_ascii_case("system") {
+        ProxyPolicy::System
+    } else {
+        ProxyPolicy::Explicit(proxy)
+    }
+}
+
 impl Upstream {
     #[cfg(test)]
     pub fn new(cfg: &UpstreamConfig) -> Result<Self> {
@@ -577,6 +605,15 @@ impl Upstream {
     }
 
     pub fn with_performance(cfg: &UpstreamConfig, performance: &PerformanceConfig) -> Result<Self> {
+        Self::with_performance_policy(cfg, performance, false)
+    }
+
+    /// `direct_default`：未填写代理时是否默认直连（true 时调用 `.no_proxy()`，忽略系统代理）。
+    pub(crate) fn with_performance_policy(
+        cfg: &UpstreamConfig,
+        performance: &PerformanceConfig,
+        direct_default: bool,
+    ) -> Result<Self> {
         if cfg.protocol != "doh"
             && cfg
                 .proxy
@@ -639,16 +676,20 @@ impl Upstream {
                     .http2_keep_alive_interval(keepalive)
                     .http2_keep_alive_timeout(Duration::from_secs(10))
                     .http2_keep_alive_while_idle(true);
-                if let Some(proxy) = cfg
-                    .proxy
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|p| !p.is_empty())
-                {
-                    let proxy_url = reqwest::Proxy::all(proxy)
-                        .with_context(|| format!("上游 {} 代理地址无效", cfg.name))?;
-                    // 显式代理时关闭自动系统代理，确保只走用户指定的代理，不会回退直连/系统代理。
-                    builder = builder.no_proxy().proxy(proxy_url);
+                match proxy_policy(cfg.proxy.as_deref(), direct_default) {
+                    ProxyPolicy::Direct => {
+                        // 直连：明确关闭 reqwest 的系统/环境代理读取。
+                        builder = builder.no_proxy();
+                    }
+                    ProxyPolicy::System => {
+                        // 跟随系统代理：保持 reqwest 默认行为。
+                    }
+                    ProxyPolicy::Explicit(proxy) => {
+                        let proxy_url = reqwest::Proxy::all(proxy)
+                            .with_context(|| format!("上游 {} 代理地址无效", cfg.name))?;
+                        // 显式代理时关闭自动系统代理，确保只走用户指定的代理，不会回退直连/系统代理。
+                        builder = builder.no_proxy().proxy(proxy_url);
+                    }
                 }
                 let client = builder
                     .build()
@@ -1548,6 +1589,19 @@ mod tests {
         assert!(fast.selection_rank() < slow.selection_rank());
         assert!(slow.stat().health_score < 0.99);
         assert!(slow.stat().consecutive_failures >= 1);
+    }
+
+    #[test]
+    fn proxy_policy_domestic_defaults_direct_and_overrides_work() {
+        assert!(matches!(proxy_policy(None, true), ProxyPolicy::Direct));
+        assert!(matches!(proxy_policy(Some("  "), true), ProxyPolicy::Direct));
+        assert!(matches!(proxy_policy(None, false), ProxyPolicy::System));
+        assert!(matches!(proxy_policy(Some("direct"), false), ProxyPolicy::Direct));
+        assert!(matches!(proxy_policy(Some("SYSTEM"), true), ProxyPolicy::System));
+        assert!(matches!(
+            proxy_policy(Some("socks5h://127.0.0.1:10808"), true),
+            ProxyPolicy::Explicit("socks5h://127.0.0.1:10808")
+        ));
     }
 
     #[test]

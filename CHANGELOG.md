@@ -1,3 +1,16 @@
+## 0.4.1 - 2026-12-26
+
+- **修复国内 DoH 被 Windows 系统代理误带入代理链路**：
+  - 上游池按分组区分默认直连策略：仅在国内组（且不在国外组）的 DoH 上游、`proxy` 留空时调用 `.no_proxy()` 强制直连，不再自动读取 Windows 系统代理；国外组留空保持原系统代理行为以兼容旧配置。
+  - `proxy` 字段新增显式值 `direct`（强制直连）与 `system`（跟随系统代理），仅 DoH 接受；模板与文档补充说明。面板「不用代理（直连）」在国内上游上的行为与文案从此一致。
+  - **真实 Windows 办公电脑 A/B**：同一台 PC（Wi-Fi → 192.168.1.1 路由器、v2rayN 系统代理 127.0.0.1:10808）上，0.4.0 国内 AliDNS/DNSPod DoH 冷解析中位 59.2 / 34.0 ms（P95 135.5 / 62.2）；0.4.1 修复后同一配置 **20.1 / 16.9 ms（P95 27.4 / 23.4）**，约快 2 倍。原始数据 `docs/benchmarks/office-windows-0.4.1.json`，完整分析见 `docs/experience-check.md`。
+- **面板快捷上游新增「本地网关 UDP · 国内最快」**：
+  - 新增 `GET /api/system/gateway`（Windows 用 `route.exe print -4` 解析默认网关，Linux 解析 `/proc/net/route`；只读本机路由表、不发 DNS 查询、无缓存）；面板进入上游页后在「一键添加推荐上游」首位显示网关 UDP 预设（例如 `192.168.1.1:53`），点击即可添加到国内组，自动去重；响应式显示，非 Windows/Linux 或检测失败时不显示。
+  - **真机实测**：单用本地网关 UDP 做国内上游冷解析 11.1 / 6.4 ms（P95 18.7 / 13.0）；保留默认 AliDNS/DNSPod DoH 再通过一键添加网关 UDP，16 个国内域名冷解析 **8.4 / 5.7 ms（P95 19.4 / 7.0）**，全部成功。缓存命中 0.3 ms（P95 0.9），对比直查路由器 7.7 ms。国外组经 v2rayN 的 DoH 解析 9/9 正确（路由器 DNS 有 5/9 被污染），约 60–75 ms；冷/热数据与浏览器观察均记录在文档。
+- **体验体检帮助文案**：补充「Windows 系统代理开启时，浏览器经代理访问的域名由代理解析、不经过 Home；Home 的加速主要是直连站点、其他应用和缓存」；同时文档记录浏览器直连时国外 DoH 可能把 Apple 等有国内 CDN 的站点解析到海外 IP 的陷阱，明确不把 DNS 正确等同于网页更快。
+- **新增 `scripts/dns-latency-bench.mjs`**：零依赖 Node DNS 延迟对照脚本（`--server=<ip> --type=A <域名...>` 输出 JSON），供真机/回归对照复现；`cargo test --locked` **138 passed**（新增网关路由表解析、代理策略、`direct`/`system` 规范单测），Linux clippy 零警告；验证 `setup`/面板 JS 语法通过。
+- **发布**：版本升至 0.4.1；Linux x86_64/aarch64、Windows x64、OpenWrt x86_64/aarch64/armv7 全部重建，32 个资产与线上清单校验。
+
 # NSGoGoGo Home 更新日志
 
 ## 0.4.0 - 2026-12-26

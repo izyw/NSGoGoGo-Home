@@ -638,6 +638,8 @@ pub struct UpstreamConfig {
     #[serde(default = "default_upstream_timeout_ms")]
     pub timeout_ms: u64,
     /// 可选代理（仅 DoH 支持，例如 socks5h://127.0.0.1:1070 或 http://127.0.0.1:1080）。
+    /// 特殊情况："direct" 强制直连（忽略系统代理）；"system" 跟随系统代理。
+    /// 留空时：仅在国内分组的 DoH 上游强制直连，其余沿用系统代理以兼容旧配置。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proxy: Option<String>,
 }
@@ -653,6 +655,10 @@ pub fn normalize_upstream_proxy(protocol: &str, proxy: &str) -> std::result::Res
     }
     if protocol != "doh" {
         return Err("代理目前仅支持 DoH 上游".to_string());
+    }
+    let lower = text.to_ascii_lowercase();
+    if matches!(lower.as_str(), "direct" | "system") {
+        return Ok(lower);
     }
     let parsed: reqwest::Url = text
         .parse()
@@ -2457,6 +2463,14 @@ mod windows_config_tests {
         let enabled = text.replace("filter_aaaa = false", "filter_aaaa = true");
         let reparsed = Config::parse_str(&enabled, Path::new("."), false).unwrap();
         assert!(reparsed.performance.filter_aaaa);
+    }
+
+    #[test]
+    fn upstream_proxy_accepts_direct_and_system_only_for_doh() {
+        assert_eq!(normalize_upstream_proxy("doh", "direct").unwrap(), "direct");
+        assert_eq!(normalize_upstream_proxy("doh", "SYSTEM").unwrap(), "system");
+        assert!(normalize_upstream_proxy("udp", "direct").is_err());
+        assert!(normalize_upstream_proxy("doh", "socks5h://127.0.0.1:1070").is_ok());
     }
 
     #[test]

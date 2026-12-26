@@ -117,6 +117,8 @@ restart = true
 # 默认使用 DoH；也可改成 protocol = "udp" / "tcp" + host = "223.5.5.5:53"（国内明文上游）。
 # 每个 DoH 上游支持单独代理（仅 DoH 支持；代理失败不会回退直连）：
 # proxy = "socks5h://127.0.0.1:1070"
+# 直连规则：国内分组的 DoH 上游留空 proxy 时始终直连（忽略 Windows 系统代理）；
+# 国外分组留空时保持系统代理兼容行为；也可写 proxy = "direct" 或 proxy = "system" 显式指定。
 name = "alidns"
 protocol = "doh"
 url = "https://dns.alidns.com/dns-query"

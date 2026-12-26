@@ -203,6 +203,8 @@ ecs = true
 timeout_ms = 2500
 # 每个 DoH 上游可单独设置代理（仅 DoH 支持；socks5h 由代理解析域名，socks5/http 也可）：
 # proxy = "socks5h://127.0.0.1:1070"
+# 直连规则：国内分组的 DoH 上游留空 proxy 时始终直连（忽略 Windows 系统代理）；
+# 国外分组留空时保持系统代理兼容行为；也可写 proxy = "direct" 或 proxy = "system" 显式指定。
 
 [[upstreams]]
 name = "google"

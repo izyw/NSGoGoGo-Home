@@ -18,6 +18,7 @@ mod diagnostics;
 mod ecs;
 mod experience;
 mod fastpath;
+mod gateway;
 mod health;
 mod home_dns;
 mod home_panel;
