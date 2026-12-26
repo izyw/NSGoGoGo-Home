@@ -62,6 +62,10 @@ Windows 版的“网页端口/监听地址”由桌面小窗口统一管理（�
   「不会设置代理软件？点这里看分步操作指南」。
 • 上游“引导 IP”留空会自动使用推荐节点；填写的引导 IP 连不通时，测试/保存会自动探测候选
   IP 并修正（测试成功后弹窗里的引导 IP 会自动更新为可用值）。
+• 让其他设备把本机当 DNS：把 Windows 网络设为「专用网络」，并以管理员身份在 PowerShell
+  各执行一次：
+    New-NetFirewallRule -DisplayName "NSGoGoGo Home DNS UDP" -Direction Inbound -Action Allow -Protocol UDP -LocalPort 53 -Profile Private
+    New-NetFirewallRule -DisplayName "NSGoGoGo Home DNS TCP" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 53 -Profile Private
 
 六、数据与日志位置
 -----------------

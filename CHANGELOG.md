@@ -1,5 +1,15 @@
 # NSGoGoGo Home 更新日志
 
+## 0.3.4 - 2026-12-26
+
+- **按实际插件源码逐项校正代理操作指南（修正 0.3.3 的界面路径/按钮错误）**：
+  - Passwall（核对 `openwrt-passwall` 26.12 源码/中文翻译）：节点在「节点列表」；主开关/代理节点/「节点 Socks 监听端口」在「基本设置 → 主要」；「代理模式」和「路由器本机代理」在「基本设置 → 模式」，选项精确为「中国列表以外（大陆白名单，推荐）」；「DNS 重定向」在「基本设置 → DNS」且默认/要求保持勾选；各页需点「保存并应用」；SSH `apply-direct` 后可选把「直连 DNS / 远程 DNS」设为 `路由器局域网IP:53`。
+  - OpenClash（核对 26.x 源码/中文翻译）：切换到 `Redir-Host（兼容）模式`（Fake-IP 页面底部有「切换页面到 Redir-Host 模式」）；「流量控制 → 实验性：绕过指定区域 IP → 绕过中国大陆」；「DNS 设置 → 本地 DNS 劫持 → 禁用」；混合端口在「覆写设置 → 常规设置 → HTTP(S)&SOCKS5 混合代理端口（Mixed Port）」（不是不存在的「端口设置」页），默认 `7893`；使用「保存配置 → 应用配置」按钮；随后 SSH `nsgogogo-home-setup apply`。
+  - Clash Verge Rev：精确为「设置 → Clash 设置 → 端口设置 → 混合代理端口」默认 `7897`；v2rayN：新版字段为「本地混合监听端口」默认 `10808`（旧版本地监听/SOCKS 端口）；FlClash：「设置 → 常规 → 端口 → 混合端口」`7890`；CMFA：「设置 → 覆写 → 常规 → 复合端口」设为 `7890` 并开启允许局域网连接。
+  - Windows 跨设备使用补充：把网络配置设为「专用网络」，并给出管理员 PowerShell 两条 `New-NetFirewallRule` 命令放行 UDP/TCP 53 入站；明确 Home 显式代理不依赖代理软件的「系统代理」开关。
+  - 同步重写面板 `#proxyGuideBody`、编辑弹窗及 `README.md`、`openwrt/README.openwrt.md`、`windows/README-Windows.txt`。
+- **验证**：`cargo test --locked` **122 passed**；clippy Linux/Windows 零警告；headless Chromium 实测指南渲染与弹窗 OpenClash 预设；本机用 mock SOCKS 对 1070/7893/7890/7897/10808 预设链路复测；真实 OpenWrt 路由器与 Windows 真机仍需按操作指南验收（本机无这两类真机环境）。
+
 ## 0.3.3 - 2026-12-26
 
 - **国内域名规则支持多来源与自定义**：

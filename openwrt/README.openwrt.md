@@ -51,7 +51,7 @@ DoH / DoH3 / DoT / DoQ 加密上游（固定 bootstrap IP）
 
 ## 搭配 Passwall / OpenClash 的 DNS 分流（推荐步骤）
 
-先记住：国内上游保持直连；**国外分组里的 DoH 上游**在面板「代理方式」里选对应的代理预设。Home 与代理插件装在同一台 OpenWrt 路由器上，Passwall 和 OpenClash 不要同时启用。
+先记住：国内上游保持直连；**国外分组里的 DoH 上游**在面板「代理方式」里选对应代理预设。Home 与代理插件装在同一台 OpenWrt 路由器上，Passwall 和 OpenClash 不要同时启用。
 
 ### 通用准备
 
@@ -61,7 +61,7 @@ DoH / DoH3 / DoT / DoQ 加密上游（固定 bootstrap IP）
 
 ### 方案 A：Passwall / Passwall2（Home 直连模式）
 
-默认模式（`dnsmasq:53 → Home:5335`）会被 Passwall 的 LAN 53 劫持规则先截走，因此 Passwall 使用直连模式（Home 直接监听 LAN:53，nft `priority -2` 抢先于 Passwall）：
+Passwall 的 LAN 53 劫持会先于系统 dnsmasq，因此 Passwall 使用直连模式（Home 直接监听 LAN:53，nft `priority -2` 抢在 Passwall 前）：
 
 ```sh
 nsgogogo-home-setup apply-direct    # 启用直连模式：Home 监听 LAN IP:53 + nft 优先规则
@@ -69,22 +69,24 @@ nsgogogo-home-setup status          # 查看模式 / nft / 监听 / 备份状态
 nsgogogo-home-setup revert-direct   # 恢复执行前的配置
 ```
 
-1. Passwall → 节点选择：选好可用节点并确认能正常上网。
-2. Passwall → 基本设置：开启启用；节点 Socks 端口保持默认 `1070`，开启「本机代理」；代理模式选「非中国大陆 IP / 大陆白名单（`chn_whitelist`）」，不要选依赖 DNS 的 GFW 列表。
-3. Passwall → DNS 设置：**保持默认的「DNS 重定向」开启，不要关闭**（`dns_redirect=0` 会调用 helper 改写 system dnsmasq，且仍可能劫持本机 53；直连模式的 nft `priority -2` 已抢在 Passwall 前接管 LAN 53）。如界面能自定义「直连 DNS / 远程 DNS」，填 `路由器局域网IP:53`。
-4. 在 SSH 执行 `nsgogogo-home-setup apply-direct`，再执行 `nsgogogo-home-setup status` 确认直连模式生效。若之前开过 OpenClash 的 DNS 劫持，先按方案 B 关闭再执行本步。
-5. 面板 → 上游 DNS → 国外分组 → 编辑 DoH 上游 → 代理方式选「用 Passwall（本机 1070 端口）」→ 测试连接成功 → 保存并生效（其它国外 DoH 同样改）。
-6. 用「设置 → 测试域名解析」验证 `baidu.com` 走国内分组、`example.org` 走国外分组。节点服务器本身是域名时，先在 Home `hosts` 或路由器 `/etc/hosts` 写死节点 IP（或换 IP 节点），避免节点域名解析绕圈。
+1. `服务 → Passwall → 节点列表`：导入/添加节点；进入「基本设置 → 主要」，打开「主开关」，在「代理节点」选中可用节点。
+2. 仍在「基本设置 → 主要」：确认「节点 Socks 监听端口」保持默认 `1070`；建议保持「节点 Socks 本机监听」勾选（仅本机访问，Home 够用）。
+3. 「基本设置 → 模式」：「代理模式」选「中国列表以外（大陆白名单，推荐）」（不同版本可能叫「大陆白名单 / 非中国大陆 IP」，不要选 GFW 列表）；确认勾选「路由器本机代理」（默认已勾选）。点「保存并应用」。
+4. 「基本设置 → DNS」：**保持「DNS 重定向」勾选，不要取消**（`dns_redirect=0` 会调用 helper 改写 system dnsmasq；直连模式的 `priority -2` nft 链已先于 Passwall 接管 LAN 53）。点「保存并应用」。
+5. 在 SSH 执行 `nsgogogo-home-setup apply-direct`，再 `nsgogogo-home-setup status` 确认直连模式生效。之后若「基本设置 → DNS」能看到可编辑的「直连 DNS」「远程 DNS」，都填 `路由器局域网IP:53` 并保存并应用；看不到就跳过。
+6. 面板 → 上游 DNS → 国外分组 → 编辑 DoH 上游 → 代理方式选「用 Passwall（本机 1070 端口）」→ 测试连接成功 → 保存并生效（其它国外 DoH 同样改）。
+7. 用「设置 → 测试域名解析」验证 `baidu.com` 走国内分组、`example.org` 走国外分组。节点服务器本身是域名时，先在 Home `hosts` 或路由器 `/etc/hosts` 写死节点 IP（或换 IP 节点）。
 
 ### 方案 B：OpenClash（Home 默认 dnsmasq 转发模式）
 
-1. OpenClash → 配置文件：选择可用配置与节点，确认 OpenClash 正在运行且能代理上网。
-2. OpenClash → 插件设置 → 模式设置：建议 `Redir-Host`（没有该选项或已正常代理就保持原模式）；流量控制「实验性：绕过指定区域 IP」选「绕过中国大陆」。
-3. OpenClash → 插件设置 → DNS 设置：把「本地 DNS 劫持（Redirect Local DNS Setting）」改为「关闭 / Disable」，应用配置并重启 OpenClash（不再抢 LAN 53、不改写 dnsmasq）。
-4. OpenClash → 覆写设置 → 端口设置：确认「混合端口（Mixed Port）」为默认 `7893`（HTTP `7890` / SOCKS `7891` 不是混合端口；改过就用自定义代理地址）。
-5. 在 SSH 执行 `nsgogogo-home-setup apply`（不要用 `apply-direct`）：让 dnsmasq 把 LAN DNS 转发给 Home `127.0.0.1:5335`；若之前执行过 `apply-direct`，先 `revert-direct` 再 `apply`。
-6. 面板 → 上游 DNS → 国外分组 → 编辑 DoH 上游 → 代理方式选「用 OpenClash（本机 7893 端口）」→ 测试连接成功 → 保存并生效。
-7. 用「测试域名解析」验证 `baidu.com` / `example.org`，再从手机/电脑访问国外网站确认 OpenClash 代理正常。若改过 OpenClash 设置后 DNS 不通，重新执行 `nsgogogo-home-setup apply` 并重启 dnsmasq。
+1. `服务 → OpenClash → 配置文件`：导入/选择可用配置并点「应用配置」；确认 OpenClash 已启动且能代理上网。
+2. 「插件设置 → 模式设置」：若当前为 Fake-IP 页面，先点底部「切换页面到 Redir-Host 模式」确认重启；刷新后把「运行模式」选为「Redir-Host（兼容）模式」（不要选 TUN 模式），点「保存配置」→「应用配置」。
+3. 「插件设置 → 流量控制」：「实验性：绕过指定区域 IP」选「绕过中国大陆」，点「保存配置」→「应用配置」。
+4. 「插件设置 → DNS 设置」：把「本地 DNS 劫持」改为「禁用（Disable）」，点「保存配置」→「应用配置」（不再抢 LAN 53、不改写 dnsmasq）。
+5. 「覆写设置 → 常规设置」：找到「HTTP(S)&SOCKS5 混合代理端口（Mixed Port）」，设为 `7893`（HTTP `7890` / SOCKS5 `7891` 不是混合端口），点「保存配置」→「应用配置」。
+6. 在 SSH 执行 `nsgogogo-home-setup apply`（不要用 `apply-direct`），再 `nsgogogo-home-setup status` 确认是 dnsmasq 转发模式；若之前执行过 `apply-direct`，先 `revert-direct` 再 `apply`。之后改过 OpenClash 设置或 DNS 不通时，重跑一次 `apply`。
+7. 面板 → 上游 DNS → 国外分组 → 编辑 DoH 上游 → 代理方式选「用 OpenClash（本机 7893 端口）」→ 测试连接成功 → 保存并生效。
+8. 用「测试域名解析」验证 `baidu.com` / `example.org`，再从手机/电脑访问国外网站确认 OpenClash 代理正常。
 
 ### 直连模式脚本做了什么
 
@@ -95,7 +97,7 @@ nsgogogo-home-setup revert-direct   # 恢复执行前的配置
 3. nftables 两条 `priority -2` 规则：LAN 接口 `dport 53 redirect to :53`（先于 Passwall 接管），以及本机 `oif lo dport 53 redirect to :53`（避免 Passwall `nat_output` 把本机对 LAN IP:53 的查询改端口）。
 4. 写入 fw4 include（`firewall.nsgg_dns_preempt`），重启防火墙后仍生效。
 
-若直连模式在你的固件上不可用，可执行 `nsgogogo-home-setup revert-direct` 回退；Passwall 场景回退后 LAN DNS 会重新被 Passwall DNS 劫持，此时不能仅靠 Home 默认转发模式。
+若直连模式在你的固件上不可用，可执行 `nsgogogo-home-setup revert-direct` 回退；Passwall 场景回退后 LAN DNS 会重新被 Passwall DNS 劫持，此时不能仅靠 Home 默认转发模式。请把 `nsgogogo-home-setup status`、`logread | grep -i nsgogogo` 和 `ss -lunpt | grep :53` 输出反馈排查。
 
 ### 上游支持 UDP / TCP 明文 DNS 与独立代理
 

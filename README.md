@@ -15,7 +15,7 @@
 本机按国内 / 国外域名分流，默认通过 **DoH / DoH3 / DoT / DoQ** 加密转发，也支持显式添加 **UDP / TCP** 明文上游（国内运营商 DNS 直连最快），
 并提供带账号登录、中英文切换、查询统计、查询日志和自动更新的可视化管理面板。
 
-- 版本：0.3.3
+- 版本：0.3.4
 - 可执行文件：`NSGoGoGo-Home`
 - 配置文件：`/etc/nsgogogo-home/config.toml`
 - 数据目录：`/var/lib/nsgogogo-home`
@@ -315,9 +315,9 @@ geo_enabled = false
 
   选预设后会自动填入地址，不需要手写；选「不用代理」就是直连。配置了代理的 DoH 上游只走该代理，代理失败不会回退直连；留空时 Windows 使用系统代理、Linux/OpenWrt 直连。DoT/DoQ 暂不支持单独代理，受限网络请改用 DoH；同一台机器跑代理时推荐用上面的显式代理预设，不依赖「系统代理」开关。
 
-### 代理搭配分步指南（照着做就能跑起来）
+### 代理搭配分步指南（按界面操作）
 
-先记住两点：①「国内上游」保持直连，不要设置代理；②只有「国外分组」里的 **DoH** 上游能单独设置代理（DoT/DoQ 暂不支持，请改用 DoH）。Home 要和代理软件在同一台设备上，或能访问到代理软件的局域网 IP。
+先记住两点：①「国内上游」保持直连，不要设置代理；②只有「国外分组」里的 **DoH** 上游能单独设置代理（DoT/DoQ 暂不支持，受限网络请改用 DoH）。Home 要和代理软件在同一台设备上，或能访问到代理软件的局域网 IP。
 
 #### 一、OpenWrt 软路由用户（Passwall 或 OpenClash，二选一开启）
 
@@ -325,59 +325,66 @@ Home 和代理插件装在同一台 OpenWrt 路由器上；Passwall 与 OpenClas
 
 **通用准备（两种方案都要做）**
 
-1. 把 NSGoGoGo Home 装到 OpenWrt（发布页下载对应 CPU 架构的 `.ipk`，或使用上面的在线安装脚本），装好后会自动启动。
+1. 把 NSGoGoGo Home 装到 OpenWrt（发布页下载对应 CPU 架构的 `.ipk`，或使用在线安装脚本），装好后自动启动。
 2. 浏览器打开 `http://路由器IP:3000`，默认账号 `admin` / `admin`，先修改管理员密码。
-3. 确认 OpenWrt 的 LAN DHCP 下发给设备的 DNS 是路由器自己的局域网 IP（一般默认就是；在「网络 → 接口 → LAN → DHCP 服务器 → 高级设置 → DHCP 选项」不要填 `6,外部DNS`）。手机/电脑重新连一次 Wi-Fi。
-4. 下面按你用的代理插件选方案 A（Passwall，配 Home 直连模式）或方案 B（OpenClash，配 Home 默认 dnsmasq 转发模式）。
+3. 确认 OpenWrt 的 LAN DHCP 下发给设备的 DNS 是路由器自己的局域网 IP（默认就是；在「网络 → 接口 → LAN → DHCP 服务器 → 高级设置 → DHCP 选项」不要填 `6,外部DNS`）。手机/电脑重新连一次 Wi-Fi。
+4. 按你用的代理插件选方案 A（Passwall，配 Home 直连模式）或方案 B（OpenClash，配 Home 默认 dnsmasq 转发模式）。
 
 **方案 A：Passwall / Passwall2（Home 直连模式）**
 
-1. Passwall → 节点选择：选一个能用的节点，并确认节点能正常上网。
-2. Passwall → 基本设置：开启启用；找到「节点 Socks 端口 / Socks 监听端口」保持默认 `1070`，并确认开启了「本机代理」；代理模式选「非中国大陆 IP / 大陆白名单（`chn_whitelist`）」，不要选依赖 DNS 的 GFW 列表（Home 接管 DNS 后这类域名集合可能不生效）。
-3. Passwall → DNS 设置：**保持默认的「DNS 重定向」开启，不要关闭**（Home 直连模式的 nft 规则会先于 Passwall 接管局域网 53；关掉反而会让 Passwall 改写系统 dnsmasq）。如界面能自定义「直连 DNS / 远程 DNS」，都填 `路由器局域网IP:53`。
-4. 在路由器 SSH 执行 `nsgogogo-home-setup apply-direct`：让 Home 直接监听路由器局域网 IP:53，并添加优先于 Passwall 的 nft 规则；`nsgogogo-home-setup status` 应显示直连模式生效。若之前开过 OpenClash 的 DNS 劫持，先按方案 B 把它关掉再执行本步。
-5. 回到面板，编辑「国外分组」里的任一 DoH 上游 → 代理方式选「用 Passwall（本机 1070 端口）」→ 点「测试连接」显示成功/NOERROR → 保存并生效；其它国外 DoH 上游也同样改。
-6. 验证：「设置 → 测试域名解析」输入 `baidu.com` 应走国内分组，`example.org` 应走国外分组并显示经由上游。若节点服务器本身是域名，先在 Home 的 `hosts` 或路由器 `/etc/hosts` 写死节点 IP（或改用 IP 节点），避免解析节点域名时绕圈。
+1. `服务 → Passwall → 节点列表`：导入/添加节点；进入「基本设置 → 主要」，打开「主开关」，在「代理节点」选中可用节点。
+2. 仍在「基本设置 → 主要」：确认「节点 Socks 监听端口」保持默认 `1070`，建议保持「节点 Socks 本机监听」勾选（只允许本机访问，Home 够用）。
+3. 「基本设置 → 模式」：「代理模式」选「中国列表以外（大陆白名单，推荐）」（不同版本可能显示为「大陆白名单 / 非中国大陆 IP」，不要选 GFW 列表）；确认勾选「路由器本机代理」（默认已勾选）。点页面底部「保存并应用」。
+4. 「基本设置 → DNS」：**保持「DNS 重定向」勾选（默认已勾选，不要取消）**——Home 直连模式的 nft 规则 `priority -2` 会先于 Passwall 接管局域网 53；取消反而会让 Passwall 改写系统 dnsmasq。点「保存并应用」。
+5. 在路由器 SSH 执行 `nsgogogo-home-setup apply-direct`，再执行 `nsgogogo-home-setup status`，确认显示直连模式生效。之后如果「基本设置 → DNS」里能看到可编辑的「直连 DNS」「远程 DNS」，把两者都填成 `路由器局域网IP:53` 并保存并应用（把路由器本机漏到 Passwall 的查询也送回 Home）；看不到这两个输入框就跳过。
+6. 回到面板 → 上游 DNS → 国外分组 → 编辑任一 DoH 上游 → 代理方式选「用 Passwall（本机 1070 端口）」→ 点「测试连接」成功 → 保存并生效；其他国外 DoH 上游同样改。
+7. 验证：设置 → 测试域名解析，`baidu.com` 走国内分组、`example.org` 走国外分组。若节点服务器本身是域名，先在 Home 的 `hosts` 或路由器 `/etc/hosts` 写死节点 IP（或改用 IP 节点），避免解析节点域名时绕圈。
 
 **方案 B：OpenClash（Home 默认 dnsmasq 转发模式）**
 
-1. OpenClash → 配置文件：导入/选择可用配置并选好节点，确认 OpenClash 正在运行且能代理上网。
-2. OpenClash → 插件设置 → 模式设置：运行模式建议选 `Redir-Host`（界面没有或已能正常代理就保持原模式）；流量控制里的「实验性：绕过指定区域 IP」选「绕过中国大陆」。
-3. OpenClash → 插件设置 → DNS 设置：把「本地 DNS 劫持（Redirect Local DNS Setting）」改为「关闭 / Disable」，应用配置并重启 OpenClash。这样它不会再抢局域网 53 端口，也不会改写 dnsmasq。
-4. OpenClash → 覆写设置 → 端口设置：确认「混合端口（Mixed Port）」为默认 `7893`（HTTP `7890` / SOCKS `7891` 不是混合端口；改过就记下实际值并用自定义代理地址）。
-5. 在路由器 SSH 执行 `nsgogogo-home-setup apply`（注意：是 `apply`，不是 `apply-direct`），让 dnsmasq 把局域网 DNS 转发给 Home 的 `127.0.0.1:5335`。如果之前执行过 `apply-direct`，先 `nsgogogo-home-setup revert-direct` 再 `apply`。
-6. 回到面板，编辑「国外分组」里的 DoH 上游 → 代理方式选「用 OpenClash（本机 7893 端口）」→ 点「测试连接」成功 → 保存并生效。
-7. 验证：「设置 → 测试域名解析」中 `baidu.com` 走国内分组、`example.org` 走国外分组；再用手机/电脑访问国外网站确认 OpenClash 代理正常。若改过 OpenClash 设置后 DNS 不通，重新执行一次 `nsgogogo-home-setup apply` 并重启 dnsmasq。
+1. `服务 → OpenClash → 配置文件`：导入/选择可用配置并点「应用配置」；确认 OpenClash 运行状态为已启动、节点能代理上网。
+2. 「插件设置 → 模式设置」：如果当前页面是 Fake-IP 模式（底部有「切换页面到 Redir-Host 模式」），先点它并确认重启；页面刷新后把「运行模式」选为「Redir-Host（兼容）模式」（不要选 TUN 模式）。点「保存配置」→「应用配置」。
+3. 「插件设置 → 流量控制」：把「实验性：绕过指定区域 IP」设为「绕过中国大陆」，点「保存配置」→「应用配置」。
+4. 「插件设置 → DNS 设置」：把「本地 DNS 劫持」改成「禁用（Disable）」，点「保存配置」→「应用配置」（OpenClash 重启后不再抢局域网 53 端口，也不再改写 dnsmasq）。
+5. 「覆写设置 → 常规设置」：找到「HTTP(S)&SOCKS5 混合代理端口（Mixed Port）」，设为 `7893`（默认就是 7893；HTTP `7890` / SOCKS5 `7891` 不是混合端口），点「保存配置」→「应用配置」。
+6. 在路由器 SSH 执行 `nsgogogo-home-setup apply`（注意是 `apply`，不是 `apply-direct`），再执行 `nsgogogo-home-setup status` 确认是 dnsmasq 转发模式。如果之前执行过 `apply-direct`，先 `nsgogogo-home-setup revert-direct` 再 `apply`。之后如果重启过 OpenClash 或 DNS 不通，重新执行一次 `nsgogogo-home-setup apply`。
+7. 回到面板 → 上游 DNS → 国外分组 → 编辑任一 DoH 上游 → 代理方式选「用 OpenClash（本机 7893 端口）」→ 点「测试连接」成功 → 保存并生效。
+8. 验证：设置 → 测试域名解析，`baidu.com` 走国内分组、`example.org` 走国外分组；再用手机/电脑访问国外网站确认 OpenClash 代理正常。
 
 #### 二、Windows 用户（v2rayN / Clash Verge / FlClash / CMFA 等）
 
 代理软件和 Home 在同一台 Windows 上填 `127.0.0.1`；代理在手机或另一台电脑上时，在 Home 选「自定义代理地址」，填那台设备的局域网 IP:端口，并在代理软件里开启「允许局域网连接」。
 
 1. 双击 `NSGoGoGo-Home.exe` 启动：会弹出小启动窗口并显示网页地址（默认 `http://127.0.0.1:3000`，端口被占用会自动往后顺延）。保持它运行；所有设置都在网页里。
-2. Windows 防火墙弹窗时选「允许专用网络」。如果手机/其他设备要把这台电脑当 DNS，还需要在防火墙放行入站 UDP/TCP 53 端口。
-3. 启动你的代理软件并选中可用节点（软件保持运行），然后按下面你用的软件设置。Home 直接连代理软件的本地端口，不依赖「系统代理」开关。
+2. Windows 防火墙弹窗时选「允许专用网络」；并在 Windows 网络设置里把当前 Wi-Fi/以太网设为「专用网络」。
+3. 如果手机或其他设备要拿这台电脑当 DNS：以管理员身份打开 PowerShell，各执行一次（已放行可跳过）：
+   ```powershell
+   New-NetFirewallRule -DisplayName "NSGoGoGo Home DNS UDP" -Direction Inbound -Action Allow -Protocol UDP -LocalPort 53 -Profile Private
+   New-NetFirewallRule -DisplayName "NSGoGoGo Home DNS TCP" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 53 -Profile Private
+   ```
+4. 启动你的代理软件并选中可用节点（保持运行），然后按下面对应的软件设置。Home 直接连代理软件的本地端口，不依赖「系统代理」开关。
 
 **v2rayN（v2ray 客户端）**
 
-1. 打开 v2rayN，导入订阅/添加节点，选中节点并确认内核已启动（可 `Ctrl+R` 测延迟）；底部状态栏能看到本地监听端口。
-2. 设置 → 参数设置 → 本地监听端口 / SOCKS 端口：保持默认 `10808`（旧版 HTTP 常见 `10809`，别填错）。
+1. 打开 v2rayN，导入订阅/添加节点，选中节点并确认内核已启动；底部状态栏会显示本地监听端口。
+2. 设置 → 参数设置 →「本地混合监听端口」（旧版叫「本地监听端口」或「SOCKS 端口」）：保持默认 `10808`。
 3. 面板国外 DoH 上游 → 代理方式选「用 v2rayN（本机 10808 端口）」→ 点「测试连接」成功 → 保存。端口改过就选「自定义代理地址」，填 `socks5h://127.0.0.1:实际端口`。
 
 **Clash Verge / Clash Verge Rev**
 
 1. 打开 Clash Verge，导入订阅并启用配置，选一个可用节点，确认 Clash 内核正在运行。
-2. 设置 → Clash 设置 → 端口设置：混合端口保持默认 `7897`；不需要打开「系统代理」或「TUN 模式」，Home 会直接使用这个本地混合端口。
+2. 设置 → Clash 设置 → 端口设置：在弹窗里「混合代理端口」保持默认 `7897`（保存后关闭弹窗）。不需要打开「系统代理」或「TUN 模式」，Home 会直接使用这个本地混合端口。
 3. 面板国外 DoH 上游 → 代理方式选「用 Clash Verge（本机 7897 端口）」→ 点「测试连接」成功 → 保存。
 
 **FlClash**
 
 1. 打开 FlClash，导入订阅并启用，选好可用节点，保持 FlClash 运行。
-2. FlClash 设置 → 常规 → 端口：混合端口保持默认 `7890`（改了就以界面显示为准）。
+2. FlClash 设置 → 常规 → 端口：在弹窗里「混合端口」保持默认 `7890`（改了就以界面显示为准）。
 3. 面板国外 DoH 上游 → 代理方式选「用 Clash / Mihomo / FlClash / CMFA（本机 7890 端口）」→ 点「测试连接」成功 → 保存。
 
 **CMFA（Clash Meta for Android，安卓手机 / 模拟器）**
 
-1. 在安卓设备打开 CMFA，导入订阅并启用，选好节点；设置 → 覆写 → 常规：复合端口常见为 `7890`，并打开「允许来自局域网的连接」。
+1. 在安卓设备打开 CMFA，导入订阅并启用，选好节点；设置 → 覆写 → 常规：把「复合端口」设为 `7890`，并打开「允许来自局域网的连接」。
 2. CMFA 在手机/另一台设备上时，记下它的局域网 IP；在 Home 的国外 DoH 上游选「自定义代理地址」，填 `socks5h://手机IP:7890`，并保证手机和 Windows 在同一局域网。
 3. 若 CMFA 跑在这台 Windows 的安卓子系统/模拟器里，填 `socks5h://127.0.0.1:7890`；模拟器网络隔离导致连不上时，改用模拟器可访问的宿主机地址，或直接在 Windows 上装 FlClash / Clash Verge。点「测试连接」成功 → 保存。
 
@@ -386,7 +393,7 @@ Home 和代理插件装在同一台 OpenWrt 路由器上；Passwall 与 OpenClas
 1. 在「设置 → 测试域名解析」分别测试 `baidu.com`（应走国内分组）和 `example.org`（应走国外分组）；都返回 NOERROR 就说明上游分流与代理通了。
 2. 让设备把 DNS 指向运行 Home 的设备：OpenWrt 方案默认由路由器 DHCP 下发；Windows 方案在手机/电脑的 Wi-Fi DNS 里填 Windows 的局域网 IP（其他设备不能填 127.0.0.1）。本机自己也可用该局域网 IP。
 3. 验证：手机/电脑访问国内网站与国外网站正常，并在面板「查询」页看到国内/国外分组记录。
-4. 如果失败：确认代理软件在运行且节点可用；端口改过就选「自定义代理地址」；国外上游必须是 DoH；跨设备代理要开「允许局域网连接」并放行防火墙；OpenClash 方案要确认「本地 DNS 劫持」已关闭。
+4. 如果失败：确认代理软件在运行且节点可用；端口改过就选「自定义代理地址」；国外上游必须是 DoH；跨设备代理要开「允许局域网连接」并放行防火墙；OpenClash 要确认运行模式为 Redir-Host（兼容）且本地 DNS 劫持为禁用；Passwall 要确认 DNS 重定向仍然勾选且执行过 `apply-direct`。
 
 - **bootstrap**：`IP` 或 `IP:端口`（DoH 默认 443，DoT/DoQ 默认 853）。留空时由面板在保存前用系统 DNS 解析一次并写入固定 IP；当本机系统 DNS 不可用或上游域名特殊时，请手动填写。
 - 面板「测试连接」会对 `example.com` 发起 A 查询，返回 RCODE、延迟与应答。
