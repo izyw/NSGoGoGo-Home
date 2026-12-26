@@ -434,6 +434,12 @@ html[data-theme="dark"] .btn-primary{background:linear-gradient(135deg,#3b82f6,#
   .login-view{padding:14px}
   .login-brand h1{font-size:24px}
 }
+
+.advanced-details{margin:12px 0;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:rgba(127,127,127,.05)}
+.advanced-details>summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--text-2)}
+details.card>summary{outline:none}
+.restart-hint code{word-break:break-all}
+.trace-box summary{cursor:pointer}
 </style>
 </head>
 <body>
@@ -546,11 +552,7 @@ html[data-theme="dark"] .btn-primary{background:linear-gradient(135deg,#3b82f6,#
       </button>
       <button type="button" class="nav-item" data-page="config">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></svg>
-        <span data-i18n="nav_config">配置与调试</span>
-      </button>
-      <button type="button" class="nav-item" data-page="settings">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.7 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.7a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.3 9c.14.6.7 1 1.32 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>
-        <span data-i18n="nav_settings">设置</span>
+        <span data-i18n="nav_config">设置</span>
       </button>
     </nav>
     <div class="side-foot">
@@ -580,13 +582,13 @@ html[data-theme="dark"] .btn-primary{background:linear-gradient(135deg,#3b82f6,#
     </header>
 
     <div class="page-wrap">
+      <div class="banner warn" id="pwBanner" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 16H3z"/><path d="M12 9v5M12 17h.01"/></svg>
+        <span data-i18n="pw_banner">您仍在使用默认密码 admin，请立即修改以保护管理面板。</span>
+        <button type="button" class="btn btn-sm btn-primary" data-jump="config" data-scroll="pwCard" data-i18n="pw_banner_btn">去修改密码</button>
+      </div>
       <!-- Dashboard -->
       <section class="page" id="page-dashboard">
-        <div class="banner warn" id="pwBanner" hidden>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 16H3z"/><path d="M12 9v5M12 17h.01"/></svg>
-          <span data-i18n="pw_banner">您仍在使用默认密码 admin，请立即修改以保护管理面板。</span>
-          <button type="button" class="btn btn-sm btn-primary" data-jump="settings" data-i18n="pw_banner_btn">去修改密码</button>
-        </div>
         <div class="banner info" id="updateBanner" hidden>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
           <span id="updateBannerText"></span>
@@ -673,8 +675,9 @@ html[data-theme="dark"] .btn-primary{background:linear-gradient(135deg,#3b82f6,#
           </div>
           <div class="actions">
             <label class="switch"><input type="checkbox" id="qAuto" checked><span class="track"></span><span data-i18n="q_auto">自动刷新</span></label>
+            <button type="button" class="btn btn-ghost btn-sm" id="qClear" data-i18n="q_clear">清空筛选</button>
             <button type="button" class="btn btn-ghost btn-sm" id="qRefresh" data-i18n="refresh">刷新</button>
-            <a class="btn btn-ghost btn-sm" href="/api/queries/export" id="qExport" data-i18n="export_csv">导出 CSV</a>
+            <button type="button" class="btn btn-ghost btn-sm" id="qExport" data-i18n="export_csv">导出当前结果 CSV</button>
           </div>
         </div>
         <div class="card table-card">
@@ -698,6 +701,9 @@ html[data-theme="dark"] .btn-primary{background:linear-gradient(135deg,#3b82f6,#
               </thead>
               <tbody id="queryBody"></tbody>
             </table>
+          </div>
+          <div style="display:flex;justify-content:center;margin-top:12px">
+            <button type="button" class="btn btn-ghost btn-sm" id="qMore" hidden data-i18n="q_load_more">加载更多</button>
           </div>
         </div>
       </section>
@@ -723,6 +729,25 @@ html[data-theme="dark"] .btn-primary{background:linear-gradient(135deg,#3b82f6,#
             <p style="margin:4px 0" data-i18n="up_guide_common_d">测试失败怎么办：先确认代理软件正在运行、节点可用；端口改过就选「自定义代理地址」填实际端口；代理软件和本软件必须在同一台机器上才用 127.0.0.1，装在其他设备上请填那台设备的局域网 IP 并开启「允许局域网连接」。</p>
           </div>
         </details>
+        <div class="card" id="updRulesCard">
+          <div class="card-head">
+            <div><h3 data-i18n="upd_rules_title">国内网站直连规则</h3><span class="sub" data-i18n="upd_rules_sub">命中这些后缀的域名走「国内上游」，其余走「国外上游」</span></div>
+            <span class="badge gray" id="updRulesBadge">—</span>
+          </div>
+          <div class="rules-line" id="updRulesLine" style="font-size:16px;font-weight:700;margin-bottom:8px"></div>
+          <div class="help" data-i18n="upd_rules_help">规则决定哪些网站使用国内上游解析。点「手动更新规则」从官方仓库下载最新规则，校验通过后立即生效；下载的规则保存在数据目录。</div>
+          <div class="upd-buttons" style="margin-top:14px;align-items:center">
+            <button type="button" class="btn btn-primary" id="updateRulesBtn" data-i18n="upd_rules_btn">手动更新规则</button>
+            <span class="muted small" id="updRulesStatus"></span>
+          </div>
+          <div class="help mono" id="updRulesSource" style="margin-top:8px"></div>
+        </div>
+        <div class="card" id="upQuickCard">
+          <div class="card-head">
+            <div><h3 data-i18n="up_quick_title">一键添加推荐上游</h3><span class="sub" data-i18n="up_quick_sub">点一下加入对应分组，不用填写参数；已存在则不会重复添加</span></div>
+          </div>
+          <div class="preset-chips" id="upQuickChips" style="margin:0"></div>
+        </div>
         <div class="upstream-grid">
           <div class="up-group domestic">
             <div class="up-group-head">
@@ -749,7 +774,7 @@ html[data-theme="dark"] .btn-primary{background:linear-gradient(135deg,#3b82f6,#
         <div class="grid-2">
           <div class="card version-card">
             <div class="version-row">
-              <div class="version-big"><span class="v">v</span><span id="updCurrent">0.1.0</span></div>
+              <div class="version-big"><span class="v">v</span><span id="updCurrent">—</span></div>
               <div class="upd-status">
                 <span id="updLatestLine"></span>
                 <span class="muted small" id="updMetaLine"></span>
@@ -773,11 +798,29 @@ html[data-theme="dark"] .btn-primary{background:linear-gradient(135deg,#3b82f6,#
                 <div><b data-i18n="upd_enable">启用自动更新</b><small data-i18n="upd_enable_sub">按设定周期检查版本清单</small></div>
                 <label class="switch"><input type="checkbox" id="updEnabled"><span class="track"></span></label>
               </div>
-              <div class="form-row" style="margin-top:14px">
-                <label for="updManifest" data-i18n="upd_manifest">版本清单地址（manifest_url）</label>
-                <input class="input mono" id="updManifest" data-i18n-placeholder="upd_manifest_ph" placeholder="https://github.com/izyw/NSGoGoGo-Home/releases/latest/download/latest.json">
-                <div class="help" data-i18n="upd_manifest_help">默认使用 GitHub Releases 官方清单；如需自建镜像可填写自己的 latest.json 地址，留空也回退官方清单。</div>
-              </div>
+              <details class="advanced-details">
+                <summary data-i18n="upd_advanced">高级：自定义更新源</summary>
+                <div class="form-row" style="margin-top:10px">
+                  <label for="updManifest" data-i18n="upd_manifest">版本清单地址（manifest_url）</label>
+                  <input class="input mono" id="updManifest" data-i18n-placeholder="upd_manifest_ph" placeholder="https://github.com/izyw/NSGoGoGo-Home/releases/latest/download/latest.json">
+                  <div class="help" data-i18n="upd_manifest_help">默认使用 GitHub Releases 官方清单；如需自建镜像可填写自己的 latest.json 地址，留空也回退官方清单。</div>
+                </div>
+                <details class="manifest-help">
+                  <summary data-i18n="upd_manifest_format">版本清单格式（开发者）</summary>
+                  <pre>{
+  "version": "0.1.1",
+  "published_at": "2026-12-24T00:00:00Z",
+  "notes": "更新说明",
+  "platforms": {
+    "x86_64": {
+      "url": "https://.../NSGoGoGo-Home-0.1.1-linux-x86_64.tar.gz",
+      "sha256": "&lt;64 位十六进制&gt;",
+      "binary_path": "NSGoGoGo-Home-0.1.1-linux-x86_64/NSGoGoGo-Home"
+    }
+  }
+}</pre>
+                </details>
+              </details>
               <div class="setting-switch">
                 <div><b data-i18n="upd_auto_install">发现新版本后自动安装</b><small data-i18n="upd_auto_install_sub">下载、SHA-256 校验、替换并重启（需配置清单地址）</small></div>
                 <label class="switch"><input type="checkbox" id="updAutoInstall"><span class="track"></span></label>
@@ -802,64 +845,38 @@ html[data-theme="dark"] .btn-primary{background:linear-gradient(135deg,#3b82f6,#
             </details>
           </div>
         </div>
-        <div class="card" id="updRulesCard" style="margin-top:16px">
-          <div class="card-head">
-            <h3 data-i18n="upd_rules_title">国内域名规则</h3>
-            <span class="badge gray" id="updRulesBadge">—</span>
+        <details class="card" id="updHowDetails" style="padding:14px 18px">
+          <summary style="cursor:pointer;font-weight:700" data-i18n="upd_how_title">自动更新如何工作</summary>
+          <div class="guide-steps" style="margin-top:12px">
+            <div class="guide-step"><div class="num">1</div><b data-i18n="upd_how1_t">检查版本</b><span data-i18n="upd_how1_d">定期读取版本清单，与当前版本比较。</span></div>
+            <div class="guide-step"><div class="num">2</div><b data-i18n="upd_how2_t">校验安装包</b><span data-i18n="upd_how2_d">下载升级包后校验 SHA-256 与解包是否完整。</span></div>
+            <div class="guide-step"><div class="num">3</div><b data-i18n="upd_how3_t">替换与重启</b><span data-i18n="upd_how3_d">备份旧版本并自动替换，重启服务后生效。</span></div>
           </div>
-          <div class="rules-line" id="updRulesLine" style="font-size:16px;font-weight:700;margin-bottom:8px"></div>
-          <div class="help" data-i18n="upd_rules_help">国内域名后缀表决定哪些域名走国内上游。点击按钮从官方仓库下载最新规则，校验通过后立即热重载生效；下载的规则保存在数据目录。</div>
-          <div class="upd-buttons" style="margin-top:14px;align-items:center">
-            <button type="button" class="btn btn-primary" id="updateRulesBtn" data-i18n="upd_rules_btn">手动更新规则</button>
-            <span class="muted small" id="updRulesStatus"></span>
-          </div>
-          <div class="help mono" id="updRulesSource" style="margin-top:8px"></div>
-        </div>
-        <div class="card">
-          <div class="card-head"><h3 data-i18n="upd_how_title">自动更新如何工作</h3></div>
-          <div class="guide-steps">
-            <div class="guide-step"><div class="num">1</div><b data-i18n="upd_how1_t">发布</b><span data-i18n="upd_how1_d">用打包脚本生成各架构发布包与 latest.json，并放到可访问的 HTTPS 地址。</span></div>
-            <div class="guide-step"><div class="num">2</div><b data-i18n="upd_how2_t">校验</b><span data-i18n="upd_how2_d">面板检查清单版本并比较当前版本；升级包必须通过 SHA-256 与解包校验。</span></div>
-            <div class="guide-step"><div class="num">3</div><b data-i18n="upd_how3_t">替换与重启</b><span data-i18n="upd_how3_d">自动备份旧二进制为 .previous，原子替换后重启进程，会话失效需重新登录。</span></div>
-          </div>
-        </div>
+        </details>
       </section>
 
       <!-- Config & diagnostics（全平台共用：Windows / Linux / OpenWrt） -->
       <section class="page" id="page-config" hidden>
         <div class="cfg-hero">
           <div class="cfg-hero-main">
-            <div class="cfg-eyebrow" data-i18n="cfg_eyebrow">统一配置中心</div>
+            <div class="cfg-eyebrow" data-i18n="cfg_eyebrow">设置</div>
             <div class="cfg-url"><span id="cfgWebUrl">http://127.0.0.1:3000</span></div>
-            <p data-i18n="cfg_hero_sub">所有 DNS、上游、缓存、ECS、日志、调试与完整配置都在此网页完成；各平台共用同一套界面。</p>
+            <p data-i18n="cfg_hero_sub">在这里完成日常设置：账号与外观、DNS 缓存、测试解析、运行诊断与高级配置；各平台共用同一套界面。</p>
           </div>
           <div class="cfg-hero-actions">
             <span class="cfg-badge" id="cfgPlatformBadge">Windows</span>
             <button type="button" class="btn btn-primary" id="cfgRestartBtn" data-i18n="cfg_restart">重启服务</button>
           </div>
         </div>
-
-        <div class="entry-grid">
-          <button type="button" class="entry-card" data-jump="upstreams">
-            <span class="entry-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5V12M12 12l-5 4.5M12 12l5 4.5"/></svg></span>
-            <span class="entry-text"><b data-i18n="cfg_entry_up_t">上游 DNS</b><span data-i18n="cfg_entry_up_d">国内外加密上游管理</span></span>
-            <svg class="entry-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>
-          </button>
-          <button type="button" class="entry-card" data-jump="queries">
-            <span class="entry-icon teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="2.4"/></svg></span>
-            <span class="entry-text"><b data-i18n="cfg_entry_queries_t">查询日志</b><span data-i18n="cfg_entry_queries_d">最近解析记录与耗时</span></span>
-            <svg class="entry-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>
-          </button>
-          <button type="button" class="entry-card" data-jump="update">
-            <span class="entry-icon purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></span>
-            <span class="entry-text"><b data-i18n="cfg_entry_update_t">自动更新</b><span data-i18n="cfg_entry_update_d">版本检查与自动安装</span></span>
-            <svg class="entry-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>
-          </button>
-          <button type="button" class="entry-card" data-jump="settings">
-            <span class="entry-icon orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.7 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.7a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.3 9c.14.6.7 1 1.32 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg></span>
-            <span class="entry-text"><b data-i18n="cfg_entry_settings_t">账号与外观</b><span data-i18n="cfg_entry_settings_d">密码、语言、主题与系统信息</span></span>
-            <svg class="entry-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>
-          </button>
+        <div class="card restart-hint" id="cfgRestartHint" hidden style="padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"></div>
+        <div class="cfg-notice" id="cfgRestartNotice" hidden></div>
+        <div class="card" id="cfgOpenWrtCard" hidden>
+          <div class="card-head"><div><h3 data-i18n="cfg_openwrt_title">OpenWrt 接入方式</h3><span class="sub" id="cfgOpenWrtMode"></span></div></div>
+          <div class="help" id="cfgOpenWrtHelp"></div>
+          <div class="cfg-toolbar" style="margin-top:10px;justify-content:flex-start">
+            <code class="mono" id="cfgOpenWrtCmds" style="font-size:12px"></code>
+            <button type="button" class="btn btn-ghost btn-sm" id="cfgOpenWrtCopy" data-i18n="cfg_copy_cmd">复制命令</button>
+          </div>
         </div>
 
         <div class="grid-2">
@@ -887,69 +904,8 @@ html[data-theme="dark"] .btn-primary{background:linear-gradient(135deg,#3b82f6,#
           </div>
         </div>
 
-        <div class="card" id="cfgOptimisticCard">
-          <div class="card-head">
-            <div><h3 data-i18n="cfg_cache_title">DNS 缓存 / 乐观缓存</h3><span class="sub" data-i18n="cfg_cache_sub">类似 AdGuard Home 的乐观缓存，默认关闭</span></div>
-          </div>
-          <div class="cfg-switch-row">
-            <div>
-              <b data-i18n="cfg_optimistic">启用乐观缓存</b>
-              <div class="help" data-i18n="cfg_optimistic_help">开启后：缓存 TTL 过期仍立即返回旧答案（最多保留下方时长），同时后台向上游刷新；关闭时过期即回源。</div>
-            </div>
-            <label class="switch" title="乐观缓存">
-              <input type="checkbox" id="cfgOptimistic">
-              <span class="slider"></span>
-            </label>
-          </div>
-          <div class="form-row" id="cfgOptimisticOpts" style="margin-top:12px;display:flex;gap:12px;flex-wrap:wrap">
-            <div style="flex:1;min-width:180px">
-              <label for="cfgOptimisticHours" data-i18n="cfg_optimistic_max_age">过期后最长保留（小时）</label>
-              <input class="input" id="cfgOptimisticHours" type="number" min="0.1" max="168" step="0.5" value="12">
-            </div>
-            <div style="flex:1;min-width:180px">
-              <label for="cfgOptimisticTtl" data-i18n="cfg_optimistic_ttl">过期应答 TTL（秒）</label>
-              <input class="input" id="cfgOptimisticTtl" type="number" min="1" max="3600" step="1" value="10">
-            </div>
-          </div>
-          <div class="cfg-toolbar" style="margin-top:10px;justify-content:flex-start">
-            <button type="button" class="btn btn-primary btn-sm" id="cfgOptimisticSave" data-i18n="cfg_optimistic_save">保存乐观缓存设置</button>
-            <span class="sub" id="cfgOptimisticMsg"></span>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
-            <div><h3 data-i18n="cfg_logs_title">实时日志</h3><span class="sub" id="cfgLogsMeta"></span></div>
-            <div class="cfg-toolbar">
-              <button type="button" class="btn btn-ghost btn-sm" id="cfgLogsRefresh" data-i18n="refresh">刷新</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="cfgLogsCopy" data-i18n="cfg_copy_logs">复制日志</button>
-            </div>
-          </div>
-          <pre class="log-view" id="cfgLogs">…</pre>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
-            <div><h3 data-i18n="cfg_toml_title">完整配置（config.toml）</h3><span class="sub cfg-meta" id="cfgConfigPath"></span></div>
-            <div class="cfg-toolbar">
-              <button type="button" class="btn btn-ghost btn-sm" id="cfgConfigReload" data-i18n="cfg_reload_file">重新读取</button>
-              <button type="button" class="btn btn-primary btn-sm" id="cfgConfigSave" data-i18n="cfg_save_apply">验证并保存</button>
-            </div>
-          </div>
-          <div class="hint-box" style="margin:0 0 12px">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:none;margin-top:1px"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
-            <span data-i18n="cfg_toml_help">可修改全部配置项（DNS 监听、缓存、ECS、ACL、性能、更新等）。保存前自动校验；合法配置会触发热重载，监听/缓存/日志等修改会提示重启服务。</span>
-          </div>
-          <div class="cfg-notice" id="cfgRestartNotice" hidden></div>
-          <div class="cfg-notice error" id="cfgConfigError" hidden></div>
-          <textarea class="code-editor" id="cfgToml" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
-        </div>
-      </section>
-
-      <!-- Settings -->
-      <section class="page" id="page-settings" hidden>
         <div class="grid-2">
-          <div class="card">
+          <div class="card" id="pwCard">
             <div class="card-head"><h3 data-i18n="set_password_title">修改管理员密码</h3></div>
             <form id="passwordForm">
               <div class="form-row">
@@ -964,6 +920,9 @@ html[data-theme="dark"] .btn-primary{background:linear-gradient(135deg,#3b82f6,#
                 <label for="pwConfirm" data-i18n="set_confirm_pw">确认新密码</label>
                 <input class="input" id="pwConfirm" type="password" autocomplete="new-password" minlength="6" required>
               </div>
+              <label class="check-inline" style="display:inline-flex;align-items:center;gap:6px;margin:2px 0 10px;font-size:12.5px;color:var(--muted)">
+                <input type="checkbox" id="pwShow"> <span data-i18n="set_show_password">显示密码</span>
+              </label>
               <div id="pwMessage" class="form-error" hidden></div>
               <button type="submit" class="btn btn-primary" id="pwSubmit" data-i18n="save_password">保存新密码</button>
             </form>
@@ -988,15 +947,102 @@ html[data-theme="dark"] .btn-primary{background:linear-gradient(135deg,#3b82f6,#
             </div>
             <div class="hint-box" style="margin-top:6px">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
-              <span data-i18n="set_default_lang_note">登录页默认语言由配置文件 home.language 决定；浏览器中保存的选择优先。</span>
+              <span data-i18n="set_default_lang_note">登录页默认语言由配置文件 home.language 决定，可在下方「高级配置」中修改；浏览器中保存的选择优先。</span>
             </div>
           </div>
         </div>
-        <div class="card">
-          <div class="card-head"><h3 data-i18n="sys_info">系统信息</h3></div>
-          <dl class="kv-grid" id="sysInfo"></dl>
+
+        <div class="card" id="cfgOptimisticCard">
+          <div class="card-head">
+            <div><h3 data-i18n="cfg_cache_title">DNS 缓存 / 乐观缓存</h3><span class="sub" id="cfgCacheStatsLine"></span></div>
+            <div class="cfg-toolbar">
+              <button type="button" class="btn btn-ghost btn-sm" id="cfgCacheRefresh" data-i18n="refresh">刷新</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="cfgCacheClear" data-i18n="cfg_cache_clear">清空缓存</button>
+            </div>
+          </div>
+          <div class="cfg-switch-row">
+            <div>
+              <b data-i18n="cfg_optimistic">启用乐观缓存</b>
+              <div class="help" data-i18n="cfg_optimistic_help">开启后：缓存 TTL 过期仍立即返回旧答案（最多保留下方时长），同时后台向上游刷新；关闭时过期即回源。</div>
+            </div>
+            <label class="switch" title="乐观缓存">
+              <input type="checkbox" id="cfgOptimistic">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="form-row" id="cfgOptimisticOpts" style="margin-top:12px;display:flex;gap:12px;flex-wrap:wrap">
+            <div style="flex:1;min-width:180px">
+              <label for="cfgOptimisticHours" data-i18n="cfg_optimistic_max_age">过期后最长保留（小时）</label>
+              <input class="input" id="cfgOptimisticHours" type="number" min="0.1" max="168" step="0.5" value="12">
+            </div>
+            <div style="flex:1;min-width:180px">
+              <label for="cfgOptimisticTtl" data-i18n="cfg_optimistic_ttl">过期应答 TTL（秒）</label>
+              <input class="input" id="cfgOptimisticTtl" type="number" min="1" max="3600" step="1" value="10">
+            </div>
+          </div>
+          <details class="advanced-details" style="margin-top:12px">
+            <summary data-i18n="cfg_cache_advanced">高级：缓存容量与 TTL 范围</summary>
+            <div class="form-row" style="margin-top:10px;display:flex;gap:12px;flex-wrap:wrap">
+              <div style="flex:1;min-width:160px">
+                <label for="cfgCacheMaxEntries" data-i18n="cfg_cache_max_entries">最大缓存条目数</label>
+                <input class="input" id="cfgCacheMaxEntries" type="number" min="100" max="1000000" step="1000" value="100000">
+              </div>
+              <div style="flex:1;min-width:140px">
+                <label for="cfgCacheMinTtl" data-i18n="cfg_cache_min_ttl">最小可缓存 TTL（秒）</label>
+                <input class="input" id="cfgCacheMinTtl" type="number" min="1" max="3600" step="1" value="1">
+              </div>
+              <div style="flex:1;min-width:140px">
+                <label for="cfgCacheMaxTtl" data-i18n="cfg_cache_max_ttl">最大缓存 TTL（秒）</label>
+                <input class="input" id="cfgCacheMaxTtl" type="number" min="10" max="86400" step="10" value="3600">
+              </div>
+            </div>
+            <div class="help" data-i18n="cfg_cache_advanced_help">修改缓存容量或 TTL 后需要重启服务生效；清空缓存立即生效。</div>
+          </details>
+          <div class="cfg-toolbar" style="margin-top:10px;justify-content:flex-start">
+            <button type="button" class="btn btn-primary btn-sm" id="cfgOptimisticSave" data-i18n="cfg_optimistic_save">保存缓存设置</button>
+            <span class="sub" id="cfgOptimisticMsg"></span>
+          </div>
         </div>
+
+        <div class="card" id="cfgDnsTestCard">
+          <div class="card-head"><div><h3 data-i18n="cfg_dns_test_title">测试域名解析</h3><span class="sub" data-i18n="cfg_dns_test_sub">马上验证分流、上游与缓存是否正常（不会写入查询日志）</span></div></div>
+          <div class="cfg-toolbar" style="justify-content:flex-start;flex-wrap:wrap">
+            <input class="input mono" id="cfgDnsTestInput" data-i18n-placeholder="cfg_dns_test_ph" placeholder="例如 baidu.com 或 example.com" style="max-width:320px;flex:1;min-width:180px" spellcheck="false">
+            <button type="button" class="btn btn-primary btn-sm" id="cfgDnsTestBtn" data-i18n="cfg_dns_test_btn">测试解析</button>
+          </div>
+          <div class="test-result" id="cfgDnsTestResult" style="margin-top:10px"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div><h3 data-i18n="cfg_logs_title">实时日志</h3><span class="sub" id="cfgLogsMeta"></span></div>
+            <div class="cfg-toolbar">
+              <button type="button" class="btn btn-ghost btn-sm" id="cfgLogsRefresh" data-i18n="refresh">刷新</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="cfgLogsCopy" data-i18n="cfg_copy_logs">复制日志</button>
+            </div>
+          </div>
+          <pre class="log-view" id="cfgLogs">…</pre>
+        </div>
+
+        <details class="card" id="cfgAdvancedCard" style="padding:14px 18px">
+          <summary style="cursor:pointer;font-weight:700" data-i18n="cfg_toml_title">高级：完整配置（config.toml）</summary>
+          <div class="cfg-toolbar" style="justify-content:flex-start;margin-top:12px;flex-wrap:wrap">
+            <span class="sub cfg-meta" id="cfgConfigPath"></span>
+            <button type="button" class="btn btn-ghost btn-sm" id="cfgConfigDownload" data-i18n="cfg_config_download">下载配置备份</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="cfgConfigImportBtn" data-i18n="cfg_config_import">导入配置备份</button>
+            <input type="file" id="cfgConfigImport" accept=".toml,.txt" hidden>
+            <button type="button" class="btn btn-ghost btn-sm" id="cfgConfigReload" data-i18n="cfg_reload_file">重新读取</button>
+            <button type="button" class="btn btn-primary btn-sm" id="cfgConfigSave" data-i18n="cfg_save_apply">验证并保存</button>
+          </div>
+          <div class="hint-box" style="margin:12px 0">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:none;margin-top:1px"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+            <span data-i18n="cfg_toml_help">这里可以修改全部配置项（DNS 监听、缓存、ECS、ACL、性能、更新等）。保存前自动校验；合法性通过后热重载，监听/缓存/日志等修改会提示重启服务。</span>
+          </div>
+          <div class="cfg-notice error" id="cfgConfigError" hidden></div>
+          <textarea class="code-editor" id="cfgToml" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
+        </details>
       </section>
+
     </div>
   </div>
 </div>
@@ -1029,8 +1075,8 @@ const I18N = {
     page_update_title:"版本更新", page_update_sub:"检查更新、自动安装并配置版本清单地址",
     page_settings_title:"设置", page_settings_sub:"管理员账号、语言外观与系统运行信息",
 
-    nav_config:"配置与调试", page_config_title:"配置与调试", page_config_sub:"全平台统一的网页配置中心、实时日志与完整 config.toml 编辑",
-    cfg_eyebrow:"统一配置中心", cfg_hero_sub:"所有 DNS、上游、缓存、ECS、日志、调试与完整配置都在此网页完成；各平台共用同一套界面。", cfg_restart:"重启服务",
+    nav_config:"设置", page_config_title:"设置", page_config_sub:"账号与外观、DNS 缓存、测试解析、运行诊断与高级配置",
+    cfg_eyebrow:"设置", cfg_hero_sub:"在这里完成日常设置：账号与外观、DNS 缓存、测试解析、运行诊断与高级配置；各平台共用同一套界面。", cfg_restart:"重启服务",
     cfg_restart_confirm_title:"重启服务", cfg_restart_confirm_body:"服务将短暂中断并保存缓存快照，然后自动重启；网页登录会话会失效，需要重新登录。确定继续吗？",
     cfg_restart_queued:"服务正在重启，请稍候刷新页面…", cfg_restarting:"正在重启…",
     cfg_entry_up_t:"上游 DNS", cfg_entry_up_d:"国内外加密上游管理",
@@ -1050,6 +1096,7 @@ const I18N = {
     cfg_optimistic:"启用乐观缓存", cfg_optimistic_help:"开启后：缓存 TTL 过期仍立即返回旧答案（最多保留下方时长），同时后台向上游刷新；关闭时过期即回源。",
     cfg_optimistic_max_age:"过期后最长保留（小时）", cfg_optimistic_ttl:"过期应答 TTL（秒）", cfg_optimistic_save:"保存乐观缓存设置",
     cfg_optimistic_saved_restart:"已保存；重启服务后生效", cfg_optimistic_invalid:"保留时长需在 0.1–168 小时，TTL 需在 1–3600 秒",
+    cfg_cache_invalid:"缓存条目需 100–1000000，TTL 需满足 1 ≤ 最小 ≤ 最大 ≤ 86400",
     cfg_toml_title:"完整配置（config.toml）", cfg_reload_file:"重新读取", cfg_save_apply:"验证并保存", cfg_toml_help:"可修改全部配置项（DNS 监听、缓存、ECS、ACL、性能、更新等）。保存前自动校验；合法配置会触发热重载，监听/缓存/日志等修改会提示重启服务。",
     cfg_config_loading:"正在加载配置…", cfg_config_reloaded:"已重新读取配置文件", cfg_config_discard_title:"重新读取配置文件", cfg_config_discard_body:"当前编辑器中未保存的修改将丢失，确定重新读取磁盘上的 config.toml 吗？",
     cfg_config_saved:"配置已保存并触发热重载", cfg_config_saved_restart:"配置已保存；部分设置需要重启服务后生效", cfg_config_restart_fields:"需要重启服务后生效的配置：{fields}", cfg_no_file_dirty:"",
@@ -1068,12 +1115,12 @@ const I18N = {
     chart_empty:"等待 DNS 查询数据…", chart_requests:"请求", chart_hit_tip:"缓存命中率",
     top_domains:"热门域名", top_clients:"客户端排行", query_breakdown:"查询分布", qtypes:"查询类型", rcodes:"响应状态", top_basis:"最近 {n} 条记录",
     upstream_status:"上游状态", manage_upstreams:"管理上游", no_data:"暂无数据",
-    q_search:"域名搜索", q_search_ph:"例如 baidu.com", q_client:"客户端 IP", q_type:"类型", q_rcode:"响应", q_source:"来源", all:"全部",
-    src_upstream:"上游", src_cache:"缓存", src_refused:"拒绝", src_error:"错误", q_auto:"自动刷新", refresh:"刷新", export_csv:"导出 CSV",
-    col_time:"时间", col_client:"客户端", col_domain:"域名", col_type:"类型", col_rcode:"响应", col_latency:"耗时", col_source:"来源", col_answer:"应答",
+    q_search:"域名搜索", q_search_ph:"例如 baidu.com", q_client:"客户端 IP", q_type:"类型", q_rcode:"响应码", q_source:"解析来源", all:"全部",
+    src_upstream:"上游", src_cache:"缓存", src_refused:"拒绝", src_error:"错误", q_auto:"自动刷新", refresh:"刷新", export_csv:"导出当前结果 CSV",
+    col_time:"时间", col_client:"客户端", col_domain:"域名", col_type:"类型", col_rcode:"响应码", col_latency:"耗时", col_source:"解析来源", col_answer:"应答",
     query_meta:"缓冲 {buffer} 条 · 筛选后 {total} 条 · 显示最近 {shown} 条", query_meta_off:"查询日志未启用", query_geo_note:"地理位置查询已关闭", query_empty:"暂无匹配的解析记录，请确认设备已把 DNS 指向本机。",
     query_no_log:"查询日志未启用：请在 config.toml 的 [query_log] 中设置 enabled = true 并重启服务。",
-    query_answers:"应答记录", query_no_answers:"无应答记录", query_error:"错误", query_truncated:"应答过多，仅显示前 {n} 条", query_domain:"域名", query_source:"来源", query_latency:"耗时",
+    query_answers:"应答记录", query_no_answers:"无应答记录", query_error:"错误", query_truncated:"应答过多，仅显示前 {n} 条", query_domain:"域名", query_source:"解析来源", query_latency:"耗时",
     query_trace:"决策追踪", trace_rule:"规则", trace_group:"分组", trace_upstream:"上游", trace_selection:"选择", trace_hedge:"Hedge", trace_fallback:"Fallback", trace_cache_ms:"缓存耗时", trace_upstream_ms:"上游耗时", trace_total_ms:"总耗时",
     up_intro:"国内域名（内置 10 万+ 后缀表）走「国内上游」，其余域名走「国外上游」；每组可添加多个 DoH / DoH3 / DoT / DoQ / UDP / TCP 上游，按健康度与延迟自动择优。",
     reset_defaults:"恢复默认预设", add_upstream:"添加上游", up_domestic:"国内上游", up_domestic_sub:"匹配国内域名后缀时使用", up_foreign:"国外上游", up_foreign_sub:"其余域名（默认路由）使用",
@@ -1086,6 +1133,22 @@ const I18N = {
     up_proxy:"代理方式", up_proxy_ph:"socks5h://127.0.0.1:端口 或 http://127.0.0.1:端口", up_proxy_help:"同一台机器没装代理软件，或这是国内上游：就选「不用代理」。", up_proxy_help_auto:"已自动填好本机常用代理端口；如果代理端口被改过，请选「自定义代理地址」。", up_proxy_help_custom:"照代理软件显示的本地端口填，格式：socks5h://127.0.0.1:端口 或 http://127.0.0.1:端口",
     up_proxy_none:"不用代理（直连）", up_proxy_passwall:"用 Passwall（本机 1070 端口）", up_proxy_clash:"用 Clash / Mihomo（本机 7890 端口）", up_proxy_verge:"用 Clash Verge（本机 7897 端口）", up_proxy_v2rayn:"用 v2rayN（本机 10808 端口）", up_proxy_custom:"自定义代理地址…",
     up_proxy_badge:"代理",
+    up_quick_title:"一键添加推荐上游", up_quick_sub:"点一下加入对应分组，不用填写参数；已存在则不会重复添加", up_quick_exists:"列表里已有这个上游", up_quick_added:"已添加，正在热重载",
+    up_advanced_summary:"高级选项（引导 IP / ECS，一般不用改）",
+    q_clear:"清空筛选", q_load_more:"加载更多", q_paused_expand:"展开详情时已暂停自动刷新", q_no_more:"已显示全部",
+    q_trace_toggle:"查看技术细节（决策追踪）",
+    upd_advanced:"高级：自定义更新源", upd_rules_sub:"命中这些后缀的域名走「国内上游」，其余走「国外上游」",
+    cfg_cache_clear:"清空缓存", cfg_cache_clear_confirm_title:"清空 DNS 缓存", cfg_cache_clear_confirm_body:"将立即清空所有缓存条目（含乐观缓存）和失败短缓存，下一次查询会重新访问上游。确定继续吗？",
+    cfg_cache_cleared:"已清空缓存（{n} 条）", cfg_cache_stats:"当前缓存 {n} 条 · 约 {size}", cfg_cache_stats_unknown:"当前缓存统计不可用",
+    cfg_cache_advanced:"高级：缓存容量与 TTL 范围", cfg_cache_max_entries:"最大缓存条目数", cfg_cache_min_ttl:"最小可缓存 TTL（秒）", cfg_cache_max_ttl:"最大缓存 TTL（秒）", cfg_cache_advanced_help:"修改缓存容量或 TTL 后需要重启服务生效；清空缓存立即生效。",
+    cfg_dns_test_title:"测试域名解析", cfg_dns_test_sub:"马上验证分流、上游与缓存是否正常（不会写入查询日志）", cfg_dns_test_btn:"测试解析", cfg_dns_test_ph:"例如 baidu.com 或 example.com",
+    cfg_dns_test_running:"正在解析…", cfg_dns_test_failed:"解析失败", cfg_dns_test_ok:"{rcode} · {ms} · 来源：{source} · 规则：{rule}", cfg_dns_test_source_cache:"缓存", cfg_dns_test_source_upstream:"上游",
+    cfg_openwrt_title:"OpenWrt 接入方式", cfg_openwrt_mode_direct:"当前：直连模式（Home 直接监听 53，nft 优先接管）", cfg_openwrt_mode_dnsmasq:"当前：dnsmasq 转发（dnsmasq:53 → Home）", cfg_openwrt_mode_unknown:"当前：未检测到接入配置（可能尚未 apply）",
+    cfg_openwrt_help:"在 OpenWrt 的 SSH 中执行对应命令切换接入方式；切换后回到本页刷新查看。直连模式可与 Passwall 配合，详见 OpenWrt 说明。", cfg_copy_cmd:"复制命令",
+    cfg_restart_hint:"需要重启服务才能生效：", cfg_restart_win_hint:"点击右侧按钮重启服务（会话会失效，需要重新登录）", cfg_restart_linux_hint:"在终端执行以下命令重启：", cfg_restart_openwrt_hint:"在路由器 SSH 中执行以下命令重启：", cfg_restart_linux_cmd:"sudo systemctl restart nsgogogo-home", cfg_restart_openwrt_cmd:"/etc/init.d/nsgogogo-home restart",
+    cfg_config_download:"下载配置备份", cfg_config_import:"导入配置备份", cfg_config_exported:"配置备份已下载", cfg_config_imported:"备份已载入编辑器，请检查后点击「验证并保存」", cfg_config_import_bad:"导入失败：文件不是有效的文本配置",
+    set_show_password:"显示密码",
+    rf_home_listen:"DNS 监听地址", rf_home_dns_port:"DNS 端口", rf_home_panel_listen:"面板监听地址", rf_home_panel_port:"面板端口", rf_home_data_dir:"数据目录", rf_home_trust_ecs_client:"信任 ECS 客户端 IP", rf_home_udp_workers:"UDP 线程数", rf_home_settings_file:"面板设置文件", rf_cache:"DNS 缓存设置", rf_query_log:"查询日志设置",
     up_proxy_guide_none:"选这个就是直连，不用设置代理软件；直接点「测试连接」即可。",
     up_proxy_guide_passwall:"接下来在 Passwall 里这样设置：\n1. 确认 Passwall 已选好节点并能正常上网；\n2. 到「基本设置」→ 节点 Socks 监听端口保持默认 1070（不要改）；\n3. 到「DNS 设置」→ 关闭「DNS 重定向 / DNS 劫持」；\n4. 回到这里点「测试连接」，成功就保存。",
     up_proxy_guide_clash:"接下来在 Clash / OpenClash 里这样设置：\n1. 确认 Clash 已选好节点并能正常上网；\n2. 混合端口保持默认 7890（Clash Verge 默认 7897）；\n3. 如果开了「DNS 劫持」请关闭；\n4. 回到这里点「测试连接」，成功就保存。",
@@ -1108,20 +1171,20 @@ const I18N = {
     upd_current:"当前版本", upd_latest:"最新版本", upd_latest_unknown:"尚未检查", upd_has_new:"发现新版本 v{version}", upd_is_latest:"已是最新版本", upd_last_check:"上次检查：{time}", upd_never_checked:"尚未检查",
     upd_arch:"架构", upd_checking:"正在检查…", checking:"检查中…", installing:"安装中…", check_update:"检查更新", install_update:"立即更新", install_update_new:"立即更新到 v{version}",
     upd_restart_notice:"新版本已安装，服务正在重启，请稍候重新登录…",
-    upd_settings_title:"自动更新设置", upd_enable:"启用自动更新", upd_enable_sub:"按设定周期检查版本清单（默认每 24 小时）",
+    upd_settings_title:"自动更新设置", upd_enable:"启用自动更新", upd_enable_sub:"每天自动检查一次新版本",
     upd_manifest:"版本清单地址（manifest_url）", upd_manifest_ph:"https://github.com/izyw/NSGoGoGo-Home/releases/latest/download/latest.json", upd_manifest_help:"默认使用 GitHub Releases 官方清单；如需自建镜像可填写自己的 latest.json 地址，留空也回退官方清单。",
-    upd_auto_install:"发现新版本后自动安装", upd_auto_install_sub:"下载、SHA-256 校验、替换并重启（需配置清单地址）", save_settings:"保存设置", saving:"保存中…",
-    upd_manifest_format:"版本清单格式", upd_how_title:"自动更新如何工作", upd_how1_t:"发布", upd_how1_d:"官方 GitHub Release 提供各平台发布包与 latest.json；也可自建 HTTPS 镜像并在右侧填写清单地址。",
-    upd_how2_t:"校验", upd_how2_d:"面板检查清单版本并比较当前版本；升级包必须通过 SHA-256 与解包校验。", upd_how3_t:"替换与重启", upd_how3_d:"Linux/OpenWrt 替换二进制并重启服务；Windows 由启动器校验后替换 exe 并重启，会话失效需重新登录。",
+    upd_auto_install:"发现新版本后自动安装", upd_auto_install_sub:"下载、校验完整性、替换并自动重启", save_settings:"保存设置", saving:"保存中…",
+    upd_manifest_format:"版本清单格式（开发者）", upd_how_title:"自动更新如何工作", upd_how1_t:"检查版本", upd_how1_d:"定期读取版本清单，与当前版本比较。",
+    upd_how2_t:"校验安装包", upd_how2_d:"下载升级包后校验 SHA-256 与解包是否完整。", upd_how3_t:"替换与重启", upd_how3_d:"备份旧版本并自动替换，重启服务后生效。",
     upd_notes_title:"更新说明", upd_error_prefix:"更新失败：", upd_manifest_missing:"尚未配置更新清单地址，无法检查更新。请在右侧填写并保存。",
-    upd_rules_title:"国内域名规则", upd_rules_line:"规则：国内 {n} 条后缀", upd_rules_btn:"手动更新规则", upd_rules_updating:"正在更新…",
-    upd_rules_help:"国内域名后缀表决定哪些域名走国内上游。点击按钮从官方仓库下载最新规则，校验通过后立即热重载生效；下载的规则保存在数据目录。",
+    upd_rules_title:"国内网站直连规则", upd_rules_line:"已收录 {n} 条国内域名后缀", upd_rules_btn:"手动更新规则", upd_rules_updating:"正在更新…",
+    upd_rules_help:"规则决定哪些网站使用国内上游解析。点「手动更新规则」从官方仓库下载最新规则，校验通过后立即生效；下载的规则保存在数据目录。",
     upd_rules_source:"规则来源：{url}", upd_rules_updated_at:"上次更新：{time}", upd_rules_never:"当前使用内置规则（尚未手动更新）",
     upd_rules_src_embedded:"内置", upd_rules_src_manual:"已手动更新", upd_rules_src_config:"配置文件指定",
     toast_rules_updated:"规则已更新为 {n} 条后缀，正在生效", err_rules_update_failed:"规则更新失败", err_invalid_rules:"规则文件无效",
     set_password_title:"修改管理员密码", set_current_pw:"当前密码", set_new_pw:"新密码（至少 6 位）", set_confirm_pw:"确认新密码", save_password:"保存新密码", saving_pw:"保存中…",
     set_appearance:"语言与外观", set_language:"界面语言", set_language_help:"立即生效，并保存在当前浏览器中。", set_theme:"主题", theme_auto:"跟随系统", theme_light:"浅色", theme_dark:"深色",
-    set_default_lang_note:"登录页默认语言由配置文件 home.language 决定；浏览器中保存的选择优先。",
+    set_default_lang_note:"登录页默认语言由配置文件 home.language 决定，可在下方「高级配置」中修改；浏览器中保存的选择优先。",
     sys_info:"系统信息", sys_version:"版本", sys_arch:"架构", sys_uptime:"运行时长", sys_dns:"DNS 监听", sys_panel:"面板地址", sys_lan:"局域网 IP",
     sys_data_dir:"数据目录", sys_config:"配置文件", sys_settings:"设置文件", sys_rules:"国内规则", sys_upstreams:"上游数量", sys_querylog:"查询日志", sys_update:"自动更新",
     sys_log_on:"启用（{n} 条）", sys_log_off:"关闭", sys_upd_on:"启用", sys_upd_off:"关闭", sys_upd_configured:"已配置清单", sys_upd_unconfigured:"未配置清单", sys_rules_val:"{n} 条后缀",
@@ -1158,7 +1221,7 @@ const I18N = {
     page_update_title:"Software Update", page_update_sub:"Check for updates, auto-install and configure the manifest URL",
     page_settings_title:"Settings", page_settings_sub:"Administrator account, language, appearance and system info",
 
-    nav_config:"Config & Debug", page_config_title:"Config & Debug", page_config_sub:"Unified web configuration center, live logs and full config.toml editor for every platform",
+    nav_config:"Settings", page_config_title:"Settings", page_config_sub:"Account & appearance, DNS cache, resolution test, diagnostics and advanced config",
     cfg_eyebrow:"Unified configuration center", cfg_hero_sub:"All DNS, upstream, cache, ECS, log, debug and full config work happens on this page; every platform shares the same interface.", cfg_restart:"Restart service",
     cfg_restart_confirm_title:"Restart service", cfg_restart_confirm_body:"The service will briefly stop, save the cache snapshot and restart automatically. Your panel session will expire and you will need to sign in again. Continue?",
     cfg_restart_queued:"Service is restarting — refresh the page shortly…", cfg_restarting:"Restarting…",
@@ -1179,6 +1242,7 @@ const I18N = {
     cfg_optimistic:"Enable optimistic cache", cfg_optimistic_help:"When on, expired entries are served immediately (kept up to the age below) while refreshing in the background; when off, expired entries go back to the upstream.",
     cfg_optimistic_max_age:"Keep expired entries for (hours)", cfg_optimistic_ttl:"Expired answer TTL (seconds)", cfg_optimistic_save:"Save optimistic cache settings",
     cfg_optimistic_saved_restart:"Saved; restart the service to apply", cfg_optimistic_invalid:"Keep time must be 0.1–168 hours and TTL 1–3600 seconds",
+    cfg_cache_invalid:"Entries must be 100–1000000; TTL must satisfy 1 ≤ min ≤ max ≤ 86400",
     cfg_toml_title:"Full configuration (config.toml)", cfg_reload_file:"Reload from disk", cfg_save_apply:"Validate & save", cfg_toml_help:"Edit every setting here (DNS listener, cache, ECS, ACL, performance, updates, ...). The file is validated before saving; valid changes hot-reload, while listener/cache/query-log changes ask for a restart.",
     cfg_config_loading:"Loading configuration…", cfg_config_reloaded:"Configuration reloaded from disk", cfg_config_discard_title:"Reload configuration", cfg_config_discard_body:"Unsaved edits in the editor will be lost. Reload config.toml from disk?",
     cfg_config_saved:"Configuration saved and hot-reloaded", cfg_config_saved_restart:"Configuration saved; some settings require a service restart", cfg_config_restart_fields:"Settings that require a restart: {fields}", cfg_no_file_dirty:"",
@@ -1197,8 +1261,8 @@ const I18N = {
     chart_empty:"Waiting for DNS queries…", chart_requests:"Requests", chart_hit_tip:"Cache hit rate",
     top_domains:"Top domains", top_clients:"Top clients", query_breakdown:"Query breakdown", qtypes:"Query types", rcodes:"Response codes", top_basis:"latest {n} records",
     upstream_status:"Upstream status", manage_upstreams:"Manage upstreams", no_data:"No data yet",
-    q_search:"Domain search", q_search_ph:"e.g. baidu.com", q_client:"Client IP", q_type:"Type", q_rcode:"Response", q_source:"Source", all:"All",
-    src_upstream:"Upstream", src_cache:"Cache", src_refused:"Refused", src_error:"Error", q_auto:"Auto refresh", refresh:"Refresh", export_csv:"Export CSV",
+    q_search:"Domain search", q_search_ph:"e.g. baidu.com", q_client:"Client IP", q_type:"Type", q_rcode:"RCODE", q_source:"Resolved via", all:"All",
+    src_upstream:"Upstream", src_cache:"Cache", src_refused:"Refused", src_error:"Error", q_auto:"Auto refresh", refresh:"Refresh", export_csv:"Export filtered CSV",
     col_time:"Time", col_client:"Client", col_domain:"Domain", col_type:"Type", col_rcode:"RCODE", col_latency:"Latency", col_source:"Source", col_answer:"Answer",
     query_meta:"{buffer} buffered · {total} matched · showing latest {shown}", query_meta_off:"Query log disabled", query_geo_note:"Geo lookup disabled", query_empty:"No matching queries yet. Make sure a device uses this box as its DNS server.",
     query_no_log:"Query log is disabled: set enabled = true under [query_log] in config.toml and restart.",
@@ -1215,6 +1279,22 @@ const I18N = {
     up_proxy:"Proxy", up_proxy_ph:"socks5h://127.0.0.1:port or http://127.0.0.1:port", up_proxy_help:"No proxy software on this machine, or this is a domestic upstream? Choose \"Direct (no proxy)\".", up_proxy_help_auto:"The usual local proxy port is filled in automatically; choose \"Custom proxy\" if your port is different.", up_proxy_help_custom:"Use the local port shown in your proxy app: socks5h://127.0.0.1:port or http://127.0.0.1:port",
     up_proxy_none:"No proxy (direct)", up_proxy_passwall:"Passwall (local port 1070)", up_proxy_clash:"Clash / Mihomo (local port 7890)", up_proxy_verge:"Clash Verge (local port 7897)", up_proxy_v2rayn:"v2rayN (local port 10808)", up_proxy_custom:"Custom proxy address…",
     up_proxy_badge:"proxy",
+    up_quick_title:"One-click recommended upstreams", up_quick_sub:"Click to add to the right group without typing parameters; existing upstreams are skipped", up_quick_exists:"This upstream already exists", up_quick_added:"Added; hot-reloading now",
+    up_advanced_summary:"Advanced (bootstrap IP / ECS; usually leave unchanged)",
+    q_clear:"Clear filters", q_load_more:"Load more", q_paused_expand:"Auto-refresh paused while details are expanded", q_no_more:"All entries shown",
+    q_trace_toggle:"Show technical details (decision trace)",
+    upd_advanced:"Advanced: custom update source", upd_rules_sub:"Domains matching these suffixes use Domestic upstreams; others use Foreign upstreams",
+    cfg_cache_clear:"Clear cache", cfg_cache_clear_confirm_title:"Clear DNS cache", cfg_cache_clear_confirm_body:"All cached entries (including optimistic cache) and short failure cache will be cleared immediately; the next lookup will go upstream again. Continue?",
+    cfg_cache_cleared:"Cache cleared ({n} entries)", cfg_cache_stats:"{n} entries cached · about {size}", cfg_cache_stats_unknown:"Cache statistics unavailable",
+    cfg_cache_advanced:"Advanced: cache capacity and TTL range", cfg_cache_max_entries:"Maximum cache entries", cfg_cache_min_ttl:"Minimum cacheable TTL (s)", cfg_cache_max_ttl:"Maximum cache TTL (s)", cfg_cache_advanced_help:"Changing cache capacity or TTL requires a service restart; clearing cache takes effect immediately.",
+    cfg_dns_test_title:"Test DNS resolution", cfg_dns_test_sub:"Verify split routing, upstream and cache right now (not written to query log)", cfg_dns_test_btn:"Test", cfg_dns_test_ph:"e.g. baidu.com or example.com",
+    cfg_dns_test_running:"Resolving…", cfg_dns_test_failed:"Resolution failed", cfg_dns_test_ok:"{rcode} · {ms} · via: {source} · rule: {rule}", cfg_dns_test_source_cache:"cache", cfg_dns_test_source_upstream:"upstream",
+    cfg_openwrt_title:"OpenWrt integration mode", cfg_openwrt_mode_direct:"Current: direct mode (Home listens on 53; nft rules take over)", cfg_openwrt_mode_dnsmasq:"Current: dnsmasq forwarding (dnsmasq:53 → Home)", cfg_openwrt_mode_unknown:"Current: no integration detected (not applied yet?)",
+    cfg_openwrt_help:"Run the commands in OpenWrt SSH to switch mode, then reload this page. Direct mode works with Passwall — see the OpenWrt docs.", cfg_copy_cmd:"Copy commands",
+    cfg_restart_hint:"Restart required to apply:", cfg_restart_win_hint:"Click the button to restart (you will need to log in again)", cfg_restart_linux_hint:"Run this command in a terminal to restart:", cfg_restart_openwrt_hint:"Run this command over OpenWrt SSH to restart:", cfg_restart_linux_cmd:"sudo systemctl restart nsgogogo-home", cfg_restart_openwrt_cmd:"/etc/init.d/nsgogogo-home restart",
+    cfg_config_download:"Download config backup", cfg_config_import:"Import config backup", cfg_config_exported:"Config backup downloaded", cfg_config_imported:"Backup loaded into editor; review and click Validate & save", cfg_config_import_bad:"Import failed: not a plain-text config file",
+    set_show_password:"Show password",
+    rf_home_listen:"DNS listen address", rf_home_dns_port:"DNS port", rf_home_panel_listen:"Panel listen address", rf_home_panel_port:"Panel port", rf_home_data_dir:"Data directory", rf_home_trust_ecs_client:"Trust ECS client IP", rf_home_udp_workers:"UDP workers", rf_home_settings_file:"Panel settings file", rf_cache:"DNS cache settings", rf_query_log:"Query log settings",
     up_proxy_guide_none:"Direct connection — no proxy software needed. Click \"Test connection\".",
     up_proxy_guide_passwall:"In Passwall:\n1. Pick a working node and make sure it can browse;\n2. Basic Settings → keep the node Socks listen port at 1070;\n3. DNS Settings → turn off DNS Redirect / hijack;\n4. Back here, click \"Test connection\" and save.",
     up_proxy_guide_clash:"In Clash / OpenClash:\n1. Pick a working node and make sure it can browse;\n2. Keep Mixed Port at 7890 (Clash Verge uses 7897);\n3. Turn off DNS hijack if enabled;\n4. Back here, click \"Test connection\" and save.",
@@ -1237,20 +1317,20 @@ const I18N = {
     upd_current:"Current version", upd_latest:"Latest version", upd_latest_unknown:"Not checked yet", upd_has_new:"Version {version} available", upd_is_latest:"Up to date", upd_last_check:"Last checked: {time}", upd_never_checked:"Never checked",
     upd_arch:"Architecture", upd_checking:"Checking…", checking:"Checking…", installing:"Installing…", check_update:"Check for updates", install_update:"Update now", install_update_new:"Update to v{version}",
     upd_restart_notice:"New version installed. The service is restarting — please sign in again shortly…",
-    upd_settings_title:"Auto-update settings", upd_enable:"Enable auto-update", upd_enable_sub:"Check the manifest periodically (every 24 hours by default)",
+    upd_settings_title:"Auto-update settings", upd_enable:"Enable auto-update", upd_enable_sub:"Check for a new version once a day",
     upd_manifest:"Manifest URL (manifest_url)", upd_manifest_ph:"https://github.com/izyw/NSGoGoGo-Home/releases/latest/download/latest.json", upd_manifest_help:"Defaults to the official GitHub Releases manifest; set your own latest.json URL for a mirror, or leave empty to use the official one.",
-    upd_auto_install:"Install new versions automatically", upd_auto_install_sub:"Download, verify SHA-256, replace and restart (requires manifest URL)", save_settings:"Save settings", saving:"Saving…",
+    upd_auto_install:"Install new versions automatically", upd_auto_install_sub:"Download, verify, replace and restart automatically", save_settings:"Save settings", saving:"Saving…",
     upd_manifest_format:"Manifest format", upd_how_title:"How auto-update works", upd_how1_t:"Publish", upd_how1_d:"Official GitHub Releases provide per-platform packages and latest.json; you can also host a mirror and enter its manifest URL.",
     upd_how2_t:"Verify", upd_how2_d:"The panel compares manifest and current versions; packages must pass SHA-256 and extraction checks.", upd_how3_t:"Replace & restart", upd_how3_d:"Linux/OpenWrt replace the binary and restart; on Windows the launcher verifies and swaps the exe, then restarts. Sessions are cleared.",
     upd_notes_title:"Release notes", upd_error_prefix:"Update failed: ", upd_manifest_missing:"No manifest URL configured. Fill it in on the right and save first.",
-    upd_rules_title:"Domestic domain rules", upd_rules_line:"Rules: {n} domestic suffixes", upd_rules_btn:"Update rules manually", upd_rules_updating:"Updating…",
+    upd_rules_title:"Domestic direct-routing rules", upd_rules_line:"{n} domestic domain suffixes loaded", upd_rules_btn:"Update rules manually", upd_rules_updating:"Updating…",
     upd_rules_help:"The domestic suffix list decides which domains use domestic upstreams. Click the button to download the latest rules from the official repository; after validation they hot-reload immediately and are saved in the data directory.",
     upd_rules_source:"Rule source: {url}", upd_rules_updated_at:"Last updated: {time}", upd_rules_never:"Using built-in rules (not manually updated)",
     upd_rules_src_embedded:"Built-in", upd_rules_src_manual:"Manually updated", upd_rules_src_config:"From config file",
     toast_rules_updated:"Rules updated to {n} suffixes, applying now", err_rules_update_failed:"Rule update failed", err_invalid_rules:"Invalid rule file",
     set_password_title:"Change administrator password", set_current_pw:"Current password", set_new_pw:"New password (at least 6 chars)", set_confirm_pw:"Confirm new password", save_password:"Save new password", saving_pw:"Saving…",
     set_appearance:"Language & appearance", set_language:"Interface language", set_language_help:"Applies immediately and is stored in this browser.", set_theme:"Theme", theme_auto:"System", theme_light:"Light", theme_dark:"Dark",
-    set_default_lang_note:"The login page default comes from home.language in config; a choice saved in this browser takes precedence.",
+    set_default_lang_note:"The default login-page language comes from home.language (editable in Advanced config below); the browser choice takes precedence.",
     sys_info:"System information", sys_version:"Version", sys_arch:"Architecture", sys_uptime:"Uptime", sys_dns:"DNS listener", sys_panel:"Panel", sys_lan:"LAN IPs",
     sys_data_dir:"Data directory", sys_config:"Config file", sys_settings:"Settings file", sys_rules:"Domestic rules", sys_upstreams:"Upstreams", sys_querylog:"Query log", sys_update:"Auto-update",
     sys_log_on:"Enabled ({n} entries)", sys_log_off:"Disabled", sys_upd_on:"Enabled", sys_upd_off:"Disabled", sys_upd_configured:"Manifest configured", sys_upd_unconfigured:"No manifest", sys_rules_val:"{n} suffixes",
@@ -1282,8 +1362,10 @@ const state = {
   updateStatus: null,
   updatePlatform: null,
   updateLoaded: false,
+  cacheInfo: null,
   expanded: new Set(),
   qAuto: true,
+  queryLimit: 200,
   busy: {},
   modalOpen: false,
   updatePoll: null,
@@ -1480,17 +1562,16 @@ function updatePageTitle() {
   $all(".page").forEach(sec => { sec.hidden = sec.id !== "page-" + state.page; });
 }
 async function switchPage(page) {
-  if (!["dashboard","queries","upstreams","update","config","settings"].includes(page)) return;
+  if (!["dashboard","queries","upstreams","update","config"].includes(page)) return;
   state.page = page;
   closeModal();
   updatePageTitle();
   try {
     if (page === "dashboard") { await refreshOverview(); }
     else if (page === "queries") { await loadQueries(); }
-    else if (page === "upstreams") { await loadUpstreams(); }
+    else if (page === "upstreams") { await Promise.all([loadUpstreams(), loadUpdate()]); }
     else if (page === "update") { await loadUpdate(); }
     else if (page === "config") { await loadConfigPage(); }
-    else if (page === "settings") { await loadSystem(); renderSettings(); }
   } catch (err) {
     if (err && err.status === 401) return;
     toast(errText(err), "err");
@@ -1569,8 +1650,6 @@ function renderDashboard() {
       '<span>' + esc(t("lan_listen")) + ': <b>' + esc(listenText) + '</b></span>' +
       '<span>' + esc(t("lan_rule")) + ': <b>' + esc(t("lan_rule_val", { n: fmtNum(ov.rules ? ov.rules.domestic : 0) })) + '</b></span>' +
       '<span>' + esc(t("lan_upstreams")) + ': <b>' + esc(t("lan_upstreams_val", { d: dCount, f: fCount })) + '</b></span>' +
-      '<span>' + esc(t("lan_ecs")) + ': <b>' + t(anyEcs ? "lan_ecs_on" : "lan_ecs_off") + '</b></span>' +
-      '<span>' + esc(t("lan_cache")) + ': <b>' + esc(t("lan_cache_val", { p: fmtPct(hitRate, 0) })) + '</b></span>' +
     '</div>';
 
   // top lists
@@ -1590,7 +1669,7 @@ function renderDashboard() {
     const st = u.stats;
     const dot = !st ? "" : (st.breaker_open ? "bad" : (st.throttled || (st.failures > 0 && st.successes === 0) ? "warn" : "ok"));
     const statText = !st ? t("up_waiting") : (t("up_healthy") === "健康" ? "" : "");
-    const info = !st ? t("up_waiting") : (t("up_stats", { ok: st.successes, fail: st.failures, ms: fmtMs(st.ewma_rtt_ms) }) + (st.breaker_open ? " · " + t("up_broken") : st.throttled ? " · " + t("up_throttled") : ""));
+    const info = !st ? t("up_waiting") : (fmtMs(st.ewma_rtt_ms) + (st.breaker_open ? " · " + t("up_broken") : st.throttled ? " · " + t("up_throttled") : ""));
     return '<div class="up-mini"><span class="status-dot ' + dot + '"></span>' +
       '<span class="badge ' + (u.group === "domestic" ? "purple" : "blue") + '">' + esc(groupLabel(u.group)) + '</span>' +
       '<span class="badge proto-' + esc(u.protocol) + '">' + esc(protoLabel(u.protocol)) + '</span>' +
@@ -1700,14 +1779,22 @@ function niceMax(v) {
 }
 
 /* ---------- queries ---------- */
-function queryParams() {
+function queryFilterParams() {
   const p = new URLSearchParams();
   const search = $("#qSearch").value.trim(); const client = $("#qClient").value.trim();
   const type = $("#qType").value; const rcode = $("#qRcode").value; const source = $("#qSource").value;
   if (search) p.set("search", search); if (client) p.set("client", client);
   if (type) p.set("type", type); if (rcode) p.set("rcode", rcode); if (source) p.set("source", source);
-  p.set("limit", "200");
+  return p;
+}
+function queryParams() {
+  const p = queryFilterParams();
+  p.set("limit", String(state.queryLimit || 200));
   return p.toString();
+}
+function exportQueries() {
+  const qs = queryFilterParams().toString();
+  window.location.href = "/api/queries/export" + (qs ? "?" + qs : "");
 }
 async function loadQueries() {
   const data = await api("/api/queries?" + queryParams());
@@ -1737,8 +1824,15 @@ function renderQueries() {
     return;
   }
   meta.textContent = t("query_meta", { buffer: fmtNum(data.buffer_total), total: fmtNum(data.total), shown: fmtNum((data.entries || []).length) });
-  note.textContent = data.geo_enabled ? "" : t("query_geo_note");
   const entries = data.entries || [];
+  note.textContent = (state.expanded && state.expanded.size ? t("q_paused_expand") + " · " : "") + (data.geo_enabled ? "" : t("query_geo_note"));
+  const more = $("#qMore");
+  if (more) {
+    const shown = entries.length;
+    const hasMore = data.total > shown && shown < 2000;
+    more.hidden = !hasMore;
+    more.textContent = t("q_load_more") + " (" + fmtNum(shown) + "/" + fmtNum(data.total) + ")";
+  }
   if (!entries.length) {
     $("#queryBody").innerHTML = '<tr><td colspan="8"><div class="empty-mini" style="padding:34px 10px">' + esc(t("query_empty")) + '</div></td></tr>';
     return;
@@ -1772,7 +1866,7 @@ function renderQueries() {
       if (tr.cache_ms != null) parts.push(esc(t("trace_cache_ms")) + ': <b>' + esc(fmtMs(tr.cache_ms)) + '</b>');
       if (tr.upstream_ms != null) parts.push(esc(t("trace_upstream_ms")) + ': <b>' + esc(fmtMs(tr.upstream_ms)) + '</b>');
       if (tr.total_ms != null) parts.push(esc(t("trace_total_ms")) + ': <b>' + esc(fmtMs(tr.total_ms)) + '</b>');
-      detail += '<div class="trace-box"><span class="trace-title">' + esc(t("query_trace")) + '</span>' + parts.map(x => '<span>' + x + '</span>').join('') + '</div>';
+      detail += '<details class="trace-box"><summary class="trace-title">' + esc(t("q_trace_toggle")) + '</summary><div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px">' + parts.map(x => '<span>' + x + '</span>').join('') + '</div></details>';
     }
     detail += '<div><b style="font-size:12px">' + esc(t("query_answers")) + '</b></div>';
     if (e.answers && e.answers.length) {
@@ -1806,6 +1900,36 @@ function renderUpstreams() {
   $("#foreignCount").textContent = foreign.length;
   $("#domesticList").innerHTML = dom.length ? dom.map(upstreamCard).join("") : emptyUpstream();
   $("#foreignList").innerHTML = foreign.length ? foreign.map(upstreamCard).join("") : emptyUpstream();
+  renderUpstreamQuickAdd();
+}
+const QUICK_UPSTREAMS = [
+  { group: "domestic", protocol: "udp", address: "223.5.5.5:53", bootstrap: "", label: "AliDNS UDP（国内直连）", en: "AliDNS UDP (domestic direct)" },
+  { group: "domestic", protocol: "udp", address: "119.29.29.29:53", bootstrap: "", label: "DNSPod UDP（国内直连）", en: "DNSPod UDP (domestic direct)" },
+  { group: "domestic", protocol: "doh", address: "https://dns.alidns.com/dns-query", bootstrap: "223.5.5.5:443", label: "AliDNS DoH", en: "AliDNS DoH" },
+  { group: "foreign", protocol: "doh", address: "https://cloudflare-dns.com/dns-query", bootstrap: "1.1.1.1:443", label: "Cloudflare DoH", en: "Cloudflare DoH" },
+  { group: "foreign", protocol: "doh", address: "https://dns.google/dns-query", bootstrap: "8.8.8.8:443", label: "Google DoH", en: "Google DoH" },
+];
+function renderUpstreamQuickAdd() {
+  const box = $("#upQuickChips"); if (!box) return;
+  const existing = (state.upstreamsData && state.upstreamsData.upstreams) || [];
+  box.innerHTML = QUICK_UPSTREAMS.map((p, i) => {
+    const has = existing.some(u => u.group === p.group && u.address === p.address);
+    const label = state.lang === "en" ? p.en : p.label;
+    return '<button type="button" class="chip" data-quick-up="' + i + '"' + (has ? ' style="opacity:.55"' : '') + '>' +
+      '<span class="badge ' + (p.group === "domestic" ? "purple" : "blue") + '" style="margin-right:6px">' + esc(groupLabel(p.group)) + '</span>' + esc(label) + (has ? ' ✓' : ' +') + '</button>';
+  }).join("");
+}
+async function quickAddUpstream(index) {
+  const p = QUICK_UPSTREAMS[index]; if (!p) return;
+  const existing = (state.upstreamsData && state.upstreamsData.upstreams) || [];
+  if (existing.some(u => u.group === p.group && u.address === p.address)) { toast(t("up_quick_exists"), "info"); return; }
+  try {
+    const body = { group: p.group, protocol: p.protocol, address: p.address, bootstrap: p.bootstrap || "", ecs: true, proxy: "" };
+    const res = await api("/api/upstreams", { method: "POST", body });
+    state.upstreamsData = res; renderUpstreams();
+    toast(t("up_quick_added"), "ok");
+    setTimeout(() => { loadUpstreams(true).catch(() => {}); }, 2600);
+  } catch (err) { toast(errText(err), "err"); }
 }
 function emptyUpstream() {
   return '<div class="empty-mini" style="padding:26px 10px">' + esc(t("no_data")) + '</div>';
@@ -1839,8 +1963,6 @@ function upstreamCard(u) {
       '</div>' +
     '</div>' +
     '<div class="up-card-meta">' +
-      '<span>' + esc(t("up_bootstrap")) + ': <b>' + esc(u.bootstrap) + '</b></span>' +
-      '<span>' + esc(t("up_ecs")) + ': <b>' + (u.ecs ? t("lan_ecs_on") : t("lan_ecs_off")) + '</b></span>' +
       (u.proxy ? '<span>' + esc(t("up_proxy_badge")) + ': <b>' + esc(u.proxy) + '</b></span>' : '') +
       '<span class="badge ' + (h.cls || "gray") + '" style="margin-left:auto">' + esc(h.label) + '</span>' +
     '</div>' +
@@ -1889,10 +2011,6 @@ function openUpstreamModal(existing) {
             '<div class="help" id="upAddressHelp"></div>' +
             '<div class="preset-chips" id="upPresetChips"></div>' +
           '</div>' +
-          '<div class="form-row" id="upBootstrapRow"><label for="upBootstrap">' + esc(t("up_bootstrap")) + '</label>' +
-            '<input class="input mono" id="upBootstrap" value="' + esc(u.bootstrap) + '" placeholder="' + esc(t("up_bootstrap_ph")) + '" spellcheck="false">' +
-            '<div class="help">' + esc(t("up_bootstrap_help")) + '</div>' +
-          '</div>' +
           '<div class="form-row" id="upProxyRow"><label for="upProxyPreset">' + esc(t("up_proxy")) + '</label>' +
             '<select class="input" id="upProxyPreset">' +
               '<option value="none">' + esc(t("up_proxy_none")) + '</option>' +
@@ -1906,10 +2024,17 @@ function openUpstreamModal(existing) {
             '<div class="help" id="upProxyHelp"></div>' +
             '<div class="help" id="upProxyGuide" style="margin-top:8px;padding:9px 11px;border-radius:9px;background:var(--accent-soft);color:var(--text);white-space:pre-line"></div>' +
           '</div>' +
-          '<div class="setting-switch" style="border-bottom:0;padding-top:2px">' +
-            '<div><b>' + esc(t("up_ecs_label")) + '</b></div>' +
-            '<label class="switch"><input type="checkbox" id="upEcs"' + (u.ecs ? " checked" : "") + '><span class="track"></span></label>' +
-          '</div>' +
+          '<details class="advanced-details">' +
+            '<summary>' + esc(t("up_advanced_summary")) + '</summary>' +
+            '<div class="form-row" id="upBootstrapRow" style="margin-top:10px"><label for="upBootstrap">' + esc(t("up_bootstrap")) + '</label>' +
+              '<input class="input mono" id="upBootstrap" value="' + esc(u.bootstrap) + '" placeholder="' + esc(t("up_bootstrap_ph")) + '" spellcheck="false">' +
+              '<div class="help">' + esc(t("up_bootstrap_help")) + '</div>' +
+            '</div>' +
+            '<div class="setting-switch" style="border-bottom:0;padding-top:2px">' +
+              '<div><b>' + esc(t("up_ecs_label")) + '</b></div>' +
+              '<label class="switch"><input type="checkbox" id="upEcs"' + (u.ecs ? " checked" : "") + '><span class="track"></span></label>' +
+            '</div>' +
+          '</details>' +
           '<div class="test-result" id="upTestResult"></div>' +
         '</form>' +
       '</div>' +
@@ -2212,27 +2337,9 @@ async function loadSystem() {
   renderSettings();
 }
 function renderSettings() {
-  $all("[data-i18n]").forEach(el => { if (el.closest("#page-settings")) el.textContent = t(el.dataset.i18n); });
   $all(".lang-switch button, #settingsLangSeg button").forEach(btn => btn.classList.toggle("active", btn.dataset.setLang === state.lang));
+  $all("[data-theme-opt]").forEach(btn => btn.classList.toggle("active", btn.dataset.themeOpt === state.theme));
   applyTheme();
-  const sys = state.system; if (!sys) return;
-  const h = sys.home || {};
-  const kv = [
-    [t("sys_version"), "v" + sys.version],
-    [t("sys_arch"), sys.arch],
-    [t("sys_uptime"), fmtDuration(sys.uptime_secs)],
-    [t("sys_dns"), h.listen + ":" + h.dns_port + " (UDP/TCP)"],
-    [t("sys_panel"), "http://" + h.panel_listen + ":" + h.panel_port],
-    [t("sys_lan"), (h.addresses && h.addresses.length) ? h.addresses.join(", ") : "—"],
-    [t("sys_data_dir"), h.data_dir],
-    [t("sys_config"), h.config_path],
-    [t("sys_settings"), h.settings_path],
-    [t("sys_rules"), t("sys_rules_val", { n: fmtNum(sys.counts && sys.counts.domestic_rules) })],
-    [t("sys_upstreams"), String(sys.counts ? sys.counts.upstreams : "—")],
-    [t("sys_querylog"), (sys.query_log && sys.query_log.enabled) ? t("sys_log_on", { n: fmtNum(sys.query_log.max_entries) }) : t("sys_log_off")],
-    [t("sys_update"), (sys.update && sys.update.enabled) ? (t("sys_upd_on") + " · " + ((sys.update.manifest_url) ? t("sys_upd_configured") : t("sys_upd_unconfigured"))) : t("sys_upd_off")],
-  ];
-  $("#sysInfo").innerHTML = kv.map(([k, v]) => '<div class="kv"><dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd></div>').join("");
 }
 
 /* ---------- config & debug（全平台共用） ---------- */
@@ -2256,6 +2363,10 @@ function cfgWebUrl(sys) {
   if (host.includes(":") && !host.startsWith("[")) host = "[" + host + "]";
   return "http://" + host + ":" + (port || "—");
 }
+function restartFieldLabel(f) {
+  const map = { "home.listen":"rf_home_listen", "home.dns_port":"rf_home_dns_port", "home.panel_listen":"rf_home_panel_listen", "home.panel_port":"rf_home_panel_port", "home.data_dir":"rf_home_data_dir", "home.trust_ecs_client":"rf_home_trust_ecs_client", "home.udp_workers":"rf_home_udp_workers", "home.settings_file":"rf_home_settings_file", "cache":"rf_cache", "query_log":"rf_query_log" };
+  return map[f] ? t(map[f]) : f;
+}
 function renderConfig() {
   const sys = state.system;
   const tab = $("#cfgToml");
@@ -2265,7 +2376,19 @@ function renderConfig() {
   const isWin = plat === "windows";
   $("#cfgPlatformBadge").textContent = platformDisplay(plat);
   $("#cfgWebUrl").textContent = cfgWebUrl(sys);
-  $("#cfgRestartBtn").hidden = !isWin;
+  const restartBtn = $("#cfgRestartBtn"), restartHint = $("#cfgRestartHint");
+  if (restartBtn) restartBtn.hidden = !isWin;
+  if (restartHint) {
+    if (isWin) { restartHint.hidden = true; restartHint.innerHTML = ""; }
+    else {
+      const isOwrt = plat === "openwrt";
+      const cmd = t(isOwrt ? "cfg_restart_openwrt_cmd" : "cfg_restart_linux_cmd");
+      restartHint.hidden = false;
+      restartHint.innerHTML = '<span>' + esc(t(isOwrt ? "cfg_restart_openwrt_hint" : "cfg_restart_linux_hint")) + '</span>' +
+        '<code class="mono" style="background:var(--surface-2);padding:4px 8px;border-radius:7px;font-size:12px">' + esc(cmd) + '</code>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-copy="' + esc(cmd) + '">' + esc(t("cfg_copy_cmd")) + '</button>';
+    }
+  }
   $("#cfgStartSub").textContent = isWin ? t("cfg_start_sub_windows") : t("cfg_start_sub_other");
   const auto = sys.autostart || { supported: false, enabled: false };
   const startRows = [
@@ -2284,16 +2407,31 @@ function renderConfig() {
   const ql = sys.query_log || {};
   const upd = sys.update || {};
   const diagRows = [
-    [t("cfg_diag_version"), "v" + (sys.version || "—")],
-    [t("cfg_diag_arch"), sys.arch || "—"],
+    [t("cfg_diag_version"), "v" + (sys.version || "—") + " · " + (sys.arch || "—")],
+    [t("cfg_diag_platform"), platformDisplay(plat)],
     [t("cfg_diag_uptime"), fmtDuration(sys.uptime_secs)],
     [t("cfg_diag_upstreams"), String(sys.counts && sys.counts.upstreams !== undefined ? sys.counts.upstreams : "—")],
     [t("cfg_diag_rules"), t("sys_rules_val", { n: fmtNum(sys.counts && sys.counts.domestic_rules) })],
     [t("cfg_diag_querylog"), ql.enabled ? t("sys_log_on", { n: fmtNum(ql.max_entries) }) : t("sys_log_off")],
     [t("cfg_diag_update"), upd.enabled ? (t("sys_upd_on") + " · " + (upd.manifest_url ? t("sys_upd_configured") : t("sys_upd_unconfigured"))) : t("sys_upd_off")],
+    [t("sys_data_dir"), h.data_dir || "—"],
     [t("cfg_diag_config"), h.config_path || "—"],
+    [t("sys_settings"), h.settings_path || "—"],
   ];
   $("#cfgDiagKv").innerHTML = cfgKvHtml(diagRows);
+
+  const ow = $("#cfgOpenWrtCard");
+  if (ow) {
+    if (plat === "openwrt" && sys.openwrt_setup) {
+      const mode = sys.openwrt_setup.mode || "unknown";
+      ow.hidden = false;
+      $("#cfgOpenWrtMode").textContent = t(mode === "direct" ? "cfg_openwrt_mode_direct" : (mode === "dnsmasq" ? "cfg_openwrt_mode_dnsmasq" : "cfg_openwrt_mode_unknown"));
+      $("#cfgOpenWrtHelp").textContent = t("cfg_openwrt_help");
+      const cmds = mode === "direct" ? "nsgogogo-home-setup status\nnsgogogo-home-setup revert-direct" : (mode === "dnsmasq" ? "nsgogogo-home-setup status\nnsgogogo-home-setup apply-direct" : "nsgogogo-home-setup apply\nnsgogogo-home-setup status");
+      $("#cfgOpenWrtCmds").textContent = cmds.replace(/\n/g, " ; ");
+      const copyBtn = $("#cfgOpenWrtCopy"); if (copyBtn) copyBtn.dataset.copy = cmds.replace(/\n/g, "\n");
+    } else { ow.hidden = true; }
+  }
 
   const logs = state.logs;
   const lines = (logs && logs.lines) || [];
@@ -2308,14 +2446,17 @@ function renderConfig() {
   }
   const notice = $("#cfgRestartNotice");
   const fields = state.configNeedsRestart || [];
-  if (fields.length) {
-    notice.hidden = false;
-    notice.innerHTML = '<b>!</b><span>' + esc(t("cfg_config_restart_fields", { fields: fields.join(", ") })) + '</span>';
-  } else {
-    notice.hidden = true;
-    notice.innerHTML = "";
+  if (notice) {
+    if (fields.length) {
+      notice.hidden = false;
+      notice.innerHTML = '<b>!</b><span>' + esc(t("cfg_config_restart_fields", { fields: fields.map(restartFieldLabel).join(state.lang === "en" ? ", " : "、") })) + '</span>';
+    } else {
+      notice.hidden = true;
+      notice.innerHTML = "";
+    }
   }
 }
+
 function optimisticCacheSection(lines) {
   let start = -1;
   for (let i = 0; i < lines.length; i++) {
@@ -2331,7 +2472,7 @@ function optimisticCacheSection(lines) {
 function readOptimisticCacheConfig(content) {
   const lines = String(content || "").replace(/\r\n/g, "\n").split("\n");
   const sec = optimisticCacheSection(lines);
-  const out = { optimistic: false, staleSecs: 43200, replyTtl: 10 };
+  const out = { optimistic: false, staleSecs: 43200, replyTtl: 10, maxEntries: 100000, minTtl: 1, maxTtl: 3600 };
   if (sec.start < 0) return out;
   for (let i = sec.start + 1; i < sec.end; i++) {
     const m = lines[i].match(/^\s*([A-Za-z0-9_]+)\s*=\s*(.*)$/);
@@ -2343,10 +2484,13 @@ function readOptimisticCacheConfig(content) {
     if (m[1] === "optimistic") out.optimistic = (raw === "true" || raw === "1");
     else if (m[1] === "stale_secs") { const n = parseInt(raw, 10); if (Number.isFinite(n) && n >= 0) out.staleSecs = n; }
     else if (m[1] === "stale_reply_ttl_secs") { const n = parseInt(raw, 10); if (Number.isFinite(n) && n > 0) out.replyTtl = n; }
+    else if (m[1] === "max_entries") { const n = parseInt(raw, 10); if (Number.isFinite(n) && n > 0) out.maxEntries = n; }
+    else if (m[1] === "min_ttl_secs") { const n = parseInt(raw, 10); if (Number.isFinite(n) && n > 0) out.minTtl = n; }
+    else if (m[1] === "max_ttl_secs") { const n = parseInt(raw, 10); if (Number.isFinite(n) && n > 0) out.maxTtl = n; }
   }
   return out;
 }
-function setOptimisticCacheToml(content, optimistic, staleSecs, replyTtl) {
+function setOptimisticCacheToml(content, optimistic, staleSecs, replyTtl, maxEntries, minTtl, maxTtl) {
   const hadTrailing = /\r?\n$/.test(content || "");
   const lines = String(content || "").replace(/\r\n/g, "\n").split("\n");
   if (hadTrailing) lines.pop();
@@ -2356,7 +2500,14 @@ function setOptimisticCacheToml(content, optimistic, staleSecs, replyTtl) {
     lines.push("[cache]");
     sec = { start: lines.length - 1, end: lines.length };
   }
-  const vals = { optimistic: optimistic ? "true" : "false", stale_secs: String(staleSecs), stale_reply_ttl_secs: String(replyTtl) };
+  const vals = {
+    optimistic: optimistic ? "true" : "false",
+    stale_secs: String(staleSecs),
+    stale_reply_ttl_secs: String(replyTtl),
+    max_entries: String(maxEntries),
+    min_ttl_secs: String(minTtl),
+    max_ttl_secs: String(maxTtl),
+  };
   const seen = {};
   for (let i = sec.start + 1; i < sec.end; i++) {
     const m = lines[i].match(/^(\s*)([A-Za-z0-9_]+)(\s*)=/);
@@ -2385,8 +2536,40 @@ function syncOptimisticFromConfig() {
   cb.checked = !!c.optimistic;
   const hours = $("#cfgOptimisticHours"); if (hours) hours.value = Math.max(0.1, Math.round(c.staleSecs / 36) / 100);
   const ttl = $("#cfgOptimisticTtl"); if (ttl) ttl.value = c.replyTtl;
+  const me = $("#cfgCacheMaxEntries"); if (me) me.value = c.maxEntries;
+  const mint = $("#cfgCacheMinTtl"); if (mint) mint.value = c.minTtl;
+  const maxt = $("#cfgCacheMaxTtl"); if (maxt) maxt.value = c.maxTtl;
   const msg = $("#cfgOptimisticMsg"); if (msg) msg.textContent = "";
   syncOptimisticControls();
+}
+function fmtBytes(bytes) {
+  const n = Math.max(0, Number(bytes || 0));
+  if (n < 1024) return n + " B";
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+  return (n / 1024 / 1024).toFixed(1) + " MB";
+}
+function renderCacheStats() {
+  const el = $("#cfgCacheStatsLine");
+  if (!el) return;
+  const c = state.cacheInfo;
+  if (!c) { el.textContent = t("cfg_cache_stats_unknown"); return; }
+  el.textContent = t("cfg_cache_stats", { n: fmtNum(c.entries), size: fmtBytes(c.bytes) });
+}
+async function refreshCacheStats() {
+  const c = await api("/api/cache");
+  state.cacheInfo = c;
+  renderCacheStats();
+}
+function clearDnsCache() {
+  openConfirmModal(t("cfg_cache_clear_confirm_title"), t("cfg_cache_clear_confirm_body"), t("cfg_cache_clear"), true, async () => {
+    try {
+      const res = await api("/api/cache/clear", { method: "POST", body: {} });
+      closeModal();
+      toast(t("cfg_cache_cleared", { n: fmtNum(res.cleared) }), "ok");
+      await refreshCacheStats();
+      if (state.page === "dashboard") refreshOverview().catch(() => {});
+    } catch (err) { closeModal(); toast(errText(err), "err"); }
+  });
 }
 async function saveOptimisticConfig() {
   const cb = $("#cfgOptimistic"), btn = $("#cfgOptimisticSave"), msg = $("#cfgOptimisticMsg");
@@ -2397,10 +2580,16 @@ async function saveOptimisticConfig() {
   const optimistic = !!cb.checked;
   const hours = parseFloat(($("#cfgOptimisticHours") || {}).value || "");
   const ttl = parseInt(($("#cfgOptimisticTtl") || {}).value || "", 10);
+  const maxEntries = parseInt(($("#cfgCacheMaxEntries") || {}).value || "", 10);
+  const minTtl = parseInt(($("#cfgCacheMinTtl") || {}).value || "", 10);
+  const maxTtl = parseInt(($("#cfgCacheMaxTtl") || {}).value || "", 10);
   if (!Number.isFinite(hours) || hours < 0.1 || hours > 168 || !Number.isFinite(ttl) || ttl < 1 || ttl > 3600) {
     toast(t("cfg_optimistic_invalid"), "err"); return;
   }
-  const updated = setOptimisticCacheToml(content, optimistic, Math.round(hours * 3600), ttl);
+  if (!Number.isFinite(maxEntries) || maxEntries < 100 || maxEntries > 1000000 || !Number.isFinite(minTtl) || !Number.isFinite(maxTtl) || minTtl < 1 || maxTtl < minTtl || maxTtl > 86400) {
+    toast(t("cfg_cache_invalid"), "err"); return;
+  }
+  const updated = setOptimisticCacheToml(content, optimistic, Math.round(hours * 3600), ttl, maxEntries, minTtl, maxTtl);
   setBusy(btn, true, t("saving"));
   if (msg) msg.textContent = "";
   try {
@@ -2410,14 +2599,78 @@ async function saveOptimisticConfig() {
     state.configNeedsRestart = res.restart_required ? (res.restart_required_fields || []) : [];
     if (tab) tab.value = updated;
     renderConfig();
+    syncOptimisticFromConfig();
     const m = $("#cfgOptimisticMsg"); if (m) m.textContent = res.restart_required ? t("cfg_optimistic_saved_restart") : t("cfg_config_saved");
     toast(res.restart_required ? t("cfg_config_saved_restart") : t("cfg_config_saved"), "ok");
+    if (res.restart_required) scrollToRestartNotice();
   } catch (err) {
     if (msg) msg.textContent = errText(err);
     toast(errText(err), "err");
   } finally {
     setBusy(btn, false);
   }
+}
+function scrollToRestartNotice() {
+  const n = $("#cfgRestartNotice");
+  if (n && !n.hidden) setTimeout(() => n.scrollIntoView({ behavior: "smooth", block: "center" }), 80);
+}
+async function runDnsTest() {
+  const input = $("#cfgDnsTestInput"), btn = $("#cfgDnsTestBtn"), box = $("#cfgDnsTestResult");
+  if (!input || !btn || !box) return;
+  const name = input.value.trim();
+  if (!name) { box.className = "test-result show bad"; box.textContent = t("cfg_dns_test_failed") + " — " + t("cfg_dns_test_ph"); return; }
+  setBusy(btn, true, t("cfg_dns_test_running"));
+  box.className = "test-result show pending"; box.textContent = t("cfg_dns_test_running");
+  try {
+    const res = await api("/api/dns/test", { method: "POST", body: { name } });
+    if (!res.ok) {
+      box.className = "test-result show bad";
+      box.textContent = t("cfg_dns_test_failed") + ": " + (res.error || res.rcode || "");
+      return;
+    }
+    const tr = res.trace || {};
+    const source = res.cache_hit ? t("cfg_dns_test_source_cache") : t("cfg_dns_test_source_upstream");
+    let html = '<div><b>' + esc(t("cfg_dns_test_ok", { rcode: res.rcode, ms: fmtMs(res.latency_ms), source, rule: tr.rule || "—" })) + '</b></div>';
+    const meta = [];
+    if (tr.group) meta.push(t("trace_group") + ": " + tr.group);
+    if (tr.upstream) meta.push(t("trace_upstream") + ": " + tr.upstream);
+    if (tr.selection) meta.push(t("trace_selection") + ": " + tr.selection);
+    if (meta.length) html += '<div class="muted small" style="margin-top:4px">' + esc(meta.join(" · ")) + '</div>';
+    if (res.answers && res.answers.length) {
+      html += '<div style="margin-top:6px;line-height:1.8">' + res.answers.map(a =>
+        '<span class="badge gray">' + esc(a.type) + '</span> <span class="mono">' + esc(a.value) + '</span> <span class="muted small">TTL ' + esc(a.ttl) + 's</span>'
+      ).join("<br>") + '</div>';
+    } else {
+      html += '<div class="muted small" style="margin-top:4px">' + esc(t("unanswered")) + '</div>';
+    }
+    box.className = "test-result show ok";
+    box.innerHTML = html;
+  } catch (err) {
+    box.className = "test-result show bad"; box.textContent = errText(err);
+  } finally { setBusy(btn, false); }
+}
+function downloadConfigBackup() {
+  const tab = $("#cfgToml");
+  const content = state.configDirty && tab ? tab.value : ((state.config && state.config.content) || (tab ? tab.value : ""));
+  if (!content || !content.trim()) { toast(t("err_config_empty"), "err"); return; }
+  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "nsgogogo-home-config.toml";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast(t("cfg_config_exported"), "ok");
+}
+async function loadConfigFromFile(file) {
+  if (!file) return;
+  if (file.size > 200 * 1024) { toast(t("err_config_too_large"), "err"); return; }
+  try {
+    const text = await file.text();
+    if (!text.trim()) { toast(t("cfg_config_import_bad"), "err"); return; }
+    const card = $("#cfgAdvancedCard"); if (card) card.open = true;
+    const tab = $("#cfgToml"); tab.value = text; state.configDirty = true;
+    toast(t("cfg_config_imported"), "ok"); tab.focus();
+  } catch (_) { toast(t("cfg_config_import_bad"), "err"); }
 }
 async function loadConfigPage(opts) {
   opts = opts || {};
@@ -2426,6 +2679,7 @@ async function loadConfigPage(opts) {
     api("/api/system"),
     api("/api/logs?lines=300"),
     wantConfig ? api("/api/config") : Promise.resolve(state.config),
+    api("/api/cache").catch(() => null),
   ]);
   state.system = results[0];
   if (state.system.update) state.updateStatus = state.system.update;
@@ -2436,7 +2690,10 @@ async function loadConfigPage(opts) {
     state.configDirty = false;
     if (opts.resetNotice) state.configNeedsRestart = [];
   }
+  if (results[3]) state.cacheInfo = results[3];
+  renderSettings();
   renderConfig();
+  renderCacheStats();
   if (state.config && typeof state.config.content === "string") syncOptimisticFromConfig();
 }
 async function refreshConfigLogs() {
@@ -2513,6 +2770,7 @@ async function saveConfigFromEditor() {
     renderConfig();
     syncOptimisticFromConfig();
     toast(res.restart_required ? t("cfg_config_saved_restart") : t("cfg_config_saved"), "ok");
+    if (res.restart_required) scrollToRestartNotice();
     setTimeout(() => {
       if (state.page === "config" && !state.configDirty) loadConfigPage({ fetchConfig: false }).catch(() => {});
     }, 2800);
@@ -2591,7 +2849,11 @@ function bindEvents() {
     const themeOpt = e.target.closest("[data-theme-opt]");
     if (themeOpt) { setTheme(themeOpt.dataset.themeOpt); return; }
     const jump = e.target.closest("[data-jump]");
-    if (jump) { switchPage(jump.dataset.jump); return; }
+    if (jump) {
+      const target = jump.dataset.jump, scrollTo = jump.dataset.scroll;
+      switchPage(target).then(() => { if (scrollTo) { const el = document.getElementById(scrollTo); if (el) setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 60); } }).catch(() => {});
+      return;
+    }
     const copy = e.target.closest("[data-copy]");
     if (copy) { copyText(copy.dataset.copy); return; }
     const pageBtn = e.target.closest("#sideNav .nav-item");
@@ -2654,11 +2916,19 @@ function bindEvents() {
   let qTimer = null;
   const debounceLoad = () => { clearTimeout(qTimer); qTimer = setTimeout(() => { loadQueries().catch(err => { if (err.status !== 401) toast(errText(err), "err"); }); }, 280); };
   ["qSearch", "qClient"].forEach(id => document.getElementById(id).addEventListener("input", debounceLoad));
-  ["qType", "qRcode", "qSource"].forEach(id => document.getElementById(id).addEventListener("change", () => loadQueries().catch(err => { if (err.status !== 401) toast(errText(err), "err"); })));
+  ["qType", "qRcode", "qSource"].forEach(id => document.getElementById(id).addEventListener("change", () => { state.queryLimit = 200; loadQueries().catch(err => { if (err.status !== 401) toast(errText(err), "err"); }); }));
   $("#qRefresh").addEventListener("click", () => loadQueries().catch(err => { if (err.status !== 401) toast(errText(err), "err"); }));
-  $("#qAuto").addEventListener("change", e => { state.qAuto = e.target.checked; });
+  const qClear = $("#qClear");
+  if (qClear) qClear.addEventListener("click", () => { ["qSearch","qClient","qType","qRcode","qSource"].forEach(id => { const el = document.getElementById(id); el.value = ""; }); state.queryLimit = 200; loadQueries().catch(() => {}); });
+  const qMore = $("#qMore");
+  if (qMore) qMore.addEventListener("click", () => { state.queryLimit = Math.min(2000, (state.queryLimit || 200) + 200); loadQueries().catch(() => {}); });
+  const qExport = $("#qExport");
+  if (qExport) qExport.addEventListener("click", exportQueries);
+  $("#qAuto").addEventListener("change", e => { state.qAuto = e.target.checked; if (state.qAuto) loadQueries().catch(() => {}); });
   // upstream buttons
   $("#addUpstreamBtn").addEventListener("click", () => openUpstreamModal(null));
+  const quickChips = $("#upQuickChips");
+  if (quickChips) quickChips.addEventListener("click", e => { const b = e.target.closest("[data-quick-up]"); if (b) quickAddUpstream(Number(b.dataset.quickUp)); });
   $("#resetUpstreamsBtn").addEventListener("click", () => {
     openConfirmModal(t("up_reset_title"), t("up_reset_body"), t("confirm"), false, async () => {
       try {
@@ -2703,6 +2973,23 @@ function bindEvents() {
   });
   const cfgOptimisticSave = $("#cfgOptimisticSave");
   if (cfgOptimisticSave) cfgOptimisticSave.addEventListener("click", saveOptimisticConfig);
+  const cfgCacheRefresh = $("#cfgCacheRefresh");
+  if (cfgCacheRefresh) cfgCacheRefresh.addEventListener("click", () => refreshCacheStats().catch(err => toast(errText(err), "err")));
+  const cfgCacheClear = $("#cfgCacheClear");
+  if (cfgCacheClear) cfgCacheClear.addEventListener("click", clearDnsCache);
+  const cfgDnsTestBtn = $("#cfgDnsTestBtn");
+  if (cfgDnsTestBtn) cfgDnsTestBtn.addEventListener("click", runDnsTest);
+  const cfgDnsTestInput = $("#cfgDnsTestInput");
+  if (cfgDnsTestInput) cfgDnsTestInput.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); runDnsTest(); } });
+  const cfgConfigDownload = $("#cfgConfigDownload");
+  if (cfgConfigDownload) cfgConfigDownload.addEventListener("click", downloadConfigBackup);
+  const cfgConfigImportBtn = $("#cfgConfigImportBtn"), cfgConfigImport = $("#cfgConfigImport");
+  if (cfgConfigImportBtn && cfgConfigImport) {
+    cfgConfigImportBtn.addEventListener("click", () => cfgConfigImport.click());
+    cfgConfigImport.addEventListener("change", async () => { const f = cfgConfigImport.files && cfgConfigImport.files[0]; await loadConfigFromFile(f); cfgConfigImport.value = ""; });
+  }
+  const pwShow = $("#pwShow");
+  if (pwShow) pwShow.addEventListener("change", () => { ["pwCurrent","pwNew","pwConfirm"].forEach(id => { const el = document.getElementById(id); if (el) el.type = pwShow.checked ? "text" : "password"; }); });
   const cfgLogsRefresh = $("#cfgLogsRefresh");
   if (cfgLogsRefresh) cfgLogsRefresh.addEventListener("click", refreshConfigLogs);
   const cfgLogsCopy = $("#cfgLogsCopy");
@@ -2730,11 +3017,11 @@ function startPolling() {
     if (!state.session || document.hidden) return;
     if (state.page === "dashboard" && !state.modalOpen) refreshOverview().catch(() => {});
     if (state.page === "upstreams" && !state.modalOpen) loadUpstreams(true).catch(() => {});
-    if (state.page === "settings") { loadSystem().catch(() => {}); }
+    if (state.page === "config") { refreshCacheStats().catch(() => {}); }
   }, 5000);
   setInterval(() => {
     if (!state.session || document.hidden) return;
-    if (state.page === "queries" && state.qAuto && !state.modalOpen) {
+    if (state.page === "queries" && state.qAuto && !state.modalOpen && !(state.expanded && state.expanded.size)) {
       // 用户正在输入时跳过，避免打断
       const active = document.activeElement;
       if (active && (active.id === "qSearch" || active.id === "qClient")) return;

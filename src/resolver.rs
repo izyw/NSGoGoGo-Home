@@ -435,6 +435,16 @@ impl Resolver {
         Some(())
     }
 
+    /// 面板“测试解析”使用：走正常 Resolver 路由/缓存/上游路径，但不写入查询日志、也不走 ACL。
+    pub async fn resolve_panel_test(
+        self: &Arc<Self>,
+        request: &Message,
+        src: IpAddr,
+    ) -> (Result<Message>, bool, QueryTrace) {
+        let view = self.view_for(src);
+        self.resolve_tracked_inner(request, src, view).await
+    }
+
     pub async fn resolve_tracked(
         self: &Arc<Self>,
         request: &Message,

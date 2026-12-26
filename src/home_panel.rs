@@ -3,7 +3,7 @@
 //! 使用轻量 HTTP/1.1 服务（与 NSGoGoGo 面板同样零框架依赖），默认监听 0.0.0.0:8080。
 
 use std::collections::{HashMap, VecDeque};
-use std::net::{IpAddr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -746,7 +746,10 @@ async fn route(req: &Req, state: &HomePanelState, peer: IpAddr) -> HttpResponse 
         ("GET", "/api/overview") => handle_overview(state),
         ("GET", "/api/history") => handle_history(req, state),
         ("GET", "/api/queries") => handle_queries(req, state),
-        ("GET", "/api/queries/export") => handle_queries_export(state),
+        ("GET", "/api/queries/export") => handle_queries_export(req, state),
+        ("GET", "/api/cache") => handle_cache_get(state),
+        ("POST", "/api/cache/clear") => handle_cache_clear(state),
+        ("POST", "/api/dns/test") => handle_dns_test(req, state).await,
         ("GET", "/api/upstreams") => handle_upstreams(state),
         ("POST", "/api/upstreams") => handle_upstream_save(req, state).await,
         ("POST", "/api/upstreams/delete") => handle_upstream_delete(req, state).await,
@@ -1068,36 +1071,11 @@ fn handle_queries(req: &Req, state: &HomePanelState) -> HttpResponse {
         .and_then(|v| v.parse::<usize>().ok())
         .unwrap_or(200)
         .clamp(1, 2000);
-    let search = req
-        .query_param("search")
-        .map(|v| v.trim().to_ascii_lowercase())
-        .unwrap_or_default();
-    let client = req
-        .query_param("client")
-        .map(|v| v.trim().to_string())
-        .unwrap_or_default();
-    let qtype = req
-        .query_param("type")
-        .map(|v| v.trim().to_ascii_uppercase())
-        .unwrap_or_default();
-    let rcode = req
-        .query_param("rcode")
-        .map(|v| v.trim().to_ascii_uppercase())
-        .unwrap_or_default();
-    let source = req
-        .query_param("source")
-        .map(|v| v.trim().to_string())
-        .unwrap_or_default();
+    let filter = query_filter_from_req(req);
     let (buffer_total, newest_id, entries) = log.entries_owned(log.max_entries());
     let filtered: Vec<QueryEntry> = entries
         .into_iter()
-        .filter(|entry| {
-            (search.is_empty() || entry.qname.to_ascii_lowercase().contains(&search))
-                && (client.is_empty() || entry.client_ip.contains(&client))
-                && (qtype.is_empty() || entry.qtype.eq_ignore_ascii_case(&qtype))
-                && (rcode.is_empty() || entry.rcode.eq_ignore_ascii_case(&rcode))
-                && (source.is_empty() || entry.source.eq_ignore_ascii_case(&source))
-        })
+        .filter(|entry| query_entry_matches(entry, &filter))
         .collect();
     let total = filtered.len();
     let entries: Vec<QueryEntry> = filtered.into_iter().take(limit).collect();
@@ -1124,13 +1102,168 @@ fn csv_escape(value: &str) -> String {
     }
 }
 
-fn handle_queries_export(state: &HomePanelState) -> HttpResponse {
+type QueryFilter = (String, String, String, String, String);
+
+fn query_filter_from_req(req: &Req) -> QueryFilter {
+    let get = |name: &str| req.query_param(name).map(|v| v.trim().to_string()).unwrap_or_default();
+    (
+        get("search").to_ascii_lowercase(),
+        get("client"),
+        get("type").to_ascii_uppercase(),
+        get("rcode").to_ascii_uppercase(),
+        get("source"),
+    )
+}
+
+fn query_entry_matches(entry: &QueryEntry, f: &QueryFilter) -> bool {
+    (f.0.is_empty() || entry.qname.to_ascii_lowercase().contains(&f.0))
+        && (f.1.is_empty() || entry.client_ip.contains(&f.1))
+        && (f.2.is_empty() || entry.qtype.eq_ignore_ascii_case(&f.2))
+        && (f.3.is_empty() || entry.rcode.eq_ignore_ascii_case(&f.3))
+        && (f.4.is_empty() || entry.source.eq_ignore_ascii_case(&f.4))
+}
+
+fn handle_cache_get(state: &HomePanelState) -> HttpResponse {
+    let cache = &state.resolver.cache;
+    let cfg = &state.base_config.cache;
+    json_resp(
+        200,
+        &json!({
+            "ok": true,
+            "entries": cache.entry_count(),
+            "bytes": cache.approx_bytes(),
+            "max_entries": cfg.max_entries,
+            "max_bytes": cfg.max_bytes,
+            "min_ttl_secs": cfg.min_ttl_secs,
+            "max_ttl_secs": cfg.max_ttl_secs,
+            "optimistic": cfg.optimistic,
+            "stale_secs": cfg.stale_secs,
+            "stale_reply_ttl_secs": cfg.stale_reply_ttl_secs,
+        }),
+    )
+}
+
+fn handle_cache_clear(state: &HomePanelState) -> HttpResponse {
+    let cleared = state.resolver.cache.clear_all();
+    info!(cleared, "panel cleared DNS cache");
+    json_resp(200, &json!({ "ok": true, "cleared": cleared }))
+}
+
+async fn handle_dns_test(req: &Req, state: &HomePanelState) -> HttpResponse {
+    #[derive(Deserialize)]
+    struct TestReq {
+        name: String,
+    }
+    let body: TestReq = match req.json() {
+        Ok(body) => body,
+        Err(resp) => return resp,
+    };
+    let raw = body
+        .name
+        .trim()
+        .trim_end_matches('.')
+        .to_ascii_lowercase();
+    if raw.is_empty()
+        || raw.len() > 253
+        || !raw
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.' || b == b'_')
+        || raw.split('.').any(|label| label.is_empty() || label.len() > 63)
+    {
+        return api_error(400, "invalid_domain", "请输入有效的域名，例如 example.com");
+    }
+    let Ok(qname) = hickory_server::proto::rr::Name::from_ascii(format!("{raw}.")) else {
+        return api_error(400, "invalid_domain", "请输入有效的域名，例如 example.com");
+    };
+    let mut msg = hickory_server::proto::op::Message::new(
+        rand::random::<u16>(),
+        hickory_server::proto::op::MessageType::Query,
+        hickory_server::proto::op::OpCode::Query,
+    );
+    msg.add_query(hickory_server::proto::op::Query::query(
+        qname,
+        hickory_server::proto::rr::RecordType::A,
+    ));
+    msg.metadata.recursion_desired = true;
+    let started = Instant::now();
+    let (result, cache_hit, trace) = state
+        .resolver
+        .resolve_panel_test(&msg, IpAddr::V4(Ipv4Addr::LOCALHOST))
+        .await;
+    let latency_ms = (started.elapsed().as_secs_f64() * 1000.0 * 10.0).round() / 10.0;
+    match result {
+        Ok(response) => {
+            let rcode = format!("{:?}", response.metadata.response_code).to_ascii_uppercase();
+            let answers: Vec<Value> = response
+                .answers
+                .iter()
+                .filter(|record| record.record_type() != hickory_server::proto::rr::RecordType::OPT)
+                .map(|record| {
+                    json!({
+                        "name": record.name.to_string(),
+                        "type": record.record_type().to_string(),
+                        "ttl": record.ttl,
+                        "value": record.data.to_string(),
+                    })
+                })
+                .collect();
+            json_resp(
+                200,
+                &json!({
+                    "ok": true,
+                    "name": raw,
+                    "rcode": rcode,
+                    "answers": answers,
+                    "cache_hit": cache_hit,
+                    "latency_ms": latency_ms,
+                    "trace": trace,
+                }),
+            )
+        }
+        Err(err) => json_resp(
+            200,
+            &json!({
+                "ok": false,
+                "name": raw,
+                "rcode": "ERROR",
+                "error": format!("{err:#}"),
+                "latency_ms": latency_ms,
+                "trace": trace,
+            }),
+        ),
+    }
+}
+
+fn openwrt_setup_json(state: &HomePanelState) -> Value {
+    if crate::autostart::platform() != "openwrt" {
+        return Value::Null;
+    }
+    let direct = Path::new("/etc/nsgogogo-home/nsgg-dns-preempt.nft").exists();
+    let dnsmasq_cfg = std::fs::read_to_string("/etc/config/dhcp").unwrap_or_default();
+    let dnsmasq_conf = std::fs::read_to_string("/etc/dnsmasq.conf").unwrap_or_default();
+    let needle = format!("127.0.0.1#{}", state.info.dns_port);
+    let dnsmasq = dnsmasq_cfg.contains(&needle) || dnsmasq_conf.contains(&needle);
+    let mode = if direct {
+        "direct"
+    } else if dnsmasq {
+        "dnsmasq"
+    } else {
+        "unknown"
+    };
+    json!({ "mode": mode })
+}
+
+fn handle_queries_export(req: &Req, state: &HomePanelState) -> HttpResponse {
     let mut out = String::from(
         "timestamp_ms,client_ip,qname,qtype,rcode,latency_ms,source,answers,error,rule,group,upstream,selection,hedge,fallback,cache_ms,upstream_ms,total_ms\n",
     );
     if let Some(log) = &state.query_log {
+        let filter = query_filter_from_req(req);
         let (_, _, entries) = log.entries_owned(log.max_entries());
         for entry in entries {
+            if !query_entry_matches(&entry, &filter) {
+                continue;
+            }
             let answers = entry
                 .answers
                 .iter()
@@ -1840,6 +1973,7 @@ fn handle_system(state: &HomePanelState) -> HttpResponse {
             "autostart": crate::autostart::status(&state.info.config_path),
             "panel_managed_by_launcher": cfg!(windows),
             "config_path": state.info.config_path,
+            "openwrt_setup": openwrt_setup_json(state),
         }),
     )
 }

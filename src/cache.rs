@@ -351,6 +351,20 @@ impl DnsCache {
         self.inner.weighted_size()
     }
 
+    /// 面板展示用：按字节容量模式直接取 Moka 权重；按条目容量模式时权重恒为条目数，
+    /// 改为遍历估算（仅面板低频调用）。
+    pub fn approx_bytes(&self) -> u64 {
+        self.inner.run_pending_tasks();
+        if self.capacity_bytes {
+            self.inner.weighted_size()
+        } else {
+            self.inner
+                .iter()
+                .map(|(key, entry)| entry_weight(&key, &entry) as u64)
+                .sum()
+        }
+    }
+
     pub fn failure_active(&self, key: &CacheKey) -> bool {
         if self.failure_cache_secs == 0 {
             return false;
