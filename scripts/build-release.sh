@@ -80,7 +80,8 @@ for ARCH in "$@"; do
   install -m 644 "$ROOT/LICENSE" "$STAGE/LICENSE"
   install -m 644 "$ROOT/assets/logo.svg" "$STAGE/docs/logo.svg"
   install -m 755 "$ROOT/scripts/experience-browser.mjs" "$STAGE/scripts/experience-browser.mjs"
-  for doc in design.md verification.md dependency-patches.md performance-cache-wire-0.2.0.md windows.md unified-config-panel.md diagnostics-and-cache.md experience-check.md; do
+  [ -f "$ROOT/scripts/dns-latency-bench.mjs" ] && install -m 755 "$ROOT/scripts/dns-latency-bench.mjs" "$STAGE/scripts/dns-latency-bench.mjs"
+  for doc in design.md verification.md dependency-patches.md performance-cache-wire-0.2.0.md windows.md unified-config-panel.md diagnostics-and-cache.md experience-check.md network-checkup.md; do
     [ -f "$ROOT/docs/$doc" ] && install -m 644 "$ROOT/docs/$doc" "$STAGE/docs/$doc"
   done
 

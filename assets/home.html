@@ -501,6 +501,40 @@ details.card>summary{outline:none}
   .cache-row{flex-direction:column;align-items:stretch}
   .cache-del{align-self:flex-end}
 }
+
+/* ---------- Network checkup ---------- */
+.nc-hero-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.nc-eyebrow{font-size:11px;font-weight:700;letter-spacing:.09em;color:var(--accent);text-transform:uppercase}
+.nc-hero h2{font-size:21px;margin:4px 0 6px}
+.nc-hero .sub{color:var(--muted);font-size:13px;max-width:720px}
+.nc-actions{display:flex;gap:8px;flex-wrap:wrap}
+.nc-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
+.nc-stat{border:1px solid var(--border);background:var(--surface-2);border-radius:12px;padding:11px 14px}
+.nc-stat b{display:block;font-size:22px;line-height:1.15}
+.nc-stat span{font-size:12px;color:var(--muted)}
+.nc-stat.ok b{color:var(--ok)} .nc-stat.warn b{color:var(--warn)} .nc-stat.issue b{color:var(--danger)} .nc-stat.fixable b{color:var(--accent)}
+.nc-verdict{margin:12px 0 2px;font-size:13px;color:var(--text-2)}
+.nc-list{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.nc-item{border:1px solid var(--border);border-left:4px solid var(--border-strong);border-radius:14px;background:var(--surface);box-shadow:var(--shadow);padding:14px 16px;min-width:0}
+.nc-item.warn{border-left-color:var(--warn)} .nc-item.issue{border-left-color:var(--danger)} .nc-item.ok{border-left-color:var(--ok)}
+.nc-item-head{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.nc-item-title{font-weight:650;font-size:14.5px;display:flex;gap:8px;align-items:center;min-width:0}
+.nc-item-body{margin-top:8px;color:var(--text-2);font-size:13px;line-height:1.75}
+.nc-item-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.nc-steps{margin:6px 0 0;padding-left:22px;color:var(--text-2);font-size:12.5px;line-height:1.8}
+.nc-steps li{margin:3px 0}
+.nc-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:650;white-space:nowrap}
+.nc-pill.ok{background:var(--ok-soft);color:var(--ok)} .nc-pill.warn{background:var(--warn-soft);color:var(--warn)} .nc-pill.issue{background:var(--danger-soft);color:var(--danger)}
+.nc-all-ok{display:flex;gap:10px;align-items:center;color:var(--ok);font-weight:600;padding:16px 18px;margin-top:12px}
+.nc-passed-summary{cursor:pointer;font-weight:650;font-size:13px;color:var(--text-2);padding:2px 0}
+.nc-ok-list{display:flex;flex-direction:column;gap:2px;margin-top:10px}
+.nc-ok-row{display:flex;gap:9px;align-items:flex-start;padding:7px 0;border-bottom:1px dashed var(--border);font-size:12.5px;color:var(--text-2)}
+.nc-ok-row:last-child{border-bottom:none}
+.nc-ok-row b{font-weight:600;color:var(--text)}
+.nc-ok-row .muted{display:block;font-size:12px;margin-top:1px}
+.nc-loading{padding:22px;text-align:center;color:var(--muted)}
+.nc-error{color:var(--danger);padding:16px 18px}
+@media(max-width:700px){.nc-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.nc-hero h2{font-size:18px}}
 </style>
 </head>
 <body>
@@ -597,6 +631,10 @@ details.card>summary{outline:none}
       <button type="button" class="nav-item active" data-page="dashboard">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
         <span data-i18n="nav_dashboard">概览</span>
+      </button>
+      <button type="button" class="nav-item" data-page="network">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg>
+        <span data-i18n="nav_network">网络体检</span>
       </button>
       <button type="button" class="nav-item" data-page="queries">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="2.4"/></svg>
@@ -700,6 +738,32 @@ details.card>summary{outline:none}
           </div>
           <div id="dashUpstreams"></div>
         </div>
+      </section>
+
+      <!-- Network Checkup -->
+      <section class="page" id="page-network" hidden>
+        <div class="card nc-hero">
+          <div class="nc-hero-head">
+            <div>
+              <span class="nc-eyebrow" data-i18n="nc_eyebrow">NETWORK CHECKUP</span>
+              <h2 data-i18n="nc_hero_title">把设置调到最适合你的网络</h2>
+              <p class="sub" data-i18n="nc_hero_sub">检查当前配置、上游状态、路由器 DNS 和系统代理；能一键修好的直接点按钮，不能的给出可执行步骤。</p>
+            </div>
+            <div class="nc-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="ncRefreshBtn" data-i18n="nc_btn_refresh">重新体检</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="ncCopyBtn" data-i18n="nc_btn_copy">复制体检报告</button>
+            </div>
+          </div>
+          <div class="nc-summary" id="ncSummary"></div>
+          <div class="banner warn" id="ncPending" hidden style="margin-top:12px"></div>
+          <div class="nc-verdict" id="ncVerdict"></div>
+        </div>
+        <div class="nc-list" id="ncTodo"></div>
+        <details class="card" id="ncPassedWrap" hidden style="margin-top:12px">
+          <summary class="nc-passed-summary" id="ncPassedSummary"></summary>
+          <div class="nc-ok-list" id="ncPassedList"></div>
+        </details>
+        <p class="muted small" style="margin-top:12px" data-i18n="nc_foot">体检只读取当前配置与运行统计，不会自动修改；所有一键修复都需要你点击按钮才会执行。</p>
       </section>
 
       <!-- Queries -->
@@ -859,7 +923,7 @@ details.card>summary{outline:none}
         </details>
         <div class="card" id="upQuickCard">
           <div class="card-head">
-            <div><h3 data-i18n="up_quick_title">一键添加推荐上游</h3><span class="sub" data-i18n="up_quick_sub">点一下加入对应分组，不用填写参数；已存在则不会重复添加</span></div>
+            <div><h3 data-i18n="up_quick_title">一键添加推荐上游</h3><span class="sub" data-i18n="up_quick_sub">点一下加入对应分组，不用填写参数；已存在则不会重复添加。「路由器 DNS」是你当前路由器/光猫的本地 DNS 转发（不是公共 DNS，也不保证最快），实测是否更快请看「网络体检」</span></div>
           </div>
           <div class="preset-chips" id="upQuickChips" style="margin:0"></div>
         </div>
@@ -1336,7 +1400,7 @@ const PAGE_VERSION = (document.querySelector('meta[name="nsgg-version"]') || {})
    ============================================================ */
 const I18N = {
   "zh-CN": {
-    nav_dashboard:"概览", nav_queries:"查询日志", nav_upstreams:"上游 DNS", nav_update:"更新", nav_settings:"设置",
+    nav_dashboard:"概览", nav_network:"网络体检", nav_queries:"查询日志", nav_upstreams:"上游 DNS", nav_update:"更新", nav_settings:"设置",
     logout:"退出", theme_toggle:"切换主题", side_dns_running:"DNS 服务运行中", side_standalone:"独立运行",
     login_brand_title:"家庭加密 DNS 网关",
     login_brand_lead:"把局域网设备的 DNS 指向这台设备，即可通过 DoH / DoH3 / DoT / DoQ 加密解析，国内外域名智能分流。",
@@ -1349,6 +1413,7 @@ const I18N = {
     login_default_hint:"首次使用默认账号 ", login_default_hint2:"，默认密码 ", login_default_hint3:"，登录后请尽快修改。",
     login_foot:"登录即表示你已获授权管理本设备。会话保存在内存中，服务重启后需重新登录。",
     page_dashboard_title:"概览", page_dashboard_sub:"实时解析统计、局域网接入提示与上游健康状态",
+    page_network_title:"网络体检", page_network_sub:"找出还没调到最优的设置；能一键修复的直接点按钮，不能的给出可执行步骤",
     page_queries_title:"查询日志", page_queries_sub:"查看最近解析记录、应答详情与响应耗时",
     page_upstreams_title:"上游 DNS", page_upstreams_sub:"自由添加与设置国内、国外加密上游服务器",
     page_update_title:"版本更新", page_update_sub:"检查更新、自动安装并配置版本清单地址",
@@ -1415,7 +1480,7 @@ const I18N = {
     up_proxy:"代理方式", up_proxy_ph:"socks5h://127.0.0.1:端口 或 http://127.0.0.1:端口", up_proxy_help:"同一台机器没装代理软件，或这是国内上游：就选「不用代理」。", up_proxy_help_auto:"已自动填好本机常用代理端口；如果代理端口被改过，请选「自定义代理地址」。", up_proxy_help_custom:"照代理软件显示的本地端口填，格式：socks5h://127.0.0.1:端口 或 http://127.0.0.1:端口",
     up_proxy_none:"不用代理（直连）", up_proxy_passwall:"用 Passwall（本机 1070 端口）", up_proxy_openclash:"用 OpenClash（本机 7893 端口）", up_proxy_clash:"用 Clash / Mihomo / FlClash / CMFA（本机 7890 端口）", up_proxy_verge:"用 Clash Verge（本机 7897 端口）", up_proxy_v2rayn:"用 v2rayN（本机 10808 端口）", up_proxy_custom:"自定义代理地址…",
     up_proxy_badge:"代理",
-    up_quick_title:"一键添加推荐上游", up_quick_sub:"点一下加入对应分组，不用填写参数；已存在则不会重复添加", up_quick_exists:"列表里已有这个上游", up_quick_added:"已添加，正在热重载",
+    up_quick_title:"一键添加推荐上游", up_quick_sub:"点一下加入对应分组，不用填写参数；已存在则不会重复添加。「路由器 DNS」是你当前路由器/光猫的本地 DNS 转发（不是公共 DNS，也不保证最快），实测是否更快请看「网络体检」", up_quick_exists:"列表里已有这个上游", up_quick_added:"已添加，正在热重载",
     up_advanced_summary:"高级选项（引导 IP / ECS，一般不用改）",
     q_clear:"清空筛选", q_load_more:"加载更多", q_paused_expand:"展开详情时已暂停自动刷新", q_no_more:"已显示全部",
     q_trace_toggle:"查看技术细节（决策追踪）",
@@ -1643,10 +1708,96 @@ const I18N = {
     footer_basis:"统计基于最近 {n} 条内存查询记录与累计指标；查询日志不落盘。", uptime_prefix:"已运行 {d}",
     protocol_doh:"DoH", protocol_doh3:"DoH3", protocol_dot:"DoT", protocol_doq:"DoQ", protocol_udp:"UDP", protocol_tcp:"TCP",
     group_domestic:"国内", group_foreign:"国外", preset_group_domestic:"国内预设", preset_group_foreign:"国外预设",
-    unanswered:"—"
+    unanswered:"—",
+    nc_eyebrow:"NETWORK CHECKUP",
+    nc_hero_title:"把设置调到最适合你的网络",
+    nc_hero_sub:"检查当前配置、上游状态、路由器 DNS 和系统代理；只读体检，只有你点「一键修复」才会写入配置。",
+    nc_btn_refresh:"重新体检",
+    nc_btn_copy:"复制体检报告",
+    nc_copy_ok:"体检报告已复制",
+    nc_refreshing:"正在体检…",
+    nc_foot:"体检只读取当前配置与运行统计，不会自动修改；需要重启才生效的修复会在页面顶部提示。",
+    nc_summary_ok:"已通过",
+    nc_summary_warn:"可优化",
+    nc_summary_issue:"需处理",
+    nc_summary_fixable:"可一键修复",
+    nc_verdict_loading:"正在检查当前配置…",
+    nc_verdict_ok:"各项配置都已调整到最佳，没有发现需要处理的问题。",
+    nc_verdict_warn:"发现 {warn} 项可优化、{issue} 项需要处理；其中 {fix} 项可以直接点按钮修复。",
+    nc_verdict_issue:"发现 {issue} 项需要处理；请先看下面标红的项目并按步骤排查。",
+    nc_all_ok:"全部通过：没有发现需要调整的设置。",
+    nc_section_passed:"已通过检查（{n}）",
+    nc_pending_banner:"有 {n} 项配置已写入，需要重启 Home 后生效。",
+    nc_restart_btn:"立即重启服务",
+    nc_restart_manual:"请重启 Home 服务（systemd/procd 或 Windows 设置页的重启按钮）后刷新本页。",
+    nc_status_ok:"已通过",
+    nc_status_warn:"可优化",
+    nc_status_issue:"需处理",
+    nc_busy:"处理中…",
+    nc_fix_pending:"已写入，等待重启",
+    nc_fixed_toast:"已处理：{title}",
+    nc_fix_restart_toast:"已写入配置，重启 Home 后生效",
+    nc_fix_add_router_dns:"一键添加路由器 DNS",
+    nc_fix_prune_domestic:"一键保留最快 2 个",
+    nc_fix_enable_optimistic:"一键开启乐观缓存",
+    nc_goto_upstreams:"去上游 DNS 页",
+    nc_goto_config:"去设置页",
+    nc_goto_pw:"去修改密码",
+    nc_router_dns_title:"路由器 DNS（国内直连）",
+    nc_router_dns_warn:"Default gateway {gateway} detected. {address} is the local DNS relay on your router/ISP gateway, not a public DNS. Adding it to the domestic group usually saves a few hops, but real speed depends on router cache / ISP recursion and it may be hijacked by the router. Add it and compare on this page or with the page experience check.",
+    nc_router_dns_ok:"Router DNS ({address}) is in the domestic group. Domestic lookups can use the router/ISP cache; remove it on the Upstream DNS page if measurements or hijacking suggest otherwise.",
+    nc_router_dns_steps:"",
+    nc_domestic_upstreams_title:"国内上游延迟与数量",
+    nc_domestic_upstreams_warn:"当前国内上游延迟差距较大：最快 {fastest} ms，最慢 {slowest} ms。建议只保留最快的 2 个：{keep}；删除较慢的：{remove}。上游多并不等于更快，慢上游会参与等待/竞争而拖慢解析。",
+    nc_domestic_upstreams_samples:"国内上游有 {count} 个但缺少完整延迟样本，暂时不能判断谁更慢。请到「上游 DNS」逐个点「测试连接」，或正常使用几分钟后回来点「重新体检」。",
+    nc_domestic_upstreams_ok:"国内上游 {count} 个，延迟分布合理（2 个以内或差距不大），保留现状即可。",
+    nc_domestic_upstreams_pending:"国内上游 {count} 个；其中刚添加的上游还没有延迟样本。正常使用几分钟后再体检，Home 会自动判断是否需要精简慢上游。",
+    nc_domestic_upstreams_steps:"到「上游 DNS」页，对每个国内上游点「测试连接」；正常使用几分钟产生统计后再回来点「重新体检」。如果只有 1 个国内上游且失败，建议再添加一个公共 UDP 或 DoH 作为备用。",
+    nc_upstream_failures_title:"上游可用性",
+    nc_upstream_failures_ok:"共 {count} 个上游，未发现熔断、限流或高失败率。",
+    nc_upstream_failures_issue:"以下上游出现失败、熔断或高失败率：{items}。Home 会自动尝试其它上游，但这些故障记录会拖慢解析或让国外域名无法解析。",
+    nc_upstream_failures_steps:"打开「上游 DNS」，找到上面列出的上游并点铅笔编辑 →「测试连接」。\n国内上游失败：检查地址和端口（例如 223.5.5.5:53）以及引导 IP（DoH 用 223.5.5.5:443）；改对后保存。\n国外 DoH 失败：确认代理软件正在运行，并把代理方式改成对应预设（v2rayN 10808、Passwall 1070、OpenClash 7893、Clash/Mihomo 7890、Clash Verge 7897）；端口改过就选「自定义代理地址」。\n还是失败：点垃圾桶删除这个上游（每个分组至少保留一个）；如果全部失败，先确认代理或网络能访问上游再保存。改完回本页点「重新体检」。",
+    nc_foreign_proxy_title:"国外上游的代理",
+    nc_foreign_proxy_warn:"国外分组有上游没有设置代理：{names}。如果你所在网络需要代理才能访问国外 DNS，它们会超时或解析失败。若你能直接访问国外 DNS，可忽略此项。",
+    nc_foreign_proxy_ok_system:"检测到 Windows 系统代理已开启（{proxy}）；国外 DoH 留空代理会跟随系统代理，无需逐个填写。",
+    nc_foreign_proxy_ok:"国外上游已全部配置代理，或已有可用解析结果。",
+    nc_foreign_proxy_steps:"打开「上游 DNS」→ 国外分组 → 编辑没有代理的 DoH 上游。\n在「代理方式」里按你正在使用的代理软件选择：v2rayN（本机 10808）、Passwall（本机 1070）、OpenClash（本机 7893）、Clash/Mihomo（本机 7890）、Clash Verge（本机 7897）；端口改过就选「自定义代理地址」。\n点「测试连接」成功后保存。Windows 未开系统代理时必须选代理方式；OpenWrt 路由器上的 Home 选对应插件端口。\n若你的网络可以直接访问国外，可忽略；之后回本页点「重新体检」。",
+    nc_browser_proxy_title:"系统代理与浏览器 DNS",
+    nc_browser_proxy_warn:"检测到 Windows 系统代理正在使用（{proxy}）。通过这个代理访问的域名由代理解析，浏览器页面不会经过 Home DNS；Home 的加速主要作用于不走系统代理的应用、直连站点与缓存命中。",
+    nc_browser_proxy_ok:"未检测到 Windows 系统代理；浏览器和系统解析会按系统 DNS 配置使用 Home。",
+    nc_browser_proxy_steps:"如果你必须用代理才能访问国外网站：浏览器经系统代理的页面速度主要由代理节点决定，Home DNS 不会让这部分页面更快，这属于正常拓扑，不必强行关闭系统代理。\n想让浏览器也吃上 Home 的分流：让代理软件改用分流模式（只代理国外域名，国内直连），或使用 OpenWrt + Passwall/OpenClash 的 DNS/流量同规则分流；未走代理的国内站点会使用 Home DHCP/DNS。\n也可以保持现状：Home 仍会加速系统解析、其他不走系统代理的应用和缓存命中查询。",
+    nc_lan_listen_title:"局域网设备接入",
+    nc_lan_listen_warn:"当前 DNS 只监听 {listen}:{port}，只有本机能用；手机、平板和其他电脑无法把 Home 当 DNS。",
+    nc_lan_listen_ok:"当前 DNS 监听 {listen}:{port}，已允许局域网设备访问。",
+    nc_lan_listen_steps:"打开「设置 → 完整 config.toml」，把 [home] 的 listen 改为 \"0.0.0.0\"（或者本机局域网 IP），保存后重启 Home 服务。\n如果是 Windows：在「Windows 网络设置」把当前网络设为「专用网络」，再用管理员 PowerShell 放行入站 UDP/TCP 53（参考上游 DNS 页的 Windows 指南）。\n在手机/电脑的 Wi-Fi 设置里，把 DNS 改成这台设备的局域网 IP（请到「概览」查看「其他设备」接入地址，不要填 127.0.0.1）。\n改完后回本页点「重新体检」。",
+    nc_dns_port_title:"DNS 端口",
+    nc_dns_port_warn:"当前 DNS 监听端口是 {port}，不是标准 53。很多设备/路由器只把 DNS 请求发往 53，手机手工设置 DNS 通常也不支持自定义端口。",
+    nc_dns_port_ok:"DNS 使用标准 53 端口，设备兼容性最好。",
+    nc_dns_port_steps:"打开「设置 → 完整 config.toml」，把 [home] 的 dns_port 改为 53，保存并重启 Home 服务。\n确认 53 端口没有被 dnsmasq 等其它 DNS 占用；Linux/OpenWrt 可用 ss -lunpt | grep :53 查看，被占用时先停掉占用程序或用 nsgogogo-home-setup 配置。\n重启后回本页点「重新体检」。",
+    nc_openwrt_setup_title:"OpenWrt 与 dnsmasq 接入",
+    nc_openwrt_setup_warn:"尚未检测到 Home 与 OpenWrt dnsmasq 的接入配置（当前 {mode}）。局域网设备可能还在使用 dnsmasq 自己的 DNS，Home 不会参与解析。",
+    nc_openwrt_setup_ok:"OpenWrt 接入方式正常：{mode}。",
+    nc_openwrt_setup_steps:"用 SSH 登录 OpenWrt 路由器。\n按你的代理插件执行接入命令：配合 Passwall 用 nsgogogo-home-setup apply-direct；配合 OpenClash 或默认 dnsmasq 用 nsgogogo-home-setup apply。\n执行 nsgogogo-home-setup status 确认显示 direct 或 dnsmasq 模式；切换过模式时先 nsgogogo-home-setup revert 再重新 apply。\n手机/电脑重新连接 Wi-Fi 获取 DHCP，回本页点「重新体检」。",
+    nc_mode_direct:"直连模式（Home 直接监听局域网 53）",
+    nc_mode_dnsmasq:"dnsmasq 转发模式",
+    nc_mode_unknown:"状态未知",
+    nc_optimistic_cache_title:"乐观缓存",
+    nc_optimistic_cache_warn:"乐观缓存当前关闭。开启后，缓存过期仍可立即返回上次结果（最长保留 12 小时，返回 TTL 10 秒），后台再刷新；上游变慢/短暂断网时更稳、重复访问更快。若你的业务必须每次拿到最新记录，可以保持关闭。",
+    nc_optimistic_cache_ok:"乐观缓存已开启（过期后最多保留 {hours} 小时，过期应答 TTL {ttl} 秒）。",
+    nc_optimistic_cache_steps:"",
+    nc_default_password_title:"管理员默认密码",
+    nc_default_password_warn:"仍在使用默认账号密码（admin / admin）。管理面板可以修改 DNS 上游、配置甚至更新程序，请尽快修改密码。",
+    nc_default_password_ok:"默认密码已修改。",
+    nc_default_password_steps:"打开侧边栏「设置」→「修改管理员密码」（或点下方「去修改密码」）。\n输入当前密码和至少 6 位的新密码，保存后重新登录。\n改完回到本页点「重新体检」，此项会变为已通过。",
+    err_gateway_not_found:"未检测到本机默认网关，请确认网络连接，或手动添加上游",
+    err_nothing_to_prune:"当前国内上游无需精简，或延迟样本不足",
+    err_invalid_action:"不支持的修复动作",
+    err_config_read_failed:"读取配置文件失败",
+    err_config_write_failed:"写入配置文件失败",
+    err_config_invalid:"配置校验失败",
   },
   "en": {
-    nav_dashboard:"Dashboard", nav_queries:"Query Log", nav_upstreams:"Upstream DNS", nav_update:"Update", nav_settings:"Settings",
+    nav_dashboard:"Dashboard", nav_network:"Network Checkup", nav_queries:"Query Log", nav_upstreams:"Upstream DNS", nav_update:"Update", nav_settings:"Settings",
     logout:"Log out", theme_toggle:"Toggle theme", side_dns_running:"DNS service running", side_standalone:"Standalone",
     login_brand_title:"Encrypted DNS gateway for your home",
     login_brand_lead:"Point your LAN devices' DNS to this box and every lookup is forwarded over DoH / DoH3 / DoT / DoQ, with smart China / global split routing.",
@@ -1659,6 +1810,7 @@ const I18N = {
     login_default_hint:"First run defaults: username ", login_default_hint2:", password ", login_default_hint3:". Please change it after signing in.",
     login_foot:"By signing in you confirm you are authorized to manage this device. Sessions live in memory and are cleared on service restart.",
     page_dashboard_title:"Dashboard", page_dashboard_sub:"Live DNS statistics, LAN setup hints and upstream health",
+    page_network_title:"Network Checkup", page_network_sub:"Find settings that are not optimal yet — one-click fixes where possible, executable steps where not",
     page_queries_title:"Query Log", page_queries_sub:"Recent resolutions, answer details and response latency",
     page_upstreams_title:"Upstream DNS", page_upstreams_sub:"Add and configure encrypted domestic and foreign DNS upstreams",
     page_update_title:"Software Update", page_update_sub:"Check for updates, auto-install and configure the manifest URL",
@@ -1725,7 +1877,7 @@ const I18N = {
     up_proxy:"Proxy", up_proxy_ph:"socks5h://127.0.0.1:port or http://127.0.0.1:port", up_proxy_help:"No proxy software on this machine, or this is a domestic upstream? Choose \"Direct (no proxy)\".", up_proxy_help_auto:"The usual local proxy port is filled in automatically; choose \"Custom proxy\" if your port is different.", up_proxy_help_custom:"Use the local port shown in your proxy app: socks5h://127.0.0.1:port or http://127.0.0.1:port",
     up_proxy_none:"No proxy (direct)", up_proxy_passwall:"Passwall (local port 1070)", up_proxy_openclash:"OpenClash (local port 7893)", up_proxy_clash:"Clash / Mihomo / FlClash / CMFA (local port 7890)", up_proxy_verge:"Clash Verge (local port 7897)", up_proxy_v2rayn:"v2rayN (local port 10808)", up_proxy_custom:"Custom proxy address…",
     up_proxy_badge:"proxy",
-    up_quick_title:"One-click recommended upstreams", up_quick_sub:"Click to add to the right group without typing parameters; existing upstreams are skipped", up_quick_exists:"This upstream already exists", up_quick_added:"Added; hot-reloading now",
+    up_quick_title:"One-click recommended upstreams", up_quick_sub:"Click to add to the right group without typing parameters; existing upstreams are skipped. “Router DNS” is your router/gateway local DNS relay — not a public DNS and not guaranteed to be fastest; check measured results on Network Checkup", up_quick_exists:"This upstream already exists", up_quick_added:"Added; hot-reloading now",
     up_advanced_summary:"Advanced (bootstrap IP / ECS; usually leave unchanged)",
     q_clear:"Clear filters", q_load_more:"Load more", q_paused_expand:"Auto-refresh paused while details are expanded", q_no_more:"All entries shown",
     q_trace_toggle:"Show technical details (decision trace)",
@@ -1953,7 +2105,93 @@ const I18N = {
     footer_basis:"Stats are based on the latest {n} in-memory query records plus cumulative counters; logs are not persisted.", uptime_prefix:"Running for {d}",
     protocol_doh:"DoH", protocol_doh3:"DoH3", protocol_dot:"DoT", protocol_doq:"DoQ", protocol_udp:"UDP", protocol_tcp:"TCP",
     group_domestic:"Domestic", group_foreign:"Foreign", preset_group_domestic:"Domestic presets", preset_group_foreign:"Foreign presets",
-    unanswered:"—"
+    unanswered:"—",
+    nc_eyebrow:"NETWORK CHECKUP",
+    nc_hero_title:"Tune the setup for your actual network",
+    nc_hero_sub:"Checks current config, upstream health, router DNS and system proxy. Read-only until you click a fix button.",
+    nc_btn_refresh:"Run checkup again",
+    nc_btn_copy:"Copy report",
+    nc_copy_ok:"Checkup report copied",
+    nc_refreshing:"Checking…",
+    nc_foot:"The checkup only reads config and runtime stats; nothing is modified unless you click a fix button. Fixes that need a restart are shown at the top.",
+    nc_summary_ok:"Passed",
+    nc_summary_warn:"Can optimize",
+    nc_summary_issue:"Needs attention",
+    nc_summary_fixable:"One-click fixes",
+    nc_verdict_loading:"Checking current configuration…",
+    nc_verdict_ok:"Everything is tuned well; nothing needs attention.",
+    nc_verdict_warn:"{warn} optional improvement(s), {issue} item(s) need attention; {fix} can be fixed with one click.",
+    nc_verdict_issue:"{issue} item(s) need attention; check the red cards below first.",
+    nc_all_ok:"All checks passed: nothing needs tuning.",
+    nc_section_passed:"Passed checks ({n})",
+    nc_pending_banner:"{n} setting(s) were written and need a Home restart to take effect.",
+    nc_restart_btn:"Restart service now",
+    nc_restart_manual:"Restart the Home service (systemd/procd or the Windows restart button), then refresh this page.",
+    nc_status_ok:"Passed",
+    nc_status_warn:"Can optimize",
+    nc_status_issue:"Needs attention",
+    nc_busy:"Working…",
+    nc_fix_pending:"Written; waiting for restart",
+    nc_fixed_toast:"Done: {title}",
+    nc_fix_restart_toast:"Written to config; restart Home to take effect",
+    nc_fix_add_router_dns:"Add router DNS with one click",
+    nc_fix_prune_domestic:"Keep fastest 2 with one click",
+    nc_fix_enable_optimistic:"Enable optimistic cache",
+    nc_goto_upstreams:"Go to Upstream DNS",
+    nc_goto_config:"Go to Settings",
+    nc_goto_pw:"Change password",
+    nc_router_dns_title:"Router DNS (domestic direct)",
+    nc_router_dns_warn:"Default gateway {gateway} detected. {address} is the local DNS relay on your router/ISP gateway, not a public DNS. Adding it to the domestic group usually saves a few hops (measured around 6–11 ms), but real speed depends on router cache / ISP recursion and it may be hijacked by the router. Add it and compare on this page or with the page experience check.",
+    nc_router_dns_ok:"Router DNS ({name}, {address}) is in the domestic group. Domestic lookups can use the router/ISP cache; remove it on the Upstream DNS page if measurements or hijacking suggest otherwise.",
+    nc_router_dns_steps:"",
+    nc_domestic_upstreams_title:"Domestic upstream latency & count",
+    nc_domestic_upstreams_warn:"Domestic upstream latencies differ a lot: fastest {fastest} ms, slowest {slowest} ms. Keep only the fastest two: {keep}; remove slower ones: {remove}. More upstreams is not faster — slow ones still join races and add waiting.",
+    nc_domestic_upstreams_samples:"There are {count} domestic upstreams but not enough latency samples. Use “Test connection” on the Upstream DNS page or wait a few minutes, then run the checkup again.",
+    nc_domestic_upstreams_ok:"{count} domestic upstream(s); latency spread is reasonable (≤2 upstreams or close values). No change needed.",
+    nc_domestic_upstreams_pending:"{count} domestic upstreams; newly added ones do not have latency samples yet. Use Home for a few minutes and run the checkup again; it will decide whether any slow upstreams should be removed.",
+    nc_domestic_upstreams_steps:"Open Upstream DNS, click “Test connection” for each domestic upstream, and use Home for a few minutes so stats accumulate; then run this checkup again. If you only have one domestic upstream and it fails, add one public UDP or DoH upstream as backup.",
+    nc_upstream_failures_title:"Upstream availability",
+    nc_upstream_failures_ok:"{count} upstream(s); no circuit breaker, throttling or high failure rate detected.",
+    nc_upstream_failures_issue:"These upstreams have failures, open breakers or high failure rates: {items}. Home tries other upstreams, but these failures add latency or break foreign resolution.",
+    nc_upstream_failures_steps:"Open Upstream DNS, click the pencil icon on each listed upstream and use “Test connection”.\nDomestic failures: check address/port (e.g. 223.5.5.5:53) and bootstrap (DoH uses 223.5.5.5:443), fix and save.\nForeign DoH failures: make sure your proxy app is running and pick the matching proxy preset (v2rayN 10808, Passwall 1070, OpenClash 7893, Clash/Mihomo 7890, Clash Verge 7897); choose Custom if the port differs.\nStill failing: delete it with the trash icon (keep at least one per group). If all fail, verify the proxy/network first. Then run this checkup again.",
+    nc_foreign_proxy_title:"Proxy for foreign upstreams",
+    nc_foreign_proxy_warn:"Foreign upstreams without a proxy: {names}. If your network needs a proxy for foreign DNS, they will time out or fail. Ignore this if direct foreign DNS works for you.",
+    nc_foreign_proxy_ok_system:"Windows system proxy is enabled ({proxy}); empty foreign DoH proxy follows the system proxy automatically.",
+    nc_foreign_proxy_ok:"All foreign upstreams have a proxy configured, or resolution is already working.",
+    nc_foreign_proxy_steps:"Open Upstream DNS → Foreign group → edit a DoH upstream without proxy.\nUnder Proxy, pick the preset for your proxy app: v2rayN (local 10808), Passwall (1070), OpenClash (7893), Clash/Mihomo (7890), Clash Verge (7897); choose Custom if the port differs.\nClick “Test connection” and save. On Windows without system proxy, you must set a proxy; on an OpenWrt router pick the matching plugin port.\nIf direct foreign access works, ignore this; run the checkup again afterwards.",
+    nc_browser_proxy_title:"System proxy and browser DNS",
+    nc_browser_proxy_warn:"Windows system proxy is active ({proxy}). Domains opened through it are resolved by the proxy, so browser pages do not use Home DNS; Home speeds up non-proxied apps, direct sites and cache hits.",
+    nc_browser_proxy_ok:"No Windows system proxy detected; browser and system lookups should use the configured DNS.",
+    nc_browser_proxy_steps:"If you need a proxy for foreign sites: page speed through the system proxy is mostly determined by the proxy node; Home DNS will not speed up those pages. That is expected, and you do not have to disable the proxy.\nTo let the browser benefit from Home split routing: use a split mode (proxy only foreign domains, direct for domestic) or OpenWrt + Passwall/OpenClash with matching DNS and traffic rules; non-proxied domestic sites use Home via DHCP/DNS.\nOr leave it as is: Home still accelerates system resolution, non-proxy apps and cache hits.",
+    nc_lan_listen_title:"LAN device access",
+    nc_lan_listen_warn:"DNS is listening on {listen}:{port} only — local machine only. Phones, tablets and other PCs cannot use Home as DNS.",
+    nc_lan_listen_ok:"DNS is listening on {listen}:{port}, reachable by LAN devices.",
+    nc_lan_listen_steps:"Open Settings → Full config.toml and change [home] listen to \"0.0.0.0\" (or the LAN IP), save and restart the Home service.\nOn Windows: set the network profile to Private and allow inbound UDP/TCP 53 in an elevated PowerShell (see the Windows guide on the Upstream DNS page).\nOn phones/PCs, set Wi-Fi DNS to this host's LAN IP (see “Other devices” addresses on the Dashboard; do not use 127.0.0.1).\nThen run the checkup again.",
+    nc_dns_port_title:"DNS port",
+    nc_dns_port_warn:"DNS is listening on {port}, not standard 53. Many devices/routers only send DNS to 53, and phones usually do not support custom DNS ports.",
+    nc_dns_port_ok:"DNS uses standard port 53 for best compatibility.",
+    nc_dns_port_steps:"Open Settings → Full config.toml, set [home] dns_port to 53, save and restart the Home service.\nMake sure port 53 is not occupied by dnsmasq or another DNS; check with ss -lunpt | grep :53 and stop the other service or use nsgogogo-home-setup on OpenWrt.\nThen run the checkup again.",
+    nc_openwrt_setup_title:"OpenWrt & dnsmasq integration",
+    nc_openwrt_setup_warn:"Home integration with OpenWrt dnsmasq was not detected (current: {mode}). LAN devices may still use dnsmasq's own DNS and bypass Home.",
+    nc_openwrt_setup_ok:"OpenWrt integration is active: {mode}.",
+    nc_openwrt_setup_steps:"SSH into the OpenWrt router.\nRun the matching setup command: with Passwall use nsgogogo-home-setup apply-direct; with OpenClash or plain dnsmasq use nsgogogo-home-setup apply.\nRun nsgogogo-home-setup status and confirm direct or dnsmasq mode; if you switched modes, run nsgogogo-home-setup revert first, then apply again.\nReconnect phones/PCs to Wi-Fi to refresh DHCP, then run the checkup again.",
+    nc_mode_direct:"Direct mode (Home listens on LAN port 53)",
+    nc_mode_dnsmasq:"dnsmasq forwarding mode",
+    nc_mode_unknown:"Unknown",
+    nc_optimistic_cache_title:"Optimistic cache",
+    nc_optimistic_cache_warn:"Optimistic cache is off. When enabled, an expired entry can still answer instantly (kept up to 12 hours, reply TTL 10 s) while Home refreshes in the background — more stable on slow/offline upstreams and faster repeat visits. Keep it off if every lookup must be strictly fresh.",
+    nc_optimistic_cache_ok:"Optimistic cache is enabled (keep up to {hours} h, stale reply TTL {ttl} s).",
+    nc_optimistic_cache_steps:"",
+    nc_default_password_title:"Default admin password",
+    nc_default_password_warn:"The default admin/admin password is still in use. The panel can change upstreams, config and even update the program — change it now.",
+    nc_default_password_ok:"Default password has been changed.",
+    nc_default_password_steps:"Open Settings → Change admin password (or click “Change password” below).\nEnter the current password and a new password of at least 6 characters, save and sign in again.\nReturn to this page and run the checkup again; this item will pass.",
+    err_gateway_not_found:"No default gateway detected; check the network or add an upstream manually",
+    err_nothing_to_prune:"Domestic upstreams do not need pruning, or latency samples are insufficient",
+    err_invalid_action:"Unsupported fix action",
+    err_config_read_failed:"Failed to read config file",
+    err_config_write_failed:"Failed to write config file",
+    err_config_invalid:"Config validation failed",
   }
 };
 
@@ -1987,6 +2225,9 @@ const state = {
   logs: null,
   diagReport: null,
   experienceReport: null,
+  networkReport: null,
+  networkFixBusy: "",
+  networkPending: new Set(),
   diagUpstreams: null,
   cacheEntries: [],
   cacheMatched: 0,
@@ -2041,6 +2282,7 @@ function setLang(lang) {
     renderDashboard(); renderQueries(); renderUpstreams(); renderUpdate(); renderSettings(); renderConfig();
     if (state.diagReport) renderDiagReport();
     if (state.experienceReport) renderExperienceReport();
+    if (state.networkReport) renderNetworkCheckup();
     if (state.cacheLoaded) renderCacheList();
     if (state.modalOpen) closeModal();
   } else {
@@ -2191,12 +2433,13 @@ function updatePageTitle() {
   $all(".page").forEach(sec => { sec.hidden = sec.id !== "page-" + state.page; });
 }
 async function switchPage(page) {
-  if (!["dashboard","queries","upstreams","update","config"].includes(page)) return;
+  if (!["dashboard","network","queries","upstreams","update","config"].includes(page)) return;
   state.page = page;
   closeModal();
   updatePageTitle();
   try {
     if (page === "dashboard") { await refreshOverview(); }
+    else if (page === "network") { await loadNetworkCheckup(); }
     else if (page === "queries") { await loadQueries(); }
     else if (page === "upstreams") { await loadUpstreams(); }
     else if (page === "update") { await loadUpdate(); }
@@ -2554,7 +2797,7 @@ function renderUpstreamQuickAdd() {
   const choices = [];
   if (state.gatewayInfo) {
     choices.push({ group: "domestic", protocol: "udp", address: state.gatewayInfo + ":53", bootstrap: "",
-      label: "本地网关 UDP · " + state.gatewayInfo + "（国内最快）", en: "Local gateway UDP · " + state.gatewayInfo + " (fastest domestic)", gateway: true });
+      label: "路由器 DNS · " + state.gatewayInfo + ":53", en: "Router DNS · " + state.gatewayInfo + ":53", gateway: true });
   }
   choices.push(...QUICK_UPSTREAMS);
   state.quickChoices = choices;
@@ -3053,6 +3296,232 @@ function renderSettings() {
   applyTheme();
 }
 
+/* ---------- network checkup ---------- */
+function ncRawList(items, mapper, sep) {
+  return (items || []).map(mapper).join(sep || (state.lang === "en" ? ", " : "、"));
+}
+function ncBriefUp(u) {
+  const p = (u.p50_ms !== null && u.p50_ms !== undefined) ? " · P50 " + Math.round(Number(u.p50_ms)) + " ms" : "";
+  return (u.name || u.id || "?") + " (" + (u.address || "") + p + ")";
+}
+function ncSteps(key) {
+  const raw = t(key);
+  return raw ? raw.split("\n").map(x => x.trim()).filter(Boolean) : [];
+}
+function ncGotoFor(id) {
+  const map = {
+    router_dns: ["upstreams", "nc_goto_upstreams", ""],
+    domestic_upstreams: ["upstreams", "nc_goto_upstreams", ""],
+    upstream_failures: ["upstreams", "nc_goto_upstreams", ""],
+    foreign_proxy: ["upstreams", "nc_goto_upstreams", ""],
+    lan_listen: ["config", "nc_goto_config", "cfgAdvancedCard"],
+    dns_port: ["config", "nc_goto_config", "cfgAdvancedCard"],
+    optimistic_cache: ["config", "nc_goto_config", "cfgAdvancedCard"],
+    default_password: ["config", "nc_goto_pw", "pwCard"],
+  };
+  const m = map[id];
+  return m ? { page: m[0], label: t(m[1]), scroll: m[2] } : null;
+}
+function ncFixLabel(action) {
+  const key = { add_router_dns: "nc_fix_add_router_dns", prune_domestic: "nc_fix_prune_domestic", enable_optimistic: "nc_fix_enable_optimistic" }[action];
+  return key ? t(key) : t("nc_fix_pending");
+}
+function ncModeLabel(mode) {
+  const key = "nc_mode_" + String(mode || "unknown");
+  const val = t(key);
+  return val === key ? String(mode || t("nc_mode_unknown")) : val;
+}
+function ncCheckView(item) {
+  const d = item.data || {};
+  const ok = item.status === "ok";
+  switch (item.id) {
+    case "router_dns":
+      return { title: t("nc_router_dns_title"), body: ok ? t("nc_router_dns_ok", { address: d.address || "" }) : t("nc_router_dns_warn", { gateway: d.gateway || "", address: d.address || "" }), steps: [] };
+    case "domestic_upstreams": {
+      if (ok) return { title: t("nc_domestic_upstreams_title"), body: d.need_samples ? t("nc_domestic_upstreams_pending", { count: d.count || 0 }) : t("nc_domestic_upstreams_ok", { count: d.count || 0 }), steps: [] };
+      if (item.fix) return {
+        title: t("nc_domestic_upstreams_title"),
+        body: t("nc_domestic_upstreams_warn", {
+          fastest: Math.round(Number(d.fastest_ms || 0)),
+          slowest: Math.round(Number(d.slowest_ms || 0)),
+          keep: ncRawList(d.keep, ncBriefUp),
+          remove: ncRawList(d.remove, ncBriefUp),
+        }),
+        steps: [],
+      };
+      return { title: t("nc_domestic_upstreams_title"), body: t("nc_domestic_upstreams_samples", { count: d.count || 0 }), steps: ncSteps("nc_domestic_upstreams_steps") };
+    }
+    case "upstream_failures": {
+      if (ok) return { title: t("nc_upstream_failures_title"), body: t("nc_upstream_failures_ok", { count: d.count || 0 }), steps: [] };
+      const items = ncRawList(d.items, u => (u.name || "?") + " (" + (u.address || "") + " · ✓" + (u.successes || 0) + " / ✗" + (u.failures || 0) + ")");
+      return { title: t("nc_upstream_failures_title"), body: t("nc_upstream_failures_issue", { items }), steps: ncSteps("nc_upstream_failures_steps") };
+    }
+    case "foreign_proxy": {
+      if (ok) {
+        const body = d.mode === "system_proxy" ? t("nc_foreign_proxy_ok_system", { proxy: d.proxy || "—" }) : t("nc_foreign_proxy_ok");
+        return { title: t("nc_foreign_proxy_title"), body, steps: [] };
+      }
+      const names = ncRawList(d.empty, x => String(x));
+      return { title: t("nc_foreign_proxy_title"), body: t("nc_foreign_proxy_warn", { names }), steps: ncSteps("nc_foreign_proxy_steps") };
+    }
+    case "browser_proxy":
+      return { title: t("nc_browser_proxy_title"), body: ok ? t("nc_browser_proxy_ok") : t("nc_browser_proxy_warn", { proxy: d.proxy || "—" }), steps: ok ? [] : ncSteps("nc_browser_proxy_steps") };
+    case "lan_listen":
+      return { title: t("nc_lan_listen_title"), body: ok ? t("nc_lan_listen_ok", { listen: d.listen || "", port: d.dns_port || 53 }) : t("nc_lan_listen_warn", { listen: d.listen || "", port: d.dns_port || 53 }), steps: ok ? [] : ncSteps("nc_lan_listen_steps") };
+    case "dns_port":
+      return { title: t("nc_dns_port_title"), body: ok ? t("nc_dns_port_ok") : t("nc_dns_port_warn", { port: d.port || "—" }), steps: ok ? [] : ncSteps("nc_dns_port_steps") };
+    case "openwrt_setup":
+      return { title: t("nc_openwrt_setup_title"), body: ok ? t("nc_openwrt_setup_ok", { mode: ncModeLabel(d.mode) }) : t("nc_openwrt_setup_warn", { mode: ncModeLabel(d.mode) }), steps: ok ? [] : ncSteps("nc_openwrt_setup_steps") };
+    case "optimistic_cache": {
+      const hours = Math.round(Number(d.stale_secs || 43200) / 36) / 100;
+      const ttl = d.reply_ttl_secs || 10;
+      return { title: t("nc_optimistic_cache_title"), body: ok ? t("nc_optimistic_cache_ok", { hours, ttl }) : t("nc_optimistic_cache_warn"), steps: [] };
+    }
+    case "default_password":
+      return { title: t("nc_default_password_title"), body: ok ? t("nc_default_password_ok") : t("nc_default_password_warn"), steps: ok ? [] : ncSteps("nc_default_password_steps") };
+    default:
+      return { title: item.id || "—", body: "", steps: [] };
+  }
+}
+function ncItemHtml(item) {
+  const view = ncCheckView(item);
+  const d = item.data || {};
+  const pending = state.networkPending.has(item.id);
+  const busy = !!item.fix && state.networkFixBusy === item.fix;
+  let actions = "";
+  if (item.fix && !pending) {
+    actions += '<button type="button" class="btn btn-primary btn-sm" data-nc-fix="' + esc(item.fix) + '"' + (busy || state.networkFixBusy ? " disabled" : "") + '>' + esc(busy ? t("nc_busy") : ncFixLabel(item.fix)) + '</button>';
+  }
+  if (pending) actions += '<span class="badge amber">' + esc(t("nc_fix_pending")) + '</span>';
+  const goto = ncGotoFor(item.id);
+  if (goto && !item.fix) {
+    actions += '<button type="button" class="btn btn-ghost btn-sm" data-jump="' + esc(goto.page) + '"' + (goto.scroll ? ' data-scroll="' + esc(goto.scroll) + '"' : "") + '>' + esc(goto.label) + '</button>';
+  }
+  const steps = (view.steps && view.steps.length)
+    ? '<ol class="nc-steps">' + view.steps.map(step => '<li>' + esc(step) + '</li>').join("") + '</ol>'
+    : "";
+  return '<div class="nc-item ' + esc(item.status) + '">' +
+    '<div class="nc-item-head"><div class="nc-item-title">' + esc(view.title) + '</div><span class="nc-pill ' + esc(item.status) + '">' + esc(t("nc_status_" + item.status)) + '</span></div>' +
+    '<div class="nc-item-body">' + esc(view.body).replace(/\n/g, "<br>") + '</div>' + steps +
+    (actions ? '<div class="nc-item-actions">' + actions + '</div>' : "") +
+    '</div>';
+}
+function renderNetworkCheckup() {
+  const rep = state.networkReport;
+  if (!rep) return;
+  $all("[data-i18n]").forEach(el => { if (el.closest("#page-network")) el.textContent = t(el.dataset.i18n); });
+  const checks = (rep.checks || []).slice();
+  const order = { issue: 0, warn: 1, ok: 2 };
+  checks.sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9));
+  const s = rep.summary || {};
+  const summaryEl = $("#ncSummary");
+  if (summaryEl) {
+    const cards = [
+      ["ok", s.ok || 0, t("nc_summary_ok")],
+      ["warn", s.warn || 0, t("nc_summary_warn")],
+      ["issue", s.issue || 0, t("nc_summary_issue")],
+      ["fixable", s.fixable || 0, t("nc_summary_fixable")],
+    ];
+    summaryEl.innerHTML = cards.map(c => '<div class="nc-stat ' + c[0] + '"><b>' + esc(c[1]) + '</b><span>' + esc(c[2]) + '</span></div>').join("");
+  }
+  const verdict = $("#ncVerdict");
+  if (verdict) {
+    if ((s.warn || 0) === 0 && (s.issue || 0) === 0) verdict.textContent = t("nc_verdict_ok");
+    else if ((s.warn || 0) === 0) verdict.textContent = t("nc_verdict_issue", { issue: s.issue || 0 });
+    else verdict.textContent = t("nc_verdict_warn", { warn: s.warn || 0, issue: s.issue || 0, fix: s.fixable || 0 });
+  }
+  const pendingEl = $("#ncPending");
+  if (pendingEl) {
+    const n = state.networkPending.size;
+    pendingEl.hidden = n === 0;
+    if (n) {
+      const msg = t("nc_pending_banner", { n }) + (rep.platform === "windows" ? "" : " " + t("nc_restart_manual"));
+      pendingEl.innerHTML = '<span style="flex:1 1 260px">' + esc(msg) + '</span>' +
+        (rep.platform === "windows"
+          ? '<button type="button" class="btn btn-sm btn-primary" data-nc-restart="1">' + esc(t("nc_restart_btn")) + '</button>'
+          : '');
+    } else pendingEl.innerHTML = "";
+  }
+  const todo = checks.filter(c => c.status !== "ok");
+  const passed = checks.filter(c => c.status === "ok");
+  const todoEl = $("#ncTodo");
+  if (todoEl) {
+    todoEl.innerHTML = todo.length
+      ? todo.map(ncItemHtml).join("")
+      : '<div class="card nc-all-ok"><span class="nc-pill ok">✓</span><span>' + esc(t("nc_all_ok")) + '</span></div>';
+  }
+  const passedWrap = $("#ncPassedWrap"), passedSummary = $("#ncPassedSummary"), passedList = $("#ncPassedList");
+  if (passedWrap && passedSummary && passedList) {
+    passedWrap.hidden = passed.length === 0;
+    passedSummary.textContent = t("nc_section_passed", { n: passed.length });
+    passedList.innerHTML = passed.map(item => {
+      const view = ncCheckView(item);
+      return '<div class="nc-ok-row"><span class="nc-pill ok">✓</span><div><b>' + esc(view.title) + '</b><span class="muted">' + esc(view.body) + '</span></div></div>';
+    }).join("");
+  }
+}
+async function loadNetworkCheckup(silent) {
+  const btn = $("#ncRefreshBtn"), todo = $("#ncTodo"), verdict = $("#ncVerdict");
+  if (!silent) {
+    if (btn) setBusy(btn, true, t("nc_refreshing"));
+    if (!state.networkReport) {
+      if (verdict) verdict.textContent = t("nc_verdict_loading");
+      if (todo) todo.innerHTML = '<div class="card nc-loading"><span class="spinner"></span> ' + esc(t("nc_verdict_loading")) + '</div>';
+    }
+  }
+  try {
+    const res = await api("/api/network/checkup");
+    state.networkReport = res.report;
+    renderNetworkCheckup();
+  } catch (err) {
+    if (err && err.status === 401) return;
+    if (todo) todo.innerHTML = '<div class="card nc-error">' + esc(errText(err)) + '</div>';
+    if (verdict) verdict.textContent = "";
+    if (!silent) toast(errText(err), "err");
+  } finally {
+    if (btn) setBusy(btn, false);
+  }
+}
+async function runNetworkFix(action) {
+  if (!action || state.networkFixBusy) return;
+  const item = ((state.networkReport && state.networkReport.checks) || []).find(c => c.fix === action);
+  state.networkFixBusy = action;
+  renderNetworkCheckup();
+  try {
+    const res = await api("/api/network/fix", { method: "POST", body: { action } });
+    if (res.restart_required) {
+      if (item) state.networkPending.add(item.id);
+      toast(t("nc_fix_restart_toast"), "info");
+    } else {
+      toast(t("nc_fixed_toast", { title: item ? ncCheckView(item).title : action }), "ok");
+    }
+    await loadNetworkCheckup(true);
+  } catch (err) {
+    if (!(err && err.status === 401)) toast(errText(err), "err");
+  } finally {
+    state.networkFixBusy = "";
+    renderNetworkCheckup();
+  }
+}
+function networkReportText() {
+  const rep = state.networkReport;
+  if (!rep) return "";
+  const checks = (rep.checks || []).slice().sort((a, b) => ({ issue: 0, warn: 1, ok: 2 }[a.status] ?? 9) - ({ issue: 0, warn: 1, ok: 2 }[b.status] ?? 9));
+  const lines = ["NSGoGoGo Home " + rep.version + " · " + platformDisplay(rep.platform), new Date(rep.generated_at_ms).toLocaleString(locale()), ""];
+  for (const item of checks) {
+    const v = ncCheckView(item);
+    lines.push("[" + t("nc_status_" + item.status) + "] " + v.title);
+    lines.push(v.body);
+    (v.steps || []).forEach((step, idx) => lines.push("  " + (idx + 1) + ". " + step));
+    if (item.fix && !state.networkPending.has(item.id)) lines.push("  → " + ncFixLabel(item.fix));
+    lines.push("");
+  }
+  return lines.join("\n").trim();
+}
+async function copyNetworkReport() {
+  const text = networkReportText();
+  if (text) await copyPlainText(text, t("nc_copy_ok"));
+}
 /* ---------- config & debug（全平台共用） ---------- */
 function platformDisplay(platform) {
   const p = String(platform || "").toLowerCase();
@@ -4088,6 +4557,10 @@ function bindEvents() {
     if (langBtn) { setLang(langBtn.dataset.setLang); return; }
     const themeOpt = e.target.closest("[data-theme-opt]");
     if (themeOpt) { setTheme(themeOpt.dataset.themeOpt); return; }
+    const ncFix = e.target.closest("[data-nc-fix]");
+    if (ncFix) { runNetworkFix(ncFix.dataset.ncFix); return; }
+    const ncRestart = e.target.closest("[data-nc-restart]");
+    if (ncRestart) { restartServiceFromWeb(); return; }
     const jump = e.target.closest("[data-jump]");
     if (jump) {
       const target = jump.dataset.jump, scrollTo = jump.dataset.scroll;
@@ -4253,6 +4726,10 @@ function bindEvents() {
   if (diagCopy) diagCopy.addEventListener("click", copyDiagReport);
   const expRun = $("#expRun");
   if (expRun) expRun.addEventListener("click", runExperienceCheck);
+  const ncRefreshBtn = $("#ncRefreshBtn");
+  if (ncRefreshBtn) ncRefreshBtn.addEventListener("click", () => loadNetworkCheckup(false));
+  const ncCopyBtn = $("#ncCopyBtn");
+  if (ncCopyBtn) ncCopyBtn.addEventListener("click", copyNetworkReport);
   const expDomains = $("#expDomains");
   if (expDomains) expDomains.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); runExperienceCheck(); } });
   const expCopy = $("#expCopy");

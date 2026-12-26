@@ -759,6 +759,8 @@ async fn route(req: &Req, state: &HomePanelState, peer: IpAddr) -> HttpResponse 
         ("POST", "/api/dns/test") => handle_dns_test(req, state).await,
         ("POST", "/api/dns/diagnose") => handle_dns_diagnose(req, state).await,
         ("POST", "/api/experience/check") => handle_experience_check(req, state).await,
+        ("GET", "/api/network/checkup") => handle_network_checkup(state).await,
+        ("POST", "/api/network/fix") => handle_network_fix(req, state).await,
         ("GET", "/api/system/gateway") => handle_system_gateway().await,
         ("GET", "/api/upstreams") => handle_upstreams(state),
         ("POST", "/api/upstreams") => handle_upstream_save(req, state).await,
@@ -1529,7 +1531,271 @@ async fn handle_system_gateway() -> HttpResponse {
         .await
         .ok()
         .flatten();
-    json_resp(200, &json!({ "ok": true, "gateway": gateway }))
+    let system_proxy = tokio::task::spawn_blocking(crate::gateway::detect_system_proxy)
+        .await
+        .ok()
+        .flatten();
+    json_resp(
+        200,
+        &json!({ "ok": true, "gateway": gateway, "system_proxy": system_proxy }),
+    )
+}
+
+fn netcheck_upstream_views(
+    state: &HomePanelState,
+    settings: &HomeSettings,
+) -> Vec<crate::netcheck::UpstreamView> {
+    let stats = state.resolver.pool.load_full().stats();
+    settings
+        .upstreams
+        .iter()
+        .map(|up| {
+            let live = stats.iter().find(|stat| stat.name == up.name);
+            crate::netcheck::UpstreamView {
+                id: up.id.clone(),
+                name: up.name.clone(),
+                group: up.group.clone(),
+                protocol: up.protocol.clone(),
+                address: up.address.clone(),
+                proxy: up.proxy.clone(),
+                successes: live.map_or(0, |s| s.successes),
+                failures: live.map_or(0, |s| s.failures),
+                breaker_open: live.is_some_and(|s| s.breaker_open),
+                throttled: live.is_some_and(|s| s.throttled),
+                p50_ms: live.and_then(|s| (s.latency.count > 0).then_some(s.latency.p50_ms)),
+                latency_count: live.map_or(0, |s| s.latency.count),
+                ewma_rtt_ms: live.map_or(0.0, |s| s.ewma_rtt_ms),
+            }
+        })
+        .collect()
+}
+
+async fn handle_network_checkup(state: &HomePanelState) -> HttpResponse {
+    let settings = match load_settings(state) {
+        Ok(settings) => settings,
+        Err(err) => return api_error(500, "settings_invalid", &err),
+    };
+    let gateway = tokio::task::spawn_blocking(crate::gateway::detect_default_gateway_v4)
+        .await
+        .ok()
+        .flatten();
+    let system_proxy = tokio::task::spawn_blocking(crate::gateway::detect_system_proxy)
+        .await
+        .ok()
+        .flatten();
+    let platform = crate::autostart::platform().to_string();
+    let openwrt_mode = if platform == "openwrt" {
+        openwrt_setup_json(state)
+            .get("mode")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+    } else {
+        None
+    };
+    let account = state.admin.snapshot();
+    let cfg = &state.base_config;
+    let input = crate::netcheck::NetcheckInput {
+        platform,
+        version: state.info.version.to_string(),
+        listen: state.info.listen.clone(),
+        dns_port: state.info.dns_port,
+        optimistic: cfg.cache.optimistic,
+        stale_secs: cfg.cache.stale_secs,
+        stale_reply_ttl_secs: u64::from(cfg.cache.stale_reply_ttl_secs),
+        must_change_password: account.must_change,
+        openwrt_mode,
+        gateway,
+        system_proxy,
+        upstreams: netcheck_upstream_views(state, &settings),
+    };
+    let report = crate::netcheck::build_report(&input);
+    json_resp(200, &json!({ "ok": true, "report": report }))
+}
+
+async fn handle_network_fix(req: &Req, state: &HomePanelState) -> HttpResponse {
+    #[derive(Deserialize)]
+    struct FixReq {
+        action: String,
+    }
+    let body: FixReq = match req.json() {
+        Ok(body) => body,
+        Err(resp) => return resp,
+    };
+    match body.action.trim() {
+        "add_router_dns" => fix_add_router_dns(state).await,
+        "prune_domestic" => fix_prune_domestic(state).await,
+        "enable_optimistic" => fix_enable_optimistic(state),
+        _ => api_error(400, "invalid_action", "不支持的修复动作"),
+    }
+}
+
+async fn fix_add_router_dns(state: &HomePanelState) -> HttpResponse {
+    let Some(gateway) = tokio::task::spawn_blocking(crate::gateway::detect_default_gateway_v4)
+        .await
+        .ok()
+        .flatten()
+    else {
+        return api_error(
+            400,
+            "gateway_not_found",
+            "未检测到本机默认网关，请先确认网络连接，或在上游 DNS 页手动添加 UDP 上游",
+        );
+    };
+    let address = format!("{gateway}:53");
+    let candidate = HomeUpstream {
+        id: String::new(),
+        name: String::new(),
+        group: "domestic".to_string(),
+        protocol: "udp".to_string(),
+        address,
+        bootstrap: String::new(),
+        ecs: false,
+        proxy: String::new(),
+    };
+    let mut candidate = match normalize_upstream(&candidate) {
+        Ok(up) => up,
+        Err(err) => return api_error(500, "invalid_settings", &err),
+    };
+    candidate.bootstrap = match resolve_bootstrap(&candidate).await {
+        Ok(value) => value,
+        Err(err) => return api_error(500, "invalid_bootstrap", &err),
+    };
+    let _guard = state.settings_guard.lock().await;
+    let mut settings = match load_settings(state) {
+        Ok(settings) => settings,
+        Err(err) => return api_error(500, "settings_invalid", &err),
+    };
+    if let Some(existing) = settings
+        .upstreams
+        .iter()
+        .find(|u| u.group == "domestic" && u.address == candidate.address)
+    {
+        return json_resp(
+            200,
+            &json!({
+                "ok": true,
+                "action": "add_router_dns",
+                "changed": false,
+                "restart_required": false,
+                "upstream": { "id": existing.id, "name": existing.name, "address": existing.address },
+            }),
+        );
+    }
+    let id = crate::home_settings::new_id(&settings.upstreams);
+    candidate.id = id.clone();
+    candidate.name = id;
+    settings.upstreams.push(candidate.clone());
+    if let Err(resp) = persist_settings(state, &settings).await {
+        return resp;
+    }
+    info!(
+        id = %candidate.id,
+        address = %candidate.address,
+        "网络体检：已添加路由器 DNS 上游"
+    );
+    json_resp(
+        200,
+        &json!({
+            "ok": true,
+            "action": "add_router_dns",
+            "changed": true,
+            "restart_required": false,
+            "upstream": { "id": candidate.id, "name": candidate.name, "address": candidate.address },
+        }),
+    )
+}
+
+async fn fix_prune_domestic(state: &HomePanelState) -> HttpResponse {
+    let _guard = state.settings_guard.lock().await;
+    let mut settings = match load_settings(state) {
+        Ok(settings) => settings,
+        Err(err) => return api_error(500, "settings_invalid", &err),
+    };
+    let views = netcheck_upstream_views(state, &settings);
+    let Some(plan) = crate::netcheck::plan_domestic_prune(&views) else {
+        return api_error(
+            400,
+            "nothing_to_prune",
+            "当前国内上游无需精简，或延迟样本不足；请先使用一段时间/在上游页测试后再体检",
+        );
+    };
+    let remove_ids: Vec<&str> = plan.remove.iter().map(|item| item.id.as_str()).collect();
+    settings
+        .upstreams
+        .retain(|u| !(u.group == "domestic" && remove_ids.contains(&u.id.as_str())));
+    if let Err(resp) = persist_settings(state, &settings).await {
+        return resp;
+    }
+    info!(
+        kept = plan.keep.len(),
+        removed = plan.remove.len(),
+        "网络体检：已精简慢的国内上游"
+    );
+    json_resp(
+        200,
+        &json!({
+            "ok": true,
+            "action": "prune_domestic",
+            "changed": true,
+            "restart_required": false,
+            "kept": plan.keep.iter().map(|u| json!({ "name": u.name, "address": u.address, "p50_ms": u.p50_ms })).collect::<Vec<_>>(),
+            "removed": plan.remove.iter().map(|u| json!({ "name": u.name, "address": u.address, "p50_ms": u.p50_ms })).collect::<Vec<_>>(),
+        }),
+    )
+}
+
+fn fix_enable_optimistic(state: &HomePanelState) -> HttpResponse {
+    let path = &state.info.config_path;
+    let base = path.parent().unwrap_or_else(|| Path::new("."));
+    let current = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(err) => {
+            return api_error(
+                500,
+                "config_read_failed",
+                &format!("读取配置文件失败（{}）: {err}", path.display()),
+            );
+        }
+    };
+    let updated = crate::config::update_cache_optimistic_toml(&current, true);
+    if updated == current {
+        return json_resp(
+            200,
+            &json!({ "ok": true, "action": "enable_optimistic", "changed": false, "restart_required": true }),
+        );
+    }
+    let parsed = match Config::parse_str(&updated, base, false) {
+        Ok(cfg) => cfg,
+        Err(err) => {
+            return api_error(
+                500,
+                "config_invalid",
+                &format!("生成的配置无法通过校验：{err:#}"),
+            );
+        }
+    };
+    if !parsed.cache.optimistic {
+        return api_error(500, "config_invalid", "乐观缓存配置未能写入");
+    }
+    if let Err(err) = crate::secure::write_atomic(path, updated.as_bytes(), 0o600) {
+        return api_error(
+            500,
+            "config_write_failed",
+            &format!("写入配置文件失败（{}）: {err:#}", path.display()),
+        );
+    }
+    state.reload_notify.notify_one();
+    info!("网络体检：已写入 cache.optimistic=true（需要重启后生效）");
+    json_resp(
+        200,
+        &json!({
+            "ok": true,
+            "action": "enable_optimistic",
+            "changed": true,
+            "restart_required": true,
+            "message": "已把乐观缓存写入配置；重启 Home 后生效",
+        }),
+    )
 }
 
 async fn handle_experience_check(req: &Req, state: &HomePanelState) -> HttpResponse {

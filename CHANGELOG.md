@@ -1,3 +1,14 @@
+## 0.4.2 - 2026-12-26
+
+- **新增侧边栏「网络体检」页（只读检查 + 一键修复 + 分步建议）**：
+  - 新增 `src/netcheck.rs`、`GET /api/network/checkup`、`POST /api/network/fix`；检查路由器 DNS、国内上游延迟/数量、上游故障、国外上游代理、Windows 系统代理、局域网监听、DNS 端口、OpenWrt 接入、乐观缓存、默认管理员密码。
+  - 一键修复：`add_router_dns`（把默认网关 `IP:53` 的 UDP 上游加入国内组，复用上游规范化/保存/热重载）、`prune_domestic`（按当前 P50 只保留最快 2 个国内上游并删除其余，详情先列出保留/删除对象）、`enable_optimistic`（保留注释地修改 `[cache].optimistic=true`，返回需重启并在页顶提示/Windows 提供重启按钮）。其余给出可执行分步步骤与「去上游 DNS 页 / 去设置页 / 去修改密码」入口；可复制纯文本体检报告。
+  - 新增 `src/gateway.rs::detect_system_proxy`（Windows 读取 WinINET `ProxyEnable/ProxyServer`；其它平台 null），`/api/system/gateway` 同时返回 `system_proxy`；`src/config.rs` 新增 `update_cache_optimistic_toml` 并保留注释/校验配置。
+  - 测试：`cargo test --locked` **145 passed**，Linux clippy 零警告，Windows 目标 `cargo check`/release 构建通过；本地实例 + 无头 Chromium 实测体检页、一键添加路由器 DNS、一键精简慢上游、乐观缓存待重启提示、复制/导航、390px 无横向溢出。
+- **修正「本地网关 UDP · 国内最快」的误导文案**：上游快捷预设改为 **「路由器 DNS · 192.168.1.1:53」**，快捷区说明与网络体检解释「它是路由器/光猫的本地 DNS 转发地址，不是公共 DNS，不保证最快，实际取决于路由器缓存/运营商递归且可能被劫持」；不再把「本地网关」与「国内最快」绑定。
+- **真实 Windows 验证**：0.4.2 测试副本在办公室 Windows 11 电脑上返回 `gateway=192.168.1.1`、`system_proxy=127.0.0.1:10808`；`add_router_dns` 成功加入 `192.168.1.1:53`，`prune_domestic` 保留网关 UDP（P50 10ms）与 AliDNS DoH、移除较慢 DNSPod；新文案已进入二进制（旧「本地网关 UDP」不再出现）；测试目录/进程/NRPT 已清理、系统代理已恢复。
+- **文档**：新增 [`docs/network-checkup.md`](network-checkup.md)（检查项、API、依据与限制）；发布包内加入该文档与 `scripts/dns-latency-bench.mjs`。
+
 ## 0.4.1 - 2026-12-26
 
 - **修复国内 DoH 被 Windows 系统代理误带入代理链路**：

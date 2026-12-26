@@ -23,6 +23,7 @@ mod health;
 mod home_dns;
 mod home_panel;
 mod logbuf;
+mod netcheck;
 mod home_settings;
 mod hosts;
 mod local_forward;

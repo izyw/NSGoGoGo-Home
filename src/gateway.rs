@@ -81,10 +81,88 @@ fn detect_windows_gateway() -> Option<String> {
     parse_windows_route_print(&text)
 }
 
+/// 读取本机浏览器系统代理（Windows 的 WinINET `ProxyEnable/ProxyServer`；其它平台不做推断）。
+/// 返回 `Some(server)` 仅在代理开启时；用于网络体检提示“浏览器经代理时 DNS 不经过 Home”。
+pub fn detect_system_proxy() -> Option<String> {
+    #[cfg(target_os = "windows")]
+    {
+        use windows_sys::Win32::System::Registry::{
+            HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegGetValueW,
+        };
+        fn wide(value: &str) -> Vec<u16> {
+            value.encode_utf16().chain(std::iter::once(0)).collect()
+        }
+        let subkey = wide(r"Software\Microsoft\Windows\CurrentVersion\Internet Settings");
+        let value_enable = wide("ProxyEnable");
+        let mut enabled: u32 = 0;
+        let mut size = std::mem::size_of::<u32>() as u32;
+        let rc = unsafe {
+            RegGetValueW(
+                HKEY_CURRENT_USER,
+                subkey.as_ptr(),
+                value_enable.as_ptr(),
+                RRF_RT_REG_DWORD,
+                std::ptr::null_mut(),
+                (&mut enabled as *mut u32).cast(),
+                &mut size,
+            )
+        };
+        if rc != 0 || enabled == 0 {
+            return None;
+        }
+        let value_server = wide("ProxyServer");
+        let mut size = 0u32;
+        let rc = unsafe {
+            RegGetValueW(
+                HKEY_CURRENT_USER,
+                subkey.as_ptr(),
+                value_server.as_ptr(),
+                RRF_RT_REG_SZ,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                &mut size,
+            )
+        };
+        if rc != 0 || size == 0 {
+            return Some("Windows system proxy".to_string());
+        }
+        let mut buf = vec![0u16; (size as usize).div_ceil(2)];
+        let mut out_size = size;
+        let rc = unsafe {
+            RegGetValueW(
+                HKEY_CURRENT_USER,
+                subkey.as_ptr(),
+                value_server.as_ptr(),
+                RRF_RT_REG_SZ,
+                std::ptr::null_mut(),
+                buf.as_mut_ptr().cast(),
+                &mut out_size,
+            )
+        };
+        if rc != 0 {
+            return Some("Windows system proxy".to_string());
+        }
+        let len = (out_size as usize / 2).min(buf.len());
+        let text = String::from_utf16_lossy(&buf[..len])
+            .trim_end_matches('\0')
+            .trim()
+            .to_string();
+        Some(if text.is_empty() {
+            "Windows system proxy".to_string()
+        } else {
+            text
+        })
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        None
+    }
+}
+
 pub fn detect_default_gateway_v4() -> Option<String> {
     #[cfg(target_os = "windows")]
     {
-        return detect_windows_gateway();
+        detect_windows_gateway()
     }
     #[cfg(target_os = "linux")]
     {

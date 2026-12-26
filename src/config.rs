@@ -2332,9 +2332,79 @@ pub fn update_rules_url_toml(text: &str, url: &str) -> String {
     result
 }
 
+/// 更新 TOML 文本中 `[cache]` 段的 `optimistic`，保留其他配置与注释；缺少 `[cache]` 或键时补入。
+pub fn update_cache_optimistic_toml(text: &str, optimistic: bool) -> String {
+    let optimistic_line = format!("optimistic = {optimistic}");
+    let mut out: Vec<String> = Vec::new();
+    let mut in_cache = false;
+    let mut seen_cache = false;
+    let mut wrote = false;
+    for line in text.lines() {
+        let trimmed = line.trim_start();
+        let header = trimmed.split('#').next().unwrap_or("").trim();
+        if header.starts_with('[') {
+            if in_cache && !wrote {
+                out.push(optimistic_line.clone());
+            }
+            in_cache = header == "[cache]";
+            if in_cache {
+                seen_cache = true;
+                wrote = false;
+            }
+            out.push(line.to_string());
+            continue;
+        }
+        if in_cache {
+            let key = trimmed.split('=').next().unwrap_or("").trim();
+            if key == "optimistic" {
+                out.push(optimistic_line.clone());
+                wrote = true;
+                continue;
+            }
+        }
+        out.push(line.to_string());
+    }
+    if in_cache && !wrote {
+        out.push(optimistic_line.clone());
+    }
+    if !seen_cache {
+        if out.last().is_some_and(|line| !line.trim().is_empty()) {
+            out.push(String::new());
+        }
+        out.push("[cache]".to_string());
+        out.push(optimistic_line);
+    }
+    let mut result = out.join("\n");
+    result.push('\n');
+    result
+}
+
 #[cfg(test)]
 mod windows_config_tests {
     use super::*;
+
+    #[test]
+    fn update_cache_optimistic_replaces_and_preserves_comments() {
+        let original = include_str!("../config/home.toml.example");
+        let out = update_cache_optimistic_toml(original, true);
+        assert_eq!(out.matches("optimistic = true").count(), 1);
+        assert!(!out.contains("optimistic = false"));
+        assert!(out.contains("stale_reply_ttl_secs = 10"));
+        let again = update_cache_optimistic_toml(&out, false);
+        assert_eq!(again.matches("optimistic = false").count(), 1);
+        assert!(!again.contains("optimistic = true"));
+    }
+
+    #[test]
+    fn update_cache_optimistic_inserts_missing_key_and_section() {
+        let without_key = "[cache]\nmax_entries = 1000\n";
+        let out = update_cache_optimistic_toml(without_key, true);
+        assert!(out.contains("[cache]\nmax_entries = 1000\noptimistic = true"));
+        let no_cache = "[home]\nlisten = \"0.0.0.0\"\n";
+        let out2 = update_cache_optimistic_toml(no_cache, true);
+        assert!(out2.contains("[cache]\noptimistic = true"));
+        assert_eq!(out2.matches("[cache]").count(), 1);
+    }
 
     #[test]
     fn update_rules_url_preserves_rest_and_roundtrips() {
