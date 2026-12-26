@@ -1,6 +1,6 @@
-# 0.2.9 乐观缓存性能验证
+# 0.2.9/0.3.0 乐观缓存性能验证
 
-完整调研与实现见 [`feature-evaluation-optimistic-cache.md`](feature-evaluation-optimistic-cache.md)。
+完整调研与实现见 [`feature-evaluation-optimistic-cache.md`](feature-evaluation-optimistic-cache.md)。0.3.0 起乐观缓存默认关闭，需在面板「配置与调试 → DNS 缓存 / 乐观缓存」手动开启；以下性能数据为开启乐观缓存时两版对比（0.2.8 对应旧版；0.3.0 仅增加开关、默认值变 false，热路径与 0.2.9 相同）。
 
 ## 方法
 

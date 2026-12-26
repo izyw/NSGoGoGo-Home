@@ -217,11 +217,18 @@ pub(crate) async fn server_main(cli: Cli) -> Result<()> {
     );
 
     let started = Instant::now();
+    // 乐观缓存默认关闭：关闭时有效 stale 窗口为 0（过期即清除/回源），
+    // 开启后才使用 stale_secs（默认 12h）与 stale_reply_ttl_secs（默认 10s）。
+    let effective_stale_secs = if cfg.cache.optimistic {
+        cfg.cache.stale_secs
+    } else {
+        0
+    };
     let cache = DnsCache::new(
         cfg.cache.max_entries,
         cfg.cache.min_ttl_secs,
         cfg.cache.max_ttl_secs,
-        cfg.cache.stale_secs,
+        effective_stale_secs,
     )
     .with_detailed_metrics(cfg.cache.detailed_metrics)
     .with_max_bytes(cfg.cache.max_bytes)

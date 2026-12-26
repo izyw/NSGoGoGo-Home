@@ -15,7 +15,7 @@
 本机按国内 / 国外域名分流，默认通过 **DoH / DoH3 / DoT / DoQ** 加密转发，也支持显式添加 **UDP / TCP** 明文上游（国内运营商 DNS 直连最快），
 并提供带账号登录、中英文切换、查询统计、查询日志和自动更新的可视化管理面板。
 
-- 版本：0.2.9
+- 版本：0.3.0
 - 可执行文件：`NSGoGoGo-Home`
 - 配置文件：`/etc/nsgogogo-home/config.toml`
 - 数据目录：`/var/lib/nsgogogo-home`
@@ -66,7 +66,7 @@ NSGoGoGo Home 运行在局域网里的一台常开设备（软路由、NAS、树
 | 国内外分流 | 二进制内嵌约 10.7 万条国内域名后缀表（开箱即用）；也支持外部规则文件 + `router_overrides` 强制指定；国内 → `domestic` 组，其余 → `foreign` 组 |
 | 规则手动更新 | 「更新」页显示当前「规则：国内 N 条后缀」，可一键从官方仓库下载最新规则；校验 1000–100 万条有效后缀后原子写入 `data_dir/domestic-domains.txt` 并热重载（`[update].rules_url` 可改镜像） |
 | 上游管理 | 面板自由增删改国内/国外上游：协议（DoH/DoH3/DoT/DoQ/UDP/TCP）、地址、引导 IP（可自动解析一次；UDP/TCP 不需要）、ECS 开关、DoH 独立代理、常用预设、在线测试连接；原子写入并热重载 |
-| 缓存 | 内存缓存（默认 100,000 条 / 64 MB），TTL 与负缓存；**乐观缓存（0.2.9 起，对齐 AdGuard Home）**：新鲜 TTL 过期后默认保留 **12 小时**（`stale_secs=43200`），命中立即回旧值（TTL 10 秒）并后台刷新，后台刷新同键 5 秒去重；可选 `verify`/`failure`；TTL 尾段预取、失败短缓存；快照持久化也保存乐观窗口内的过期条目（重启后仍可秒回，旧 C02 快照兼容）；0.1.7 起 A/AAAA 命中走 **wire 模板快路径**；0.1.8 起 UDP 为 **共享阻塞 socket + OS 线程 + recvmmsg/sendmmsg 批 16**；0.1.9 起 TCP 为 **阻塞连接线程 + BufReader + TCP_NODELAY**；**0.2.0 起缓存 wire-only 存储** |
+| 缓存 | 内存缓存（默认 100,000 条 / 64 MB），TTL 与负缓存；**乐观缓存（0.3.0 起，手动开关，默认关闭，对齐 AdGuard Home）**：可在「配置与调试 → DNS 缓存 / 乐观缓存」开启；开启后新鲜 TTL 过期仍默认保留 **12 小时**（`stale_secs=43200`），命中立即回旧值（TTL 10 秒）并后台刷新，后台刷新同键 5 秒去重；可选 `verify`/`failure`；TTL 尾段预取、失败短缓存；快照持久化保存乐观窗口内的过期条目（重启后仍可秒回，旧 C02 快照兼容）；0.1.7 起 A/AAAA 命中走 **wire 模板快路径**；0.1.8 起 UDP 为 **共享阻塞 socket + OS 线程 + recvmmsg/sendmmsg 批 16**；0.1.9 起 TCP 为 **阻塞连接线程 + BufReader + TCP_NODELAY**；**0.2.0 起缓存 wire-only 存储** |
 | 账号登录 | 默认 `admin` / `admin`，PBKDF2-HMAC-SHA256 加盐哈希（100,000 次迭代）存于 `admin.json`（0600）；HttpOnly + SameSite=Lax 会话 Cookie（内存会话，重启失效）；登录失败节流；修改密码后其他会话失效 |
 | 面板安全 | 所有写操作要求 `X-Requested-With: nsgogogo-home` 头（CSRF 防护）；CSP、X-Frame-Options、nosniff 等响应头；面板与 DNS 端口分离 |
 | 中英文切换 | 登录页与整个管理面板均支持简体中文 / English，随时切换并记忆在浏览器；登录页默认语言可由 `home.language` 指定 |

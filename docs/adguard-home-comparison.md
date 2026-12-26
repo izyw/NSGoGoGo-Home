@@ -75,7 +75,7 @@
 | 把 dnsmasq `add-subnet` ECS 还原为客户端 IP | ✅ `trust_ecs_client`（仅回环 + 完整 /32 或 /128 才信任） | ❌ 官方配置未见该机制；dnsmasq 转发来源通常记为 127.0.0.1 | Home OpenWrt 版专属能力 |
 | 缓存容量与淘汰 | ✅ 100,000 条 / 64 MB 上限，可按字节淘汰，TTL 过滤边界，负缓存，可选快照持久化 | ✅ 按字节 `cache_size`（默认 4 MB），`cache_enabled` | 都可配；Home 默认更大，AGH 默认更省内存 |
 | TTL 覆盖 | ⚠️ `min_ttl_secs` 是最小可缓存 TTL（小于则不缓存），非强行抬高 | ✅ `cache_ttl_min` / `cache_ttl_max` 可直接覆盖 TTL | AGH 语义更灵活；Home 的命名容易误解 |
-| 过期缓存利用 | ✅ stale-while-revalidate（`immediate` 默认，0.2.9 起默认保留过期后 12h、过期应答 TTL 10s，过期条目可跨快照重启保留） | ✅ `cache_optimistic`（过期仍应答同时刷新，默认应答 TTL 10s / 最大年龄 12h，默认关闭） | 0.2.9 起两者语义基本对齐；Home 默认开启且额外支持跨重启持久化 |
+| 过期缓存利用 | ✅ 可手动开启的乐观缓存（`cache.optimistic`，默认关闭；开启后默认保留过期后 12h、过期应答 TTL 10s，过期条目可跨快照重启保留） | ✅ `cache_optimistic`（过期仍应答同时刷新，默认应答 TTL 10s / 最大年龄 12h，默认关闭） | 0.3.0 起两者均默认关闭、由用户手动开启；Home 额外支持跨重启持久化 |
 | singleflight（同问题合并） | ✅ | ✅ `pending_requests` | 都有 |
 | 失败短缓存 / 熔断 | ✅ SERVFAIL 短缓存、上游熔断与健康分 | ✅ 有上游失败降权；未见独立 SERVFAIL 缓存项 | Home 细节更多 |
 | DNSSEC | ⚠️ 透传客户端 DO 位；不自行校验（由加密上游递归校验） | ✅ `enable_dnssec` 可为上游设置 DO 位；同样是转发器 | 两者都不是本地 DNSSEC 验证器 |

@@ -445,6 +445,10 @@ pub struct CacheConfig {
     pub min_ttl_secs: u32,
     #[serde(default = "default_cache_max_ttl")]
     pub max_ttl_secs: u32,
+    /// 乐观缓存总开关（默认关闭，类似 AdGuard Home 的 cache_optimistic）：
+    /// 开启后过期条目在 stale_secs 窗口内仍立即返回旧值（TTL=stale_reply_ttl_secs）并后台刷新。
+    #[serde(default)]
+    pub optimistic: bool,
     #[serde(default = "default_cache_stale")]
     pub stale_secs: u64,
     /// stale 返回策略：immediate=过期立即回旧值并后台刷新；failure=先查上游，失败才回旧值；
@@ -476,6 +480,7 @@ impl Default for CacheConfig {
             max_entries: default_cache_max_entries(),
             min_ttl_secs: default_cache_min_ttl(),
             max_ttl_secs: default_cache_max_ttl(),
+            optimistic: false,
             stale_secs: default_cache_stale(),
             stale_policy: StalePolicy::Immediate,
             stale_verify_timeout_ms: default_stale_verify_timeout_ms(),
@@ -2033,6 +2038,9 @@ mod tests {
     #[test]
     fn first_batch_defaults_stale_immediate_and_admin_on() {
         let cache = CacheConfig::default();
+        assert!(!cache.optimistic);
+        assert_eq!(cache.stale_secs, 43200);
+        assert_eq!(cache.stale_reply_ttl_secs, 10);
         assert_eq!(cache.stale_policy, StalePolicy::Immediate);
         assert_eq!(cache.stale_verify_timeout_ms, 200);
         let perf = PerformanceConfig::default();

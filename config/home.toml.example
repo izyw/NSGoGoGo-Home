@@ -53,8 +53,11 @@ ipv6_prefix = 56
 max_entries = 100000
 min_ttl_secs = 1
 max_ttl_secs = 3600
+# 乐观缓存（类似 AdGuard Home 的 Optimistic Caching）：默认关闭，可在面板「配置与调试 → 乐观缓存」开关，
+# 或把下面一行改为 true 后重启服务。开启后：新鲜 TTL 过期仍保留 stale_secs（默认 12 小时）并立即返回旧值、
+# 后台向上游刷新；过期应答 TTL 为 stale_reply_ttl_secs（默认 10 秒）。
+optimistic = false
 stale_secs = 43200
-# 乐观缓存：新鲜 TTL 过期后仍保留 12 小时（43200 秒，参考 AdGuard Home 默认值），期间命中直接秒回旧值并后台刷新
 stale_policy = "immediate"
 # 过期缓存策略：immediate=过期立即回旧值并后台刷新（默认，秒回）；verify=等上游刷新最多 200ms；failure=上游失败才回旧值
 stale_verify_timeout_ms = 200

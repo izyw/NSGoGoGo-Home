@@ -1,5 +1,13 @@
 # NSGoGoGo Home 更新日志
 
+## 0.3.0 - 2026-12-26
+
+- **修正 0.2.9 把乐观缓存默认开启的问题，改为手动开关（对齐 AdGuard Home 默认关闭）**：
+  - 新增 `[cache].optimistic` 开关，默认 **`false`**。关闭时有效 stale 窗口为 0：过期条目不再应答、不写入缓存快照，到期即回源；只有开启后才启用 `stale_secs` 保留窗口（默认 12 小时）与 `stale_reply_ttl_secs`（默认 10 秒）并后台刷新。
+  - 面板「配置与调试」新增 **「DNS 缓存 / 乐观缓存」** 卡片：可手动勾选启用/关闭，并设置「过期后最长保留（小时）」(0.1–168) 与「过期应答 TTL（秒）」(1–3600)，保存写入 `config.toml`；缓存项需重启服务后生效（保存后按现有提示点击「重启服务」或由 systemd/procd 重启）。中英文文案同步。
+  - `config/home.toml.example`、`openwrt/config.toml` 增加 `optimistic = false` 及中文说明。旧配置没有该字段时同样默认关闭；需要开启请在面板开关或手动写 `optimistic = true` 后重启。
+- **验证**：`cargo test --locked` **118 passed**；clippy 零警告；E2E：`optimistic=false` 过期满后上游故障返回 SERVFAIL，`optimistic=true` 同条件返回 NOERROR 旧答案 TTL=7（约 1.3ms），重启后仍可从快照恢复；`node --check` 与面板 JS 语法检查通过。
+
 ## 0.2.9 - 2026-12-26
 
 - **乐观缓存对齐 AdGuard Home**：

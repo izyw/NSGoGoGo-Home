@@ -887,6 +887,36 @@ html[data-theme="dark"] .btn-primary{background:linear-gradient(135deg,#3b82f6,#
           </div>
         </div>
 
+        <div class="card" id="cfgOptimisticCard">
+          <div class="card-head">
+            <div><h3 data-i18n="cfg_cache_title">DNS 缓存 / 乐观缓存</h3><span class="sub" data-i18n="cfg_cache_sub">类似 AdGuard Home 的乐观缓存，默认关闭</span></div>
+          </div>
+          <div class="cfg-switch-row">
+            <div>
+              <b data-i18n="cfg_optimistic">启用乐观缓存</b>
+              <div class="help" data-i18n="cfg_optimistic_help">开启后：缓存 TTL 过期仍立即返回旧答案（最多保留下方时长），同时后台向上游刷新；关闭时过期即回源。</div>
+            </div>
+            <label class="switch" title="乐观缓存">
+              <input type="checkbox" id="cfgOptimistic">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="form-row" id="cfgOptimisticOpts" style="margin-top:12px;display:flex;gap:12px;flex-wrap:wrap">
+            <div style="flex:1;min-width:180px">
+              <label for="cfgOptimisticHours" data-i18n="cfg_optimistic_max_age">过期后最长保留（小时）</label>
+              <input class="input" id="cfgOptimisticHours" type="number" min="0.1" max="168" step="0.5" value="12">
+            </div>
+            <div style="flex:1;min-width:180px">
+              <label for="cfgOptimisticTtl" data-i18n="cfg_optimistic_ttl">过期应答 TTL（秒）</label>
+              <input class="input" id="cfgOptimisticTtl" type="number" min="1" max="3600" step="1" value="10">
+            </div>
+          </div>
+          <div class="cfg-toolbar" style="margin-top:10px;justify-content:flex-start">
+            <button type="button" class="btn btn-primary btn-sm" id="cfgOptimisticSave" data-i18n="cfg_optimistic_save">保存乐观缓存设置</button>
+            <span class="sub" id="cfgOptimisticMsg"></span>
+          </div>
+        </div>
+
         <div class="card">
           <div class="card-head">
             <div><h3 data-i18n="cfg_logs_title">实时日志</h3><span class="sub" id="cfgLogsMeta"></span></div>
@@ -1016,6 +1046,10 @@ const I18N = {
     cfg_diag_title:"运行诊断", cfg_copy_diag:"复制诊断", cfg_diag_version:"服务版本", cfg_diag_platform:"运行平台", cfg_diag_arch:"架构", cfg_diag_uptime:"运行时长",
     cfg_diag_upstreams:"上游数量", cfg_diag_rules:"国内规则", cfg_diag_querylog:"查询日志", cfg_diag_update:"自动更新", cfg_diag_config:"配置文件", cfg_diag_logs:"日志来源",
     cfg_logs_title:"实时日志", cfg_logs_sub:"进程内存环形日志（所有平台共用，最近 300 行）", cfg_logs_meta:"最近 {n} 行 · {source}", cfg_logs_empty:"暂无日志输出。", cfg_copy_logs:"复制日志",
+    cfg_cache_title:"DNS 缓存 / 乐观缓存", cfg_cache_sub:"类似 AdGuard Home 的乐观缓存，默认关闭",
+    cfg_optimistic:"启用乐观缓存", cfg_optimistic_help:"开启后：缓存 TTL 过期仍立即返回旧答案（最多保留下方时长），同时后台向上游刷新；关闭时过期即回源。",
+    cfg_optimistic_max_age:"过期后最长保留（小时）", cfg_optimistic_ttl:"过期应答 TTL（秒）", cfg_optimistic_save:"保存乐观缓存设置",
+    cfg_optimistic_saved_restart:"已保存；重启服务后生效", cfg_optimistic_invalid:"保留时长需在 0.1–168 小时，TTL 需在 1–3600 秒",
     cfg_toml_title:"完整配置（config.toml）", cfg_reload_file:"重新读取", cfg_save_apply:"验证并保存", cfg_toml_help:"可修改全部配置项（DNS 监听、缓存、ECS、ACL、性能、更新等）。保存前自动校验；合法配置会触发热重载，监听/缓存/日志等修改会提示重启服务。",
     cfg_config_loading:"正在加载配置…", cfg_config_reloaded:"已重新读取配置文件", cfg_config_discard_title:"重新读取配置文件", cfg_config_discard_body:"当前编辑器中未保存的修改将丢失，确定重新读取磁盘上的 config.toml 吗？",
     cfg_config_saved:"配置已保存并触发热重载", cfg_config_saved_restart:"配置已保存；部分设置需要重启服务后生效", cfg_config_restart_fields:"需要重启服务后生效的配置：{fields}", cfg_no_file_dirty:"",
@@ -1141,6 +1175,10 @@ const I18N = {
     cfg_diag_title:"Diagnostics", cfg_copy_diag:"Copy diagnostics", cfg_diag_version:"Version", cfg_diag_platform:"Platform", cfg_diag_arch:"Arch", cfg_diag_uptime:"Uptime",
     cfg_diag_upstreams:"Upstreams", cfg_diag_rules:"Domestic rules", cfg_diag_querylog:"Query log", cfg_diag_update:"Auto-update", cfg_diag_config:"Config file", cfg_diag_logs:"Log source",
     cfg_logs_title:"Live logs", cfg_logs_sub:"In-memory ring buffer (shared by all platforms, latest 300 lines)", cfg_logs_meta:"last {n} lines · {source}", cfg_logs_empty:"No log output yet.", cfg_copy_logs:"Copy logs",
+    cfg_cache_title:"DNS cache / Optimistic cache", cfg_cache_sub:"AdGuard-Home-style optimistic cache; off by default",
+    cfg_optimistic:"Enable optimistic cache", cfg_optimistic_help:"When on, expired entries are served immediately (kept up to the age below) while refreshing in the background; when off, expired entries go back to the upstream.",
+    cfg_optimistic_max_age:"Keep expired entries for (hours)", cfg_optimistic_ttl:"Expired answer TTL (seconds)", cfg_optimistic_save:"Save optimistic cache settings",
+    cfg_optimistic_saved_restart:"Saved; restart the service to apply", cfg_optimistic_invalid:"Keep time must be 0.1–168 hours and TTL 1–3600 seconds",
     cfg_toml_title:"Full configuration (config.toml)", cfg_reload_file:"Reload from disk", cfg_save_apply:"Validate & save", cfg_toml_help:"Edit every setting here (DNS listener, cache, ECS, ACL, performance, updates, ...). The file is validated before saving; valid changes hot-reload, while listener/cache/query-log changes ask for a restart.",
     cfg_config_loading:"Loading configuration…", cfg_config_reloaded:"Configuration reloaded from disk", cfg_config_discard_title:"Reload configuration", cfg_config_discard_body:"Unsaved edits in the editor will be lost. Reload config.toml from disk?",
     cfg_config_saved:"Configuration saved and hot-reloaded", cfg_config_saved_restart:"Configuration saved; some settings require a service restart", cfg_config_restart_fields:"Settings that require a restart: {fields}", cfg_no_file_dirty:"",
@@ -2278,6 +2316,109 @@ function renderConfig() {
     notice.innerHTML = "";
   }
 }
+function optimisticCacheSection(lines) {
+  let start = -1;
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].trim() === "[cache]") { start = i; break; }
+  }
+  if (start < 0) return { start: -1, end: -1 };
+  let end = lines.length;
+  for (let j = start + 1; j < lines.length; j++) {
+    if (/^\s*\[/.test(lines[j])) { end = j; break; }
+  }
+  return { start, end };
+}
+function readOptimisticCacheConfig(content) {
+  const lines = String(content || "").replace(/\r\n/g, "\n").split("\n");
+  const sec = optimisticCacheSection(lines);
+  const out = { optimistic: false, staleSecs: 43200, replyTtl: 10 };
+  if (sec.start < 0) return out;
+  for (let i = sec.start + 1; i < sec.end; i++) {
+    const m = lines[i].match(/^\s*([A-Za-z0-9_]+)\s*=\s*(.*)$/);
+    if (!m) continue;
+    let raw = m[2];
+    const hash = raw.indexOf("#");
+    if (hash >= 0) raw = raw.slice(0, hash);
+    raw = raw.trim().replace(/^["']|["']$/g, "");
+    if (m[1] === "optimistic") out.optimistic = (raw === "true" || raw === "1");
+    else if (m[1] === "stale_secs") { const n = parseInt(raw, 10); if (Number.isFinite(n) && n >= 0) out.staleSecs = n; }
+    else if (m[1] === "stale_reply_ttl_secs") { const n = parseInt(raw, 10); if (Number.isFinite(n) && n > 0) out.replyTtl = n; }
+  }
+  return out;
+}
+function setOptimisticCacheToml(content, optimistic, staleSecs, replyTtl) {
+  const hadTrailing = /\r?\n$/.test(content || "");
+  const lines = String(content || "").replace(/\r\n/g, "\n").split("\n");
+  if (hadTrailing) lines.pop();
+  let sec = optimisticCacheSection(lines);
+  if (sec.start < 0) {
+    if (lines.length && lines[lines.length - 1].trim() !== "") lines.push("");
+    lines.push("[cache]");
+    sec = { start: lines.length - 1, end: lines.length };
+  }
+  const vals = { optimistic: optimistic ? "true" : "false", stale_secs: String(staleSecs), stale_reply_ttl_secs: String(replyTtl) };
+  const seen = {};
+  for (let i = sec.start + 1; i < sec.end; i++) {
+    const m = lines[i].match(/^(\s*)([A-Za-z0-9_]+)(\s*)=/);
+    if (m && Object.prototype.hasOwnProperty.call(vals, m[2]) && !seen[m[2]]) {
+      lines[i] = m[1] + m[2] + m[3] + "= " + vals[m[2]];
+      seen[m[2]] = true;
+    }
+  }
+  const missing = Object.keys(vals).filter(k => !seen[k]);
+  if (missing.length) lines.splice(sec.end, 0, ...missing.map(k => k + " = " + vals[k]));
+  let out = lines.join("\n");
+  if (hadTrailing) out += "\n";
+  return out;
+}
+function syncOptimisticControls() {
+  const cb = $("#cfgOptimistic");
+  if (!cb) return;
+  const on = !!cb.checked;
+  ["#cfgOptimisticHours", "#cfgOptimisticTtl"].forEach(sel => { const el = $(sel); if (el) el.disabled = !on; });
+  const opts = $("#cfgOptimisticOpts"); if (opts) opts.style.opacity = on ? "1" : "0.55";
+}
+function syncOptimisticFromConfig() {
+  const cb = $("#cfgOptimistic");
+  if (!cb || !state.config || typeof state.config.content !== "string") return;
+  const c = readOptimisticCacheConfig(state.config.content);
+  cb.checked = !!c.optimistic;
+  const hours = $("#cfgOptimisticHours"); if (hours) hours.value = Math.max(0.1, Math.round(c.staleSecs / 36) / 100);
+  const ttl = $("#cfgOptimisticTtl"); if (ttl) ttl.value = c.replyTtl;
+  const msg = $("#cfgOptimisticMsg"); if (msg) msg.textContent = "";
+  syncOptimisticControls();
+}
+async function saveOptimisticConfig() {
+  const cb = $("#cfgOptimistic"), btn = $("#cfgOptimisticSave"), msg = $("#cfgOptimisticMsg");
+  if (!cb || !btn) return;
+  const tab = $("#cfgToml");
+  let content = (state.configDirty && tab && tab.value) ? tab.value : ((state.config && typeof state.config.content === "string") ? state.config.content : (tab ? tab.value : ""));
+  if (!content.trim()) { toast(t("err_config_empty"), "err"); return; }
+  const optimistic = !!cb.checked;
+  const hours = parseFloat(($("#cfgOptimisticHours") || {}).value || "");
+  const ttl = parseInt(($("#cfgOptimisticTtl") || {}).value || "", 10);
+  if (!Number.isFinite(hours) || hours < 0.1 || hours > 168 || !Number.isFinite(ttl) || ttl < 1 || ttl > 3600) {
+    toast(t("cfg_optimistic_invalid"), "err"); return;
+  }
+  const updated = setOptimisticCacheToml(content, optimistic, Math.round(hours * 3600), ttl);
+  setBusy(btn, true, t("saving"));
+  if (msg) msg.textContent = "";
+  try {
+    const res = await api("/api/config", { method: "POST", body: { content: updated } });
+    state.config = Object.assign({}, state.config || {}, { content: updated });
+    state.configDirty = false;
+    state.configNeedsRestart = res.restart_required ? (res.restart_required_fields || []) : [];
+    if (tab) tab.value = updated;
+    renderConfig();
+    const m = $("#cfgOptimisticMsg"); if (m) m.textContent = res.restart_required ? t("cfg_optimistic_saved_restart") : t("cfg_config_saved");
+    toast(res.restart_required ? t("cfg_config_saved_restart") : t("cfg_config_saved"), "ok");
+  } catch (err) {
+    if (msg) msg.textContent = errText(err);
+    toast(errText(err), "err");
+  } finally {
+    setBusy(btn, false);
+  }
+}
 async function loadConfigPage(opts) {
   opts = opts || {};
   const wantConfig = opts.fetchConfig !== false;
@@ -2296,6 +2437,7 @@ async function loadConfigPage(opts) {
     if (opts.resetNotice) state.configNeedsRestart = [];
   }
   renderConfig();
+  if (state.config && typeof state.config.content === "string") syncOptimisticFromConfig();
 }
 async function refreshConfigLogs() {
   const btn = $("#cfgLogsRefresh");
@@ -2369,6 +2511,7 @@ async function saveConfigFromEditor() {
     state.configDirty = false;
     state.configNeedsRestart = res.restart_required ? (res.restart_required_fields || []) : [];
     renderConfig();
+    syncOptimisticFromConfig();
     toast(res.restart_required ? t("cfg_config_saved_restart") : t("cfg_config_saved"), "ok");
     setTimeout(() => {
       if (state.page === "config" && !state.configDirty) loadConfigPage({ fetchConfig: false }).catch(() => {});
@@ -2397,6 +2540,7 @@ async function reloadConfigFromDisk() {
       const errBox = $("#cfgConfigError");
       errBox.hidden = true; errBox.innerHTML = "";
       renderConfig();
+      syncOptimisticFromConfig();
       toast(t("cfg_config_reloaded"), "ok");
     } catch (err) { toast(errText(err), "err"); }
     finally { setBusy(btn, false); }
@@ -2548,6 +2692,17 @@ function bindEvents() {
   if (cfgAutostart) cfgAutostart.addEventListener("change", onAutostartChange);
   const cfgToml = $("#cfgToml");
   if (cfgToml) cfgToml.addEventListener("input", () => { state.configDirty = true; });
+  const cfgOptimistic = $("#cfgOptimistic");
+  if (cfgOptimistic) cfgOptimistic.addEventListener("change", () => {
+    syncOptimisticControls();
+    const msg = $("#cfgOptimisticMsg"); if (msg) msg.textContent = "";
+  });
+  ["#cfgOptimisticHours", "#cfgOptimisticTtl"].forEach(sel => {
+    const el = $(sel);
+    if (el) el.addEventListener("input", () => { const msg = $("#cfgOptimisticMsg"); if (msg) msg.textContent = ""; });
+  });
+  const cfgOptimisticSave = $("#cfgOptimisticSave");
+  if (cfgOptimisticSave) cfgOptimisticSave.addEventListener("click", saveOptimisticConfig);
   const cfgLogsRefresh = $("#cfgLogsRefresh");
   if (cfgLogsRefresh) cfgLogsRefresh.addEventListener("click", refreshConfigLogs);
   const cfgLogsCopy = $("#cfgLogsCopy");

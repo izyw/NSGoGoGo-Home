@@ -1,4 +1,4 @@
-# 乐观缓存（Optimistic Cache）调研与实现（0.2.9）
+# 乐观缓存（Optimistic Cache）调研与实现（0.2.9 实现，0.3.0 改为手动开关）
 
 日期：2026-12-26。对标 AdGuard Home 的 `cache_optimistic`，在 NSGoGoGo Home 既有 `stale_policy`/`stale_secs` 基础上补齐真正差距。
 
@@ -29,11 +29,13 @@
 - 上游故障/断网/重启时，旧快照丢弃过期条目，重启后只能 SERVFAIL 或等超时；乐观快照可在重启后立即给出最后一次已知答案并后台重试。
 - 过期应答 TTL 30 秒会让下游客户端/应用把旧记录再缓存 30 秒；10 秒与 AGH 一致，降低陈旧风险。
 
-## 3. 0.2.9 实现
+## 3. 实现（0.3.0 修正为默认关闭的手动开关）
+
+**0.3.0 修正**：0.2.9 曾把 12 小时/10 秒默认值直接启用，未提供总开关，不符合 AdGuard Home 默认关闭的语义。0.3.0 新增 `[cache].optimistic`（默认 `false`），并在面板「配置与调试 → DNS 缓存 / 乐观缓存」提供开关与保留小时数/应答 TTL 设置。关闭时有效 stale 窗口为 0：过期条目不再应答、不写入快照；开启后才使用下文能力。测试与性能数据基于开启乐观缓存对比；0.3.0 E2E 额外验证关闭时过期 + 上游故障返回 SERVFAIL，开启时返回 NOERROR 旧答案。
 
 不改热路径结构（新鲜命中仍走既有 wire 模板快路径，0 分配拷贝/TTL 修补不变）：
 
-1. 默认值对齐 AGH：`cache.stale_secs` 600 → **43200**；`cache.stale_reply_ttl_secs` 30 → **10**。`stale_policy=immediate` 保持默认；用户配置里显式写的旧值不会被覆盖。
+1. 手动开关与默认值：`cache.optimistic` 默认 false；开启后 `stale_secs` 默认 43200、`stale_reply_ttl_secs` 默认 10。`stale_policy=immediate`；用户配置里显式写的值不会被覆盖。
 2. 快照格式 `NSGGOC02` → **`NSGGOC03`**：每条写入 `ttl` 与 `elapsed_secs`（已过去时间），加载时用 `Instant::now() - elapsed` 恢复真实年龄；仍在 `ttl + stale_secs` 内的过期条目原样恢复为乐观条目（立即 miss fresh、hit stale 并后台刷新）。旧 `NSGGOC01` 仍忽略，`NSGGOC02` 按旧语义兼容加载。
 3. Moka 过期时间 `EntryExpiry::remaining` 改为 `ttl + stale_secs - 已过去年龄`：从快照恢复的条目不会因为“插入时刻重置”而多占容量。
 4. 模板 `config/home.toml.example`、`openwrt/config.toml` 同步；OpenWrt 仍不写 flash（无 persist_path），但内存乐观窗口同样 12 小时。
@@ -52,12 +54,13 @@
 
 ### 4.2 端到端 A/B（真实 Home 进程 + mock 上游；结果 `docs/benchmarks/optimistic-cache-e2e-0.2.9.json`）
 
-测试中使用 TTL=1s、`stale_reply_ttl_secs=7` 以便秒级复现（窗口 1s vs 10s 为缩放模型，对应生产旧 600s vs 新 43200s）：
+测试中使用 TTL=1s、`stale_reply_ttl_secs=7` 以便秒级复现（窗口 1s vs 10s 为缩放模型，对应生产旧 600s vs 新 43200s）；0.3.0 中 `optimistic=false` 时即使 `stale_secs=10` 也不返回旧值：
 
 | 场景 | 结果 |
 |---|---|
-| `stale_secs=1`（模拟旧短窗口），预热后等 2.3s、上游故障 | **SERVFAIL**（2.22ms），旧条目已被清除 |
-| `stale_secs=10`（乐观窗口），同条件 | **NOERROR 203.0.113.88，TTL=7，1.14ms**（旧条目秒回） |
+| 0.3.0 `optimistic=false`，`stale_secs=10`，预热后等 2.3s、上游故障 | **SERVFAIL**（关闭时窗口为 0） |
+| `optimistic=true, stale_secs=1`（短窗口），同条件 | **SERVFAIL**（2.06ms），旧条目已超出短窗口 |
+| `optimistic=true, stale_secs=10`（乐观窗口），同条件 | **NOERROR 203.0.113.88，TTL=7，1.3ms**（旧条目秒回） |
 | 旧 0.2.8：过期 1.3s 后 SIGTERM 快照 → 上游故障重启 | `cache.bin` 仅 12B（0 条），重启 `loaded=0`，查询 **SERVFAIL** |
 | 新 0.2.9：同条件 | `cache.bin` 121B（1 条），重启 `loaded=1`，查询 **NOERROR 203.0.113.88，TTL=7，1.1ms** |
 
@@ -73,5 +76,5 @@
 
 ## 5. 结论
 
-- **值得加入，且已加入**。Home 原本已有 `immediate` 语义；0.2.9 把保留窗口、过期 TTL、跨重启持久化三点对齐 AGH，真实提升家庭场景下“隔一段时间再访问”的命中速度与断网/重启耐用性，且没有增加新鲜命中热路径的开销。
+- **值得加入，已加入并改为默认关闭的手动开关（0.3.0）**。Home 原本已有 `immediate` 语义；0.2.9 把保留窗口、过期 TTL、跨重启持久化三点对齐 AGH，0.3.0 补齐 AGH 同样默认关闭的总开关与面板设置入口，真实提升开启后的“隔一段时间再访问”命中速度与断网/重启耐用性，且不增加新鲜命中热路径开销。
 - 不建议照搬 AGH 的“缓存条目无限保留直到被替换”语义；Home 保留有界窗口 + 容量上限，避免过期条目无限占用内存。

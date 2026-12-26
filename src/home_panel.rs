@@ -1951,6 +1951,7 @@ fn restart_required_fields(old: &Config, new: &Config) -> Vec<&'static str> {
         old.cache.max_entries != new.cache.max_entries
             || old.cache.min_ttl_secs != new.cache.min_ttl_secs
             || old.cache.max_ttl_secs != new.cache.max_ttl_secs
+            || old.cache.optimistic != new.cache.optimistic
             || old.cache.stale_secs != new.cache.stale_secs
             || old.cache.stale_policy != new.cache.stale_policy
             || old.cache.stale_verify_timeout_ms != new.cache.stale_verify_timeout_ms
