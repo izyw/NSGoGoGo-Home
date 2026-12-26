@@ -61,6 +61,7 @@ use crate::config::{self, Config};
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const TIMER_ID: usize = 1;
+const TRAY_RETRY_TIMER: usize = 2;
 const ID_OPEN: usize = 1001;
 const ID_APPLY_PORT: usize = 1002;
 const ID_AUTOSTART: usize = 1003;
@@ -224,6 +225,7 @@ static SINGLE_INSTANCE: OnceLock<isize> = OnceLock::new();
 static TRAY_ICON_ADDED: AtomicBool = AtomicBool::new(false);
 static TRAY_ICON_HICON: AtomicIsize = AtomicIsize::new(0);
 static TASKBAR_CREATED_MESSAGE: AtomicU32 = AtomicU32::new(0);
+static TRAY_RETRY_LEFT: AtomicU32 = AtomicU32::new(0);
 
 pub fn entry(cli: Cli) -> i32 {
     if std::env::var_os("NSGG_FINISH_UPDATE").is_some() {
@@ -371,6 +373,13 @@ fn finish_update_process(cli: Cli) -> i32 {
 }
 
 fn run_launcher(cli: Cli) -> i32 {
+    launcher_log(&format!(
+        "launcher start pid={} hidden_arg={} config_arg={:?}",
+        std::process::id(),
+        cli.hidden,
+        cli.config
+    ));
+    let hidden_arg = cli.hidden;
     unsafe {
         SetProcessDPIAware();
     }
@@ -551,15 +560,22 @@ fn run_launcher(cli: Cli) -> i32 {
     }
     let tray_ok = add_tray_icon(hwnd_isize);
     if !tray_ok {
-        launcher_log("tray icon initial add failed; close button will retry");
+        launcher_log("tray icon initial add failed; will retry");
     }
-    let should_hide = prefs.hide_on_startup && !force_show;
-    if should_hide && tray_ok {
-        launcher_log("startup hidden to tray by preference");
-    } else {
-        if should_hide && !tray_ok {
-            launcher_log("hide_on_startup requested but tray registration failed; showing window");
+    let should_hide = (prefs.hide_on_startup || hidden_arg) && !force_show;
+    if should_hide {
+        // 登录自启可能在任务栏就绪前运行：先隐藏，后台每 1.5 秒重试注册托盘图标；
+        // 全部重试仍失败时再显示主窗口，避免用户在无托盘且无窗口的情况下找不到程序。
+        TRAY_RETRY_LEFT.store(8, Ordering::Relaxed);
+        unsafe {
+            SetTimer(hwnd, TRAY_RETRY_TIMER, 1500, None);
         }
+        if tray_ok {
+            launcher_log("startup hidden to tray by preference");
+        } else {
+            launcher_log("hide_on_startup requested; tray not ready yet, retrying in background");
+        }
+    } else {
         unsafe {
             ShowWindow(hwnd, SW_SHOW);
             InvalidateRect(hwnd, std::ptr::null(), 0);
@@ -1382,6 +1398,13 @@ fn handle_hide_toggle(hwnd: isize) {
     }
     drop(guard);
     launcher_log(&format!("hide_on_startup set({checked}) ok"));
+    // 如果已开启开机自启，同步更新 Run 键命令行中的 --hidden 标志。
+    if autostart::status(&config_path).enabled {
+        match autostart::set(true, &config_path) {
+            Ok(_) => launcher_log("autostart command refreshed with hide_on_startup"),
+            Err(err) => launcher_log(&format!("autostart command refresh failed: {err}")),
+        }
+    }
 }
 
 fn config_data_dir(config_path: &Path) -> Option<PathBuf> {
@@ -1986,6 +2009,26 @@ unsafe extern "system" fn wnd_proc(
         WM_TIMER => {
             if wparam == TIMER_ID {
                 timer_tick();
+            } else if wparam == TRAY_RETRY_TIMER {
+                let left = TRAY_RETRY_LEFT.load(Ordering::Relaxed);
+                if left == 0 {
+                    unsafe { KillTimer(hwnd, TRAY_RETRY_TIMER); }
+                } else {
+                    let remaining = left - 1;
+                    TRAY_RETRY_LEFT.store(remaining, Ordering::Relaxed);
+                    let ok = add_tray_icon(hwnd as isize);
+                    if ok && remaining == 0 {
+                        unsafe { KillTimer(hwnd, TRAY_RETRY_TIMER); }
+                        launcher_log("tray icon ready after startup retry");
+                    } else if !ok && remaining == 0 {
+                        unsafe {
+                            KillTimer(hwnd, TRAY_RETRY_TIMER);
+                            ShowWindow(hwnd, SW_SHOW);
+                            InvalidateRect(hwnd, std::ptr::null(), 0);
+                        }
+                        launcher_log("tray icon still unavailable; showing main window");
+                    }
+                }
             }
             0
         }

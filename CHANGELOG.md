@@ -1,5 +1,17 @@
 # NSGoGoGo Home 更新日志
 
+## 0.2.8 - 2026-12-26
+
+- **修复 Windows 开机自启与隐藏到托盘不生效**：
+  - 开机自启改为直接调用 Windows 注册表 API（`RegSetKeyValueW` 写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，`RegGetValueW` 校验），不再依赖 `reg.exe` 命令行转义；写入后自动清除 `Explorer\StartupApproved\Run` 中可能残留的禁用标记。
+  - 登录自启命令行附加 `--hidden` 标志（`"<exe>" --config "<config>" --hidden`），启动器无需读取 `launcher.json` 也能隐藏；切换「启动时隐藏到托盘」时会同步更新已开启的 Run 键命令行。
+  - 登录自启可能在任务栏就绪前运行：隐藏启动时后台每 1.5 秒重试注册托盘图标（最多 8 次），全部失败才显示主窗口，避免「无窗口且无托盘」找不到程序；`launcher.log` 记录启动参数、自启写入/刷新和托盘重试过程。
+  - 开机自启设置会校验程序文件存在与注册表写入结果，失败时明确提示。
+- **上游代理傻瓜式引导**：
+  - 上游 DNS 页面新增可展开的「不会设置代理软件？点这里看步骤」说明，分别给出 OpenWrt Passwall、Clash / Mihomo / OpenClash、v2rayN 的逐条设置步骤（端口、关闭 DNS 劫持/重定向、测试连接）以及失败排查。
+  - 在「添加/编辑上游」弹窗选择代理方式后，会即时显示该方式对应的 Passwall / Clash / v2rayN / 自定义代理设置步骤，选「不用代理」则提示直接测试即可。
+- **验证**：`cargo test --locked` **116 passed**；Linux clippy 零警告；Windows 目标 `cargo check --target x86_64-pc-windows-gnu` 通过（注册表 API 与 `--hidden` 逻辑编译验证；真机登录自启/托盘需在 Windows 上最终确认）。
+
 ## 0.2.7 - 2026-12-26
 
 - **「更新」页新增国内域名规则手动更新**：页面显示「规则：国内 N 条后缀」、当前规则来源（内置 / 已手动更新 / 配置文件指定）和上次更新时间；点击「手动更新规则」后，后端从 `[update].rules_url`（默认 `https://raw.githubusercontent.com/izyw/NSGoGoGo-Home/main/rules/domestic-domains.txt`）下载最新规则。

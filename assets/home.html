@@ -714,6 +714,15 @@ html[data-theme="dark"] .btn-primary{background:linear-gradient(135deg,#3b82f6,#
             </button>
           </div>
         </div>
+        <details class="card" id="proxySetupGuide" style="margin-bottom:16px;padding:14px 16px">
+          <summary style="cursor:pointer;font-weight:700" data-i18n="up_proxy_setup_summary">不会设置代理软件？点这里看步骤（Passwall / Clash / v2rayN）</summary>
+          <div style="margin-top:10px;line-height:1.8;font-size:13px">
+            <p style="margin:4px 0"><b data-i18n="up_guide_passwall_t">OpenWrt + Passwall：</b><span data-i18n="up_guide_passwall_d">确认节点能上网 → 基本设置里节点 Socks 端口保持默认 1070（不要改）→ DNS 设置里关闭「DNS 重定向」→ 回这里选「用 Passwall」并点「测试连接」。</span></p>
+            <p style="margin:4px 0"><b data-i18n="up_guide_clash_t">Clash / Mihomo / OpenClash：</b><span data-i18n="up_guide_clash_d">确认节点能上网 → 混合端口保持默认 7890（Clash Verge 通常是 7897）→ 如果开了「DNS 劫持」请关闭 → 回这里选对应 Clash 并测试连接。</span></p>
+            <p style="margin:4px 0"><b data-i18n="up_guide_v2rayn_t">v2rayN：</b><span data-i18n="up_guide_v2rayn_d">打开软件并连接节点 → 本地 SOCKS 端口保持默认 10808 → 回这里选「用 v2rayN」并测试连接。</span></p>
+            <p style="margin:4px 0" data-i18n="up_guide_common_d">测试失败怎么办：先确认代理软件正在运行、节点可用；端口改过就选「自定义代理地址」填实际端口；代理软件和本软件必须在同一台机器上才用 127.0.0.1，装在其他设备上请填那台设备的局域网 IP 并开启「允许局域网连接」。</p>
+          </div>
+        </details>
         <div class="upstream-grid">
           <div class="up-group domestic">
             <div class="up-group-head">
@@ -1043,9 +1052,19 @@ const I18N = {
     up_proxy:"代理方式", up_proxy_ph:"socks5h://127.0.0.1:端口 或 http://127.0.0.1:端口", up_proxy_help:"同一台机器没装代理软件，或这是国内上游：就选「不用代理」。", up_proxy_help_auto:"已自动填好本机常用代理端口；如果代理端口被改过，请选「自定义代理地址」。", up_proxy_help_custom:"照代理软件显示的本地端口填，格式：socks5h://127.0.0.1:端口 或 http://127.0.0.1:端口",
     up_proxy_none:"不用代理（直连）", up_proxy_passwall:"用 Passwall（本机 1070 端口）", up_proxy_clash:"用 Clash / Mihomo（本机 7890 端口）", up_proxy_verge:"用 Clash Verge（本机 7897 端口）", up_proxy_v2rayn:"用 v2rayN（本机 10808 端口）", up_proxy_custom:"自定义代理地址…",
     up_proxy_badge:"代理",
+    up_proxy_guide_none:"选这个就是直连，不用设置代理软件；直接点「测试连接」即可。",
+    up_proxy_guide_passwall:"接下来在 Passwall 里这样设置：\n1. 确认 Passwall 已选好节点并能正常上网；\n2. 到「基本设置」→ 节点 Socks 监听端口保持默认 1070（不要改）；\n3. 到「DNS 设置」→ 关闭「DNS 重定向 / DNS 劫持」；\n4. 回到这里点「测试连接」，成功就保存。",
+    up_proxy_guide_clash:"接下来在 Clash / OpenClash 里这样设置：\n1. 确认 Clash 已选好节点并能正常上网；\n2. 混合端口保持默认 7890（Clash Verge 默认 7897）；\n3. 如果开了「DNS 劫持」请关闭；\n4. 回到这里点「测试连接」，成功就保存。",
+    up_proxy_guide_v2rayn:"接下来在 v2rayN 里这样设置：\n1. 打开 v2rayN，选好节点并连接；\n2. 本地 SOCKS 端口保持默认 10808；\n3. 回到这里点「测试连接」，成功就保存。",
+    up_proxy_guide_custom:"自定义代理这样填：\n1. 打开你的代理软件，找到「本地 SOCKS5 端口」或「混合端口」；\n2. 同一台机器填 socks5h://127.0.0.1:端口；代理在别的设备上填 socks5h://那台设备的IP:端口（并开启允许局域网连接）；\n3. 点「测试连接」，成功就保存。",
     up_ecs_label:"向上游发送 ECS（客户端子网）", up_presets:"常用预设", up_test_btn:"测试连接", up_save:"保存并生效", up_saving:"保存中…", up_testing:"测试中…",
     up_foreign_proxy_hint:"同一台机器装了 Passwall / Clash 等代理时，在下面选对应代理即可；没装就选「不用代理」。",
     up_foreign_raw_hint:"DoT/DoQ 暂不支持单独代理，走直连；受限网络建议改用可填写代理的 DoH。",
+    up_proxy_setup_summary:"不会设置代理软件？点这里看步骤（Passwall / Clash / v2rayN）",
+    up_guide_passwall_t:"OpenWrt + Passwall：", up_guide_passwall_d:"确认节点能上网 → 基本设置里节点 Socks 端口保持默认 1070（不要改）→ DNS 设置里关闭「DNS 重定向」→ 回这里选「用 Passwall」并点「测试连接」。",
+    up_guide_clash_t:"Clash / Mihomo / OpenClash：", up_guide_clash_d:"确认节点能上网 → 混合端口保持默认 7890（Clash Verge 通常是 7897）→ 如果开了「DNS 劫持」请关闭 → 回这里选对应 Clash 并测试连接。",
+    up_guide_v2rayn_t:"v2rayN：", up_guide_v2rayn_d:"打开软件并连接节点 → 本地 SOCKS 端口保持默认 10808 → 回这里选「用 v2rayN」并测试连接。",
+    up_guide_common_d:"测试失败怎么办：先确认代理软件正在运行、节点可用；端口改过就选「自定义代理地址」填实际端口；代理软件和本软件必须在同一台机器上才用 127.0.0.1，装在其他设备上请填那台设备的局域网 IP 并开启「允许局域网连接」。",
     up_delete_title:"删除上游", up_delete_body:"确定要删除上游 {addr} 吗？删除后会立即触发热重载。", up_reset_title:"恢复默认上游", up_reset_body:"将把国内、国外上游列表恢复为内置默认预设（阿里/DNSPod 与 Cloudflare/Google），当前自定义上游会被覆盖。",
     cancel:"取消", confirm:"确认", close:"关闭",
     toast_saved:"已保存，正在热重载", toast_deleted:"已删除，正在热重载", toast_reset:"已恢复默认上游", toast_copied:"已复制",
@@ -1158,9 +1177,19 @@ const I18N = {
     up_proxy:"Proxy", up_proxy_ph:"socks5h://127.0.0.1:port or http://127.0.0.1:port", up_proxy_help:"No proxy software on this machine, or this is a domestic upstream? Choose \"Direct (no proxy)\".", up_proxy_help_auto:"The usual local proxy port is filled in automatically; choose \"Custom proxy\" if your port is different.", up_proxy_help_custom:"Use the local port shown in your proxy app: socks5h://127.0.0.1:port or http://127.0.0.1:port",
     up_proxy_none:"No proxy (direct)", up_proxy_passwall:"Passwall (local port 1070)", up_proxy_clash:"Clash / Mihomo (local port 7890)", up_proxy_verge:"Clash Verge (local port 7897)", up_proxy_v2rayn:"v2rayN (local port 10808)", up_proxy_custom:"Custom proxy address…",
     up_proxy_badge:"proxy",
+    up_proxy_guide_none:"Direct connection — no proxy software needed. Click \"Test connection\".",
+    up_proxy_guide_passwall:"In Passwall:\n1. Pick a working node and make sure it can browse;\n2. Basic Settings → keep the node Socks listen port at 1070;\n3. DNS Settings → turn off DNS Redirect / hijack;\n4. Back here, click \"Test connection\" and save.",
+    up_proxy_guide_clash:"In Clash / OpenClash:\n1. Pick a working node and make sure it can browse;\n2. Keep Mixed Port at 7890 (Clash Verge uses 7897);\n3. Turn off DNS hijack if enabled;\n4. Back here, click \"Test connection\" and save.",
+    up_proxy_guide_v2rayn:"In v2rayN:\n1. Open v2rayN, pick a node and connect;\n2. Keep the local SOCKS port at 10808;\n3. Back here, click \"Test connection\" and save.",
+    up_proxy_guide_custom:"Custom proxy:\n1. Find the local SOCKS5 / mixed port in your proxy app;\n2. Same machine: socks5h://127.0.0.1:PORT; another device: socks5h://LAN-IP:PORT (allow LAN connections);\n3. Click \"Test connection\" and save.",
     up_ecs_label:"Send ECS (client subnet) to upstream", up_presets:"Quick presets", up_test_btn:"Test connection", up_save:"Save & apply", up_saving:"Saving…", up_testing:"Testing…",
     up_foreign_proxy_hint:"If Passwall / Clash is running on this machine, pick it below; otherwise choose \"No proxy\".",
     up_foreign_raw_hint:"DoT/DoQ do not support a per-upstream proxy yet and connect directly; switch to DoH with a proxy on restricted networks.",
+    up_proxy_setup_summary:"New to proxy setup? Click for steps (Passwall / Clash / v2rayN)",
+    up_guide_passwall_t:"OpenWrt + Passwall:", up_guide_passwall_d:"Make sure a node works → Basic Settings: keep node Socks port at 1070 → DNS Settings: turn off DNS Redirect → back here choose Passwall and click Test connection.",
+    up_guide_clash_t:"Clash / Mihomo / OpenClash:", up_guide_clash_d:"Make sure a node works → keep Mixed Port at 7890 (Clash Verge uses 7897) → turn off DNS hijack → back here choose the matching Clash option and test.",
+    up_guide_v2rayn_t:"v2rayN:", up_guide_v2rayn_d:"Open v2rayN and connect a node → keep local SOCKS port at 10808 → back here choose v2rayN and test.",
+    up_guide_common_d:"Test failed? Make sure the proxy app is running and the node works; if the port was changed choose Custom proxy and enter it; use 127.0.0.1 only when the proxy runs on this same machine — for another device use its LAN IP and enable Allow LAN.",
     up_delete_title:"Delete upstream", up_delete_body:"Delete upstream {addr}? It will trigger a hot reload immediately.", up_reset_title:"Restore default upstreams", up_reset_body:"Domestic and foreign lists will be reset to the built-in defaults (AliDNS/DNSPod and Cloudflare/Google). Custom upstreams will be overwritten.",
     cancel:"Cancel", confirm:"Confirm", close:"Close",
     toast_saved:"Saved — hot reloading", toast_deleted:"Deleted — hot reloading", toast_reset:"Default upstreams restored", toast_copied:"Copied",
@@ -1837,6 +1866,7 @@ function openUpstreamModal(existing) {
             '</select>' +
             '<input class="input mono" id="upProxy" value="' + esc(u.proxy || "") + '" placeholder="' + esc(t("up_proxy_ph")) + '" spellcheck="false" style="margin-top:8px">' +
             '<div class="help" id="upProxyHelp"></div>' +
+            '<div class="help" id="upProxyGuide" style="margin-top:8px;padding:9px 11px;border-radius:9px;background:var(--accent-soft);color:var(--text);white-space:pre-line"></div>' +
           '</div>' +
           '<div class="setting-switch" style="border-bottom:0;padding-top:2px">' +
             '<div><b>' + esc(t("up_ecs_label")) + '</b></div>' +
@@ -1859,7 +1889,7 @@ function openUpstreamModal(existing) {
   let protocol = u.protocol;
   const addrInput = $("#upAddress", modal), help = $("#upAddressHelp", modal), chips = $("#upPresetChips", modal);
   const PROXY_CHOICES = { passwall: "socks5h://127.0.0.1:1070", clash: "socks5h://127.0.0.1:7890", verge: "socks5h://127.0.0.1:7897", v2rayn: "socks5h://127.0.0.1:10808" };
-  const proxySelect = $("#upProxyPreset", modal), proxyInput = $("#upProxy", modal), proxyHelp = $("#upProxyHelp", modal);
+  const proxySelect = $("#upProxyPreset", modal), proxyInput = $("#upProxy", modal), proxyHelp = $("#upProxyHelp", modal), proxyGuide = $("#upProxyGuide", modal);
   function syncProxyUI() {
     const choice = proxySelect.value;
     if (choice === "none") {
@@ -1869,6 +1899,7 @@ function openUpstreamModal(existing) {
     } else {
       proxyInput.value = PROXY_CHOICES[choice] || ""; proxyInput.style.display = "none"; proxyHelp.textContent = t("up_proxy_help_auto");
     }
+    if (proxyGuide) proxyGuide.textContent = t("up_proxy_guide_" + choice);
   }
   {
     const cur = (u.proxy || "").trim();

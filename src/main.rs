@@ -104,6 +104,10 @@ pub(crate) struct Cli {
     /// 内部使用：由启动器管理生命周期（标准输入关闭时优雅退出）
     #[arg(long, hide = true)]
     pub(crate) managed: bool,
+
+    /// 内部使用：登录自启时直接隐藏到托盘（不显示启动窗口）
+    #[arg(long, hide = true)]
+    pub(crate) hidden: bool,
 }
 
 #[cfg(not(windows))]
