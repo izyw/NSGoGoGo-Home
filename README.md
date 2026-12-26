@@ -8,20 +8,21 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MITNC--1.0%20(No%20Claude)-red.svg" alt="License: MITNC-1.0"></a>
   <img src="https://img.shields.io/badge/Rust-1.88%2B-orange.svg" alt="Rust 1.88+">
   <img src="https://img.shields.io/badge/platform-Linux%20%7C%20OpenWrt%20%7C%20Windows-lightgrey.svg" alt="Linux / OpenWrt / Windows">
-  <img src="https://img.shields.io/badge/tests-151%20passed-brightgreen.svg" alt="151 tests passed">
+  <img src="https://img.shields.io/badge/tests-152%20passed-brightgreen.svg" alt="152 tests passed">
 </p>
 
 面向家庭与小型局域网的 DNS 转发网关：局域网设备把 DNS 指向本机（UDP/TCP 53），
 本机按国内 / 国外域名分流，默认通过 **DoH / DoH3 / DoT / DoQ** 加密转发，也支持显式添加 **UDP / TCP** 明文上游（国内运营商 DNS 直连最快），
 并提供带账号登录、中英文切换、查询统计、查询日志和自动更新的可视化管理面板。
 
-- 版本：0.4.4
+- 版本：0.4.5
 - 可执行文件：`NSGoGoGo-Home`
 - 配置文件：`/etc/nsgogogo-home/config.toml`
 - 数据目录：`/var/lib/nsgogogo-home`
 - 默认面板：Linux/OpenWrt `http://<本机IP>:3000`；Windows `http://127.0.0.1:3000`（占用自动顺延），默认账号 `admin` / `admin`
 - Windows x64：`NSGoGoGo-Home.exe`（小型启动窗口 + 全网页管理；`%LOCALAPPDATA%\NSGoGoGo Home\config.toml`）
 - 发布包：Linux x86_64/aarch64 静态 tar.gz、Windows x64 zip、OpenWrt x86_64/aarch64/armv7 ipk 与 tar.gz
+- 0.4.5 重点：首次登录强制改密；Windows 端口被占用自动回退 `127.0.0.1`；设置页「高级工具」折叠、更新页去掉重复清单格式；WSL Ubuntu 24.04（沙箱+systemd）与 OpenWrt 25.12.7 x86_64 用户态覆盖；Windows 真机实测托盘/隐藏恢复/服务重启/0.4.4→0.4.5 自更新。
 - 许可：[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)（`NC = No Claude`，不是“非商业限制”；商业使用仍允许，详见 [`LICENSE`](LICENSE)）
 
 > **0.2.1 五方实测速览（2026-12-25，4 vCPU ARM64 回环、缓存命中，UDP/TCP q1000）**：NSGoGoGo Home **280,246 / 238,646 QPS（均 0 丢包）**；Unbound 1.26.3 254,179 / 235,837；SmartDNS 48.5 82,737※ / 78,044；MosDNS 5.3.4 108,232※ / 140,514；AdGuard Home v1.0.3 38,500※ / 42,469。**※ UDP q1000 饱和丢包**，详见下文「性能实测（0.2.1，五方同轮）」。

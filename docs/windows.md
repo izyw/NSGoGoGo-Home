@@ -132,3 +132,13 @@ CARGO_TARGET_DIR=/root/.hermes/workspace/NSGoGoGo/target CARGO_NET_OFFLINE=true 
 - 0.4.4 起当 `[home].listen = "127.0.0.1"` 时，Home 自动额外监听 `[::1]:53`（UDP/TCP），绑定失败只记录告警、不影响 IPv4。网络体检会读取活动网卡的 IPv4+IPv6 DNS：若仍有非 Home 的 IPv6 DNS（如 `fe80::1`）会提示把 IPv6 DNS 改为 `::1`（或暂时关闭该网卡的 IPv6 DNS），并给出 `ipconfig /flushdns` 步骤。
 - 浏览器（Chrome/Edge）自己的「安全 DNS（DoH）」也会绕过系统 DNS；网络体检新增 `browser_doh` 检查，读取 `%LOCALAPPDATA%` 下 Chrome/Edge `Local State` 的 `dns_over_https`（`mode=secure`）并给出关闭步骤，不会自动修改浏览器配置。
 - 办公室 Windows 11 实测：在 0.0.0.0:53 被 ICS svchost 占用时，`listen = "127.0.0.1"` 可同时绑定 `127.0.0.1:53` 与 `[::1]:53`；系统 DNS 设 IPv4 `127.0.0.1` + IPv6 `::1` 后 `nslookup` 默认服务器变为 `::1`，Home 查询数真实增加。
+
+
+## 0.4.5 Windows 真机验收记录（2026-12-26，办公室 Windows 11 x64）
+
+- **端口冲突自动回退**：把 `%LOCALAPPDATA%\NSGoGoGo Home\config.toml` 改为 `listen = "0.0.0.0"` 后用新 exe 启动；Windows 的 `0.0.0.0:53` 被系统进程占用，Home 自动改用 `127.0.0.1` 重试成功，并把配置写回 `listen = "127.0.0.1"`；`Get-NetUDPEndpoint -LocalPort 53` 显示 `127.0.0.1:53` 与 `::1:53` 均由 Home 进程监听，健康接口正常。
+- **首次登录强制改密**：0.4.5 登录返回 `must_change_password=true`，改密前 `/api/overview` 403、改密后 200；弹窗表单与前端不可关闭。
+- **交互式启动器/托盘**：用与启动项相同的可执行文件和 `--config` 在交互式用户会话启动（测试用计划任务模拟登录启动项）：日志出现 `launcher start ... hidden_arg=false`、`main window shown`、`tray icon added`、`started child ... port=3000`；对主窗口发 `WM_CLOSE` 后窗口隐藏（`visible=False`），子进程、面板与 DNS 继续工作；再次执行同一 exe，日志 `main window shown`，已有窗口重新可见，不会启动第二套服务。
+- **面板重启**：`POST /api/system/restart` 后子进程退出（code=75），启动器重新拉起子进程，面板恢复健康。
+- **自动更新 0.4.4 → 0.4.5**：0.4.4 面板把更新清单指向本机更新的 0.4.5 清单（HTTP 本机端口）并执行检查/安装：`/api/update/check` 返回 `has_update=true`、`latest_version=0.4.5`；`/api/update/apply` 返回 `updated=true`、`restart_required=true`；启动器日志记录 `child exited code=75` → `update helper spawned ... version=0.4.5` → `update helper installed and relaunched ...`；约 10 秒后 `/api/health` 返回 `version=0.4.5`，安装目录出现 `NSGoGoGo-Home.exe.previous`，配置、DNS 端口、开机自启和会话数据保留（`data/updates/` 中的暂存 exe 未自动删除，可手动清理）。
+- **限制**：未执行实际重启/注销再登录（办公室电脑没有可用的控制台自动登录凭据，无法在不影响现有远程连接的情况下重新登录）；需要时请在本机注销/重启后确认登录桌面时托盘出现即可。Windows 版仍是“用户登录后启动”（HKCU Run），若系统 DNS 已指向 `127.0.0.1`，重启后请先登录 Windows 再上网；需要无人登录常驻时请使用 OpenWrt/Linux 版本。

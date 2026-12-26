@@ -60,7 +60,6 @@ pub struct NetcheckInput {
     pub optimistic: bool,
     pub stale_secs: u64,
     pub stale_reply_ttl_secs: u64,
-    pub must_change_password: bool,
     pub openwrt_mode: Option<String>,
     /// 本机默认 IPv4 网关（如 192.168.1.1）；无则 None。
     pub gateway: Option<String>,
@@ -504,13 +503,14 @@ pub fn build_report(input: &NetcheckInput) -> Value {
     if input.platform != "openwrt" {
         let listen = input.listen.trim();
         let loopback = matches!(listen, "127.0.0.1" | "::1" | "localhost");
+        // 只在当前电脑使用时，回环监听是安全且预期的；不再作为“可优化”告警（真需要手机/其它设备时再改监听地址）。
         let item = if loopback {
             check(
                 "lan_listen",
-                "warn",
+                "ok",
                 "access",
                 None,
-                json!({ "listen": listen, "dns_port": input.dns_port }),
+                json!({ "listen": listen, "dns_port": input.dns_port, "local_only": true }),
             )
         } else {
             check(
@@ -557,15 +557,6 @@ pub fn build_report(input: &NetcheckInput) -> Value {
         push_count(&mut summary, item["status"].as_str().unwrap_or(""));
         checks.push(item);
     }
-
-    // 10. 默认管理员密码。
-    let pwd_item = if input.must_change_password {
-        check("default_password", "issue", "security", None, json!({}))
-    } else {
-        check("default_password", "ok", "security", None, json!({}))
-    };
-    push_count(&mut summary, pwd_item["status"].as_str().unwrap_or(""));
-    checks.push(pwd_item);
 
     let fixable = checks.iter().filter(|c| !c["fix"].is_null()).count();
     json!({
@@ -623,7 +614,6 @@ mod tests {
             optimistic: true,
             stale_secs: 43200,
             stale_reply_ttl_secs: 10,
-            must_change_password: false,
             openwrt_mode: None,
             gateway: Some("192.168.1.1".into()),
             system_proxy: None,
@@ -714,15 +704,15 @@ mod tests {
         i.listen = "127.0.0.1".into();
         i.dns_port = 5353;
         i.optimistic = false;
-        i.must_change_password = true;
         i.system_proxy = None;
         let r = build_report(&i);
         let checks = r["checks"].as_array().unwrap();
         let by_id = |id: &str| checks.iter().find(|c| c["id"] == id).unwrap();
-        assert_eq!(by_id("lan_listen")["status"], "warn");
+        assert_eq!(by_id("lan_listen")["status"], "ok"); // 本机使用：回环监听不再告警
+        assert_eq!(by_id("lan_listen")["data"]["local_only"], true);
         assert_eq!(by_id("dns_port")["status"], "warn");
         assert_eq!(by_id("optimistic_cache")["fix"], "enable_optimistic");
-        assert_eq!(by_id("default_password")["status"], "issue");
+        assert!(checks.iter().all(|c| c["id"] != "default_password"));
         assert_eq!(r["summary"]["fixable"], 1); // 仅乐观缓存可一键修复
     }
 

@@ -129,3 +129,13 @@
 - 当前监听 `127.0.0.1:53` + `[::1]:53` 与面板 `127.0.0.1:3000`（0.0.0.0:53 被 Windows ICS 的 svchost 占用，故本机采用回环监听；只在本机使用）。Windows Wi-Fi DNS：IPv4 `127.0.0.1, 192.168.1.1`，IPv6 `::1`。
 - 上游：国内 `router`（192.168.1.1:53 UDP）+ `alidns` DoH；国外 `cloudflare` / `google` DoH 走 `socks5h://127.0.0.1:10808`。`router_overrides.domestic` 已含 4 个 CDN 域名。
 - 注意：该机 v2rayN 的直连 DNS 仍是 AliDNS DoH、Chrome/Edge 安全 DNS 仍是 AliDNS；若要让浏览器经代理直连的域名也走 Home，需要在 v2rayN 把「直连 DNS」改 Home（远程 DNS 保持国外 DoH），并在 Chrome/Edge 关闭安全 DNS。
+
+
+## 0.4.5 网络体检变化（2026-12-26）
+
+- 移除「默认密码」检查项（改为首次登录强制改密，见 CHANGELOG 0.4.5）。
+- `lan_listen`：`listen` 为回环地址（`127.0.0.1`/`::1`）时状态为 `ok`，正文说明“只在本机使用；手机/其它设备要用时再改监听地址”，不再产生可点“改为 0.0.0.0”的警告（避免用户为了消告警而把 DNS 暴露到局域网）。
+- `system_dns` 步骤含 Windows 设置路径、IPv6 `::1`、v2rayN 直连 DNS、其它设备/路由器 DHCP、管理员 PowerShell 一行命令；卡片支持复制步骤，页面新增「复制待办步骤」一次复制全部待办步骤。
+- `browser_doh` / `clients_using` 文案精简；`browser_proxy` 仅在 Home 收到查询时展示为 ok，否则由 `clients_using` 统一提示。
+- 办公室真机 0.4.5 体检结果：**10 项通过、1 项待办**（`browser_doh` 仍检测到 Chrome/Edge secure DNS；按卡片步骤关闭后复检）。本机结果随浏览器设置变化，不固定为 1 项。
+- 本地 e2e（`nc-e2e5`，DNS 15451 / 面板 18451，`listen=127.0.0.1`）：`GET /api/overview` 改密前 403、改密后 200；`POST /api/network/fix apply_cn_cdn` 等沿用 0.4.4 验证。

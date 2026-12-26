@@ -328,6 +328,10 @@ html[data-theme="dark"] .btn-primary{background:linear-gradient(135deg,#3b82f6,#
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 .modal{width:min(580px,100%);max-height:92vh;overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow-lg);animation:pop .18s ease-out}
 @keyframes pop{from{transform:translateY(10px) scale(.985);opacity:.6}to{transform:none;opacity:1}}
+#pwForceModal .modal-head{padding:14px 18px 10px}
+#pwForceModal .modal-body{padding:14px 18px 16px}
+#pwForceModal .form-row{margin-bottom:10px}
+#pwForceModal .modal-foot{position:sticky;bottom:-16px;background:var(--surface);padding:10px 0 6px;border-top:1px solid var(--border)}
 .modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:18px 22px 14px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--surface);z-index:2;border-radius:18px 18px 0 0}
 .modal-head h3{font-size:16px}
 .modal-body{padding:18px 22px}
@@ -751,6 +755,7 @@ details.card>summary{outline:none}
             </div>
             <div class="nc-actions">
               <button type="button" class="btn btn-primary btn-sm" id="ncRefreshBtn" data-i18n="nc_btn_refresh">重新体检</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="ncCopyTodoBtn" data-i18n="nc_btn_copy_todo">复制待办步骤</button>
               <button type="button" class="btn btn-ghost btn-sm" id="ncCopyBtn" data-i18n="nc_btn_copy">复制体检报告</button>
             </div>
           </div>
@@ -1006,22 +1011,10 @@ details.card>summary{outline:none}
               </div>
               <div style="margin-top:16px"><button type="submit" class="btn btn-primary" id="saveUpdateSettingsBtn" data-i18n="save_settings">保存设置</button></div>
             </form>
-            <details class="manifest-help">
-              <summary data-i18n="upd_manifest_format">版本清单格式</summary>
-              <pre>{
-  "version": "0.1.1",
-  "published_at": "2026-12-24T00:00:00Z",
-  "notes": "更新说明",
-  "platforms": {
-    "x86_64": {
-      "url": "https://.../NSGoGoGo-Home-0.1.1-linux-x86_64.tar.gz",
-      "sha256": "&lt;64 位十六进制&gt;",
-      "binary_path": "NSGoGoGo-Home-0.1.1-linux-x86_64/NSGoGoGo-Home"
-    },
-    "aarch64": { "url": "...", "sha256": "...", "binary_path": "..." }
-  }
-}</pre>
-            </details>
+            <div class="hint-box" style="margin-top:14px">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:none;margin-top:1px"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+              <span data-i18n="upd_verify_note">更新包会先用 SHA-256 校验；校验失败不会安装，替换前会自动保留上一版。</span>
+            </div>
           </div>
         </div>
         <details class="card" id="updHowDetails" style="padding:14px 18px">
@@ -1119,7 +1112,7 @@ details.card>summary{outline:none}
               <span id="cfgPortNote"></span>
             </div>
           </div>
-          <div class="card">
+          <div class="card" id="cfgDiagCard">
             <div class="card-head"><h3 data-i18n="cfg_diag_title">运行诊断</h3><button type="button" class="btn btn-ghost btn-sm" id="cfgDiagCopy" data-i18n="cfg_copy_diag">复制诊断</button></div>
             <dl class="kv-grid" id="cfgDiagKv"></dl>
           </div>
@@ -1253,6 +1246,14 @@ details.card>summary{outline:none}
           </details>
         </div>
 
+        <details class="card" id="cfgAdvancedTools" style="padding:14px 18px">
+          <summary class="adv-diag-summary">
+            <h3 data-i18n="cfg_advanced_tools_title">高级工具（一般不用动）</h3>
+            <span class="sub" data-i18n="cfg_advanced_tools_sub">诊断、网页测速、IPv6 过滤、实时日志和完整配置文件；不懂的可以不用打开</span>
+          </summary>
+          <div id="cfgAdvancedToolsBody" style="margin-top:12px;display:grid;gap:14px"></div>
+        </details>
+
         <div class="card" id="cfgIpv6Card">
           <div class="card-head">
             <div><h3 data-i18n="cfg_ipv6_title">IPv6 优化 / AAAA 过滤</h3><span class="sub" data-i18n="cfg_ipv6_sub">解决 IPv6 不通导致浏览器等待 AAAA、网页打开慢的问题</span></div>
@@ -1355,7 +1356,7 @@ details.card>summary{outline:none}
           </div>
         </details>
 
-        <div class="card">
+        <div class="card" id="cfgLogsCard">
           <div class="card-head">
             <div><h3 data-i18n="cfg_logs_title">实时日志</h3><span class="sub" id="cfgLogsMeta"></span></div>
             <div class="cfg-toolbar">
@@ -1389,6 +1390,24 @@ details.card>summary{outline:none}
   </div>
 </div>
 
+<div class="modal-overlay" id="pwForceModal" style="display:none">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pwForceTitle">
+    <div class="modal-head"><h3 id="pwForceTitle" data-i18n="force_pw_title">首次使用，请先改掉默认密码</h3></div>
+    <div class="modal-body">
+      <p class="help" data-i18n="force_pw_desc">默认密码是 admin，请先设置至少 6 位的新密码。</p>
+      <form id="forcePwForm">
+        <div class="form-row"><label for="forcePwCurrent" data-i18n="set_current_pw">当前密码</label><input class="input" id="forcePwCurrent" type="password" autocomplete="current-password" required></div>
+        <div class="form-row"><label for="forcePwNew" data-i18n="set_new_pw">新密码（至少 6 位）</label><input class="input" id="forcePwNew" type="password" autocomplete="new-password" minlength="6" required></div>
+        <div class="form-row"><label for="forcePwConfirm" data-i18n="set_confirm_pw">确认新密码</label><input class="input" id="forcePwConfirm" type="password" autocomplete="new-password" minlength="6" required></div>
+        <div class="form-error" id="forcePwError" hidden></div>
+        <div class="modal-foot" style="padding-left:0;padding-right:0">
+          <span class="left" data-i18n="force_pw_note">以后登录请使用新密码。</span>
+          <button class="btn btn-primary" id="forcePwSubmit" type="submit" data-i18n="force_pw_submit">保存新密码并继续</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
 <div id="modalRoot"></div>
 <div id="toastRoot" class="toast-root"></div>
 
@@ -1400,7 +1419,7 @@ const PAGE_VERSION = (document.querySelector('meta[name="nsgg-version"]') || {})
    ============================================================ */
 const I18N = {
   "zh-CN": {
-    nav_dashboard:"概览", nav_network:"网络体检", nav_queries:"查询日志", nav_upstreams:"上游 DNS", nav_update:"更新", nav_settings:"设置",
+    nav_dashboard:"概览", nav_network:"网络体检", nav_queries:"查询日志", nav_upstreams:"DNS 线路", nav_update:"更新", nav_settings:"设置",
     logout:"退出", theme_toggle:"切换主题", side_dns_running:"DNS 服务运行中", side_standalone:"独立运行",
     login_brand_title:"家庭加密 DNS 网关",
     login_brand_lead:"把局域网设备的 DNS 指向这台设备，即可通过 DoH / DoH3 / DoT / DoQ 加密解析，国内外域名智能分流。",
@@ -1415,12 +1434,12 @@ const I18N = {
     page_dashboard_title:"概览", page_dashboard_sub:"实时解析统计、局域网接入提示与上游健康状态",
     page_network_title:"网络体检", page_network_sub:"找出还没调到最优的设置；能一键修复的直接点按钮，不能的给出可执行步骤",
     page_queries_title:"查询日志", page_queries_sub:"查看最近解析记录、应答详情与响应耗时",
-    page_upstreams_title:"上游 DNS", page_upstreams_sub:"自由添加与设置国内、国外加密上游服务器",
-    page_update_title:"版本更新", page_update_sub:"检查更新、自动安装并配置版本清单地址",
+    page_upstreams_title:"DNS 线路", page_upstreams_sub:"一般不用改；这里选择国内网站和国外网站分别用哪些 DNS。",
+    page_update_title:"版本更新", page_update_sub:"检查并安装新版本，查看更新校验说明。",
     page_settings_title:"设置", page_settings_sub:"管理员账号、语言外观与系统运行信息",
 
-    nav_config:"设置", page_config_title:"设置", page_config_sub:"账号与外观、DNS 缓存、测试解析、运行诊断与高级配置",
-    cfg_eyebrow:"设置", cfg_hero_sub:"在这里完成日常设置：账号与外观、DNS 缓存、测试解析、运行诊断与高级配置；各平台共用同一套界面。", cfg_restart:"重启服务",
+    nav_config:"设置", page_config_title:"设置", page_config_sub:"账号、密码、缓存和常用设置；高级工具已折叠，不懂的不用打开。",
+    cfg_eyebrow:"设置", cfg_hero_sub:"日常设置都在这里；高级工具已折叠，不懂的可以不用打开。", cfg_restart:"重启服务",
     cfg_restart_confirm_title:"重启服务", cfg_restart_confirm_body:"服务将短暂中断并保存缓存快照，然后自动重启；网页登录会话会失效，需要重新登录。确定继续吗？",
     cfg_restart_queued:"服务正在重启，请稍候刷新页面…", cfg_restarting:"正在重启…",
     cfg_entry_up_t:"上游 DNS", cfg_entry_up_d:"国内外加密上游管理",
@@ -1436,8 +1455,10 @@ const I18N = {
     cfg_diag_title:"运行诊断", cfg_copy_diag:"复制诊断", cfg_diag_version:"服务版本", cfg_diag_platform:"运行平台", cfg_diag_arch:"架构", cfg_diag_uptime:"运行时长",
     cfg_diag_upstreams:"上游数量", cfg_diag_rules:"国内规则", cfg_diag_querylog:"查询日志", cfg_diag_update:"自动更新", cfg_diag_config:"配置文件", cfg_diag_logs:"日志来源",
     cfg_logs_title:"实时日志", cfg_logs_sub:"进程内存环形日志（所有平台共用，最近 300 行）", cfg_logs_meta:"最近 {n} 行 · {source}", cfg_logs_empty:"暂无日志输出。", cfg_copy_logs:"复制日志",
-    cfg_cache_title:"DNS 缓存 / 乐观缓存", cfg_cache_sub:"类似 AdGuard Home 的乐观缓存，默认关闭",
-    cfg_optimistic:"启用乐观缓存", cfg_optimistic_help:"开启后：缓存 TTL 过期仍立即返回旧答案（最多保留下方时长），同时后台向上游刷新；关闭时过期即回源。",
+    cfg_cache_title:"DNS 缓存（让重复访问更快）", cfg_cache_sub:"默认关闭；开启乐观缓存后，上游变慢时也能先用最近一次结果",
+    cfg_optimistic:"启用乐观缓存（推荐）", cfg_optimistic_help:"开启后：缓存到期仍先返回上一次结果（最多保留下方时长），同时后台刷新；关闭则到期后重新查询。",
+    cfg_advanced_tools_title:"高级工具（一般不用动）",
+    cfg_advanced_tools_sub:"诊断、网页测速、IPv6 过滤、实时日志和完整配置文件；不懂的可以不用打开",
     cfg_optimistic_max_age:"过期后最长保留（小时）", cfg_optimistic_ttl:"过期应答 TTL（秒）", cfg_optimistic_save:"保存乐观缓存设置",
     cfg_optimistic_saved_restart:"已保存；重启服务后生效", cfg_optimistic_invalid:"保留时长需在 0.1–168 小时，TTL 需在 1–3600 秒",
     cfg_cache_invalid:"缓存条目需 100–1000000，TTL 需满足 1 ≤ 最小 ≤ 最大 ≤ 86400",
@@ -1461,7 +1482,7 @@ const I18N = {
     chart_qps:"查询速率（近 60 分钟）", chart_qps_unit:"QPS", chart_hit:"缓存命中率", chart_hit_unit:"命中率",
     chart_empty:"等待 DNS 查询数据…", chart_requests:"请求", chart_hit_tip:"缓存命中率",
     top_domains:"热门域名", top_clients:"客户端排行", query_breakdown:"查询分布", qtypes:"查询类型", rcodes:"响应状态", top_basis:"最近 {n} 条记录",
-    upstream_status:"上游状态", manage_upstreams:"管理上游", no_data:"暂无数据",
+    upstream_status:"DNS 状态", manage_upstreams:"管理上游", no_data:"暂无数据",
     q_search:"域名搜索", q_search_ph:"例如 baidu.com", q_client:"客户端 IP", q_type:"类型", q_rcode:"响应码", q_source:"解析来源", all:"全部",
     src_upstream:"上游", src_cache:"缓存", src_refused:"拒绝", src_error:"错误", q_auto:"自动刷新", refresh:"刷新", export_csv:"导出当前结果 CSV",
     col_time:"时间", col_client:"客户端", col_domain:"域名", col_type:"类型", col_rcode:"响应码", col_latency:"耗时", col_source:"解析来源", col_answer:"应答",
@@ -1469,22 +1490,22 @@ const I18N = {
     query_no_log:"查询日志未启用：请在 config.toml 的 [query_log] 中设置 enabled = true 并重启服务。",
     query_answers:"应答记录", query_no_answers:"无应答记录", query_error:"错误", query_truncated:"应答过多，仅显示前 {n} 条", query_domain:"域名", query_source:"解析来源", query_latency:"耗时",
     query_trace:"决策追踪", trace_rule:"规则", trace_group:"分组", trace_upstream:"上游", trace_selection:"选择", trace_hedge:"Hedge", trace_fallback:"Fallback", trace_cache_ms:"缓存耗时", trace_upstream_ms:"上游耗时", trace_total_ms:"总耗时",
-    up_intro:"国内域名（内置 10 万+ 后缀表）走「国内上游」，其余域名走「国外上游」；每组可添加多个 DoH / DoH3 / DoT / DoQ / UDP / TCP 上游，按健康度与延迟自动择优。",
-    reset_defaults:"恢复默认预设", add_upstream:"添加上游", up_domestic:"国内上游", up_domestic_sub:"匹配国内域名后缀时使用", up_foreign:"国外上游", up_foreign_sub:"其余域名（默认路由）使用",
+    up_intro:"国内网站走「国内 DNS」，其它网站走「国外 DNS」；一般保持默认即可。点「添加 DNS」可增加线路（支持 DoH / DoH3 / DoT / DoQ 和普通 UDP / TCP），系统会自动择优。",
+    reset_defaults:"恢复默认 DNS", add_upstream:"添加 DNS", up_domestic:"国内 DNS", up_domestic_sub:"国内网站用这一组", up_foreign:"国外 DNS", up_foreign_sub:"其它网站用这一组",
     up_hotreload:"保存后约 3 秒内自动热重载，无需重启服务；每个分组至少保留一个上游。",
     up_edit:"编辑", up_delete:"删除", up_test:"测试", up_ecs:"ECS", up_bootstrap:"引导", up_waiting:"等待首次解析", up_healthy:"健康", up_degraded:"降级", up_broken:"熔断中",
     up_stats:"成功 {ok} · 失败 {fail} · 延迟 {ms}", up_health:"健康度 {p}", up_throttled:"失败降权中", up_no_stats:"暂无运行统计",
-    up_modal_add:"添加上游", up_modal_edit:"编辑上游", up_group:"分组", up_group_domestic:"国内上游", up_group_foreign:"国外上游",
+    up_modal_add:"添加 DNS", up_modal_edit:"编辑 DNS", up_group:"分组", up_group_domestic:"国内上游", up_group_foreign:"国外上游",
     up_protocol:"协议", up_address:"上游地址", up_address_ph_doh:"https://dns.alidns.com/dns-query 或 dns.alidns.com", up_address_ph_dot:"例如 dns.alidns.com", up_address_ph_plain:"例如 223.5.5.5:53 或 223.5.5.5", up_address_help_doh:"支持完整 https:// URL，也可只填主机名（自动补全 https:// 与 /dns-query）。", up_address_help_dot:"填主机名即可，真实连接地址由引导 IP 决定；默认端口 853。", up_address_help_plain:"填 IP 或 IP:端口（默认 53）；明文 DNS 直连，适合国内运营商/公共 DNS 获得最低延迟。",
     up_bootstrap:"引导 IP（bootstrap）", up_bootstrap_ph:"例如 223.5.5.5:443；留空自动解析", up_bootstrap_help:"固定上游 IP，避免依赖系统 DNS；留空自动选择可用节点，连不通时测试/保存会自动修正。",
     up_proxy:"代理方式", up_proxy_ph:"socks5h://127.0.0.1:端口 或 http://127.0.0.1:端口", up_proxy_help:"同一台机器没装代理软件，或这是国内上游：就选「不用代理」。", up_proxy_help_auto:"已自动填好本机常用代理端口；如果代理端口被改过，请选「自定义代理地址」。", up_proxy_help_custom:"照代理软件显示的本地端口填，格式：socks5h://127.0.0.1:端口 或 http://127.0.0.1:端口",
     up_proxy_none:"不用代理（直连）", up_proxy_passwall:"用 Passwall（本机 1070 端口）", up_proxy_openclash:"用 OpenClash（本机 7893 端口）", up_proxy_clash:"用 Clash / Mihomo / FlClash / CMFA（本机 7890 端口）", up_proxy_verge:"用 Clash Verge（本机 7897 端口）", up_proxy_v2rayn:"用 v2rayN（本机 10808 端口）", up_proxy_custom:"自定义代理地址…",
     up_proxy_badge:"代理",
-    up_quick_title:"一键添加推荐上游", up_quick_sub:"点一下加入对应分组，不用填写参数；已存在则不会重复添加。「路由器 DNS」是你当前路由器/光猫的本地 DNS 转发（不是公共 DNS，也不保证最快），实测是否更快请看「网络体检」", up_quick_exists:"列表里已有这个上游", up_quick_added:"已添加，正在热重载",
+    up_quick_title:"一键添加推荐 DNS", up_quick_sub:"不知道选什么就保持默认。点一下即可添加。「路由器 DNS」是本机路由器的 DNS 转发，不保证最快。", up_quick_exists:"列表里已有这个上游", up_quick_added:"已添加，正在热重载",
     up_advanced_summary:"高级选项（引导 IP / ECS，一般不用改）",
     q_clear:"清空筛选", q_load_more:"加载更多", q_paused_expand:"展开详情时已暂停自动刷新", q_no_more:"已显示全部",
     q_trace_toggle:"查看技术细节（决策追踪）",
-    upd_advanced:"高级：自定义更新源", upd_rules_sub:"命中这些后缀的域名走「国内上游」，其余走「国外上游」",
+    upd_advanced:"高级：自定义更新源", upd_rules_sub:"决定哪些网站走「国内 DNS」；内置规则已覆盖常见国内网站，一般不用动",
     cfg_cache_clear:"清空缓存", cfg_cache_clear_confirm_title:"清空 DNS 缓存", cfg_cache_clear_confirm_body:"将立即清空所有缓存条目（含乐观缓存）和失败短缓存，下一次查询会重新访问上游。确定继续吗？",
     cfg_cache_cleared:"已清空缓存（{n} 条）", cfg_cache_stats:"当前缓存 {n} 条 · 约 {size}", cfg_cache_stats_unknown:"当前缓存统计不可用",
     cfg_cache_advanced:"高级：缓存容量与 TTL 范围", cfg_cache_max_entries:"最大缓存条目数", cfg_cache_min_ttl:"最小可缓存 TTL（秒）", cfg_cache_max_ttl:"最大缓存 TTL（秒）", cfg_cache_advanced_help:"修改缓存容量或 TTL 后需要重启服务生效；清空缓存立即生效。",
@@ -1605,7 +1626,7 @@ const I18N = {
     up_ecs_label:"向上游发送 ECS（客户端子网）", up_ecs_help:"开启后由本上游按全局 ECS 设置附带子网，CDN 可返回更近节点；私有来源默认不发送。", up_ecs_on:"已开启", up_ecs_off:"未开启", up_presets:"常用预设", up_test_btn:"测试连接", up_save:"保存并生效", up_saving:"保存中…", up_testing:"测试中…",
     up_foreign_proxy_hint:"同一台机器装了 Passwall / OpenClash / Clash / v2rayN 等代理时，在下面选对应代理即可；没装就选「不用代理」。",
     up_foreign_raw_hint:"DoT/DoQ 暂不支持单独代理，走直连；受限网络建议改用可填写代理的 DoH。",
-    up_proxy_setup_summary:"不会设置代理软件？点这里看分步操作指南（OpenWrt：Passwall / OpenClash；Windows：v2rayN / Clash Verge / FlClash / CMFA）",
+    up_proxy_setup_summary:"不会设置代理软件？点这里看分步操作指南",
     up_guide_intro:"先记住两点：①「国内上游」保持直连，不要设置代理；②只有「国外分组」里的 DoH 上游能单独设置代理（DoT/DoQ 暂不支持，受限网络请改用 DoH）。Home 要和代理软件在同一台设备上，或能访问到代理软件的局域网 IP。",
     up_guide_ow_title:"一、OpenWrt 软路由用户（Passwall 或 OpenClash，二选一开启）",
     up_guide_ow_note:"Home 和代理插件装在同一台 OpenWrt 路由器上；Passwall 与 OpenClash 不要同时启用。",
@@ -1668,10 +1689,12 @@ const I18N = {
     upd_settings_title:"自动更新设置", upd_enable:"启用自动更新", upd_enable_sub:"每天自动检查一次新版本",
     upd_manifest:"版本清单地址（manifest_url）", upd_manifest_ph:"https://github.com/izyw/NSGoGoGo-Home/releases/latest/download/latest.json", upd_manifest_help:"默认使用 GitHub Releases 官方清单；如需自建镜像可填写自己的 latest.json 地址，留空也回退官方清单。",
     upd_auto_install:"发现新版本后自动安装", upd_auto_install_sub:"下载、校验完整性、替换并自动重启", save_settings:"保存设置", saving:"保存中…",
+    upd_verify_note:"更新包会先用 SHA-256 校验；校验失败不会安装，替换前会自动保留上一版。",
     upd_manifest_format:"版本清单格式（开发者）", upd_how_title:"自动更新如何工作", upd_how1_t:"检查版本", upd_how1_d:"定期读取版本清单，与当前版本比较。",
-    upd_how2_t:"校验安装包", upd_how2_d:"下载升级包后校验 SHA-256 与解包是否完整。", upd_how3_t:"替换与重启", upd_how3_d:"备份旧版本并自动替换，重启服务后生效。",
+    upd_how2_t:"校验安装包", upd_how2_d:"下载后先核对 SHA-256；不一致就中止，不会安装。", upd_how3_t:"替换与重启", upd_how3_d:"备份旧版本并自动替换，重启服务后生效。",
     upd_notes_title:"更新说明", upd_error_prefix:"更新失败：", upd_manifest_missing:"尚未配置更新清单地址，无法检查更新。请在右侧填写并保存。",
-    upd_rules_title:"国内网站直连规则", upd_rules_line:"已收录 {n} 条国内域名后缀", upd_rules_btn:"更新规则", upd_rules_updating:"正在更新中…",
+    upd_rules_title:"国内网站直连规则（一般不用改）", upd_rules_line:"已收录 {n} 条国内域名后缀", upd_rules_btn:"更新规则", upd_rules_updating:"正在更新中…",
+    upd_rules_summary:"国内网站直连规则（一般不用改）",
     upd_rules_help:"规则决定哪些网站使用国内上游解析。选择来源后点「更新规则」下载并校验，成功后立即生效并记住该来源。",
     upd_rules_source_label:"规则来源", upd_rules_src_official:"官方规则（NSGoGoGo Home 仓库）", upd_rules_src_dnsmasq:"dnsmasq-china-list（社区高频更新）", upd_rules_src_loyalsoldier:"Loyalsoldier 每日构建（china-list）", upd_rules_src_custom:"自定义 URL",
     upd_rules_desc_official:"本项目仓库维护，约 10.77 万条后缀，稳定且与内置规则一致。",
@@ -1683,6 +1706,10 @@ const I18N = {
     upd_rules_source:"规则来源：{url}", upd_rules_updated_at:"上次更新：{time}", upd_rules_never:"当前使用内置规则（尚未手动更新）",
     upd_rules_src_embedded:"内置", upd_rules_src_manual:"已手动更新", upd_rules_src_config:"配置文件指定",
     toast_rules_updated:"规则已更新为 {n} 条后缀，正在生效", err_rules_update_failed:"规则更新失败", err_invalid_rules:"规则文件无效",
+    force_pw_title:"首次使用，请先改掉默认密码",
+    force_pw_desc:"默认密码是 admin，请先设置至少 6 位的新密码。",
+    force_pw_submit:"保存新密码并继续",
+    force_pw_note:"以后登录请使用新密码。",
     set_password_title:"修改管理员密码", set_current_pw:"当前密码", set_new_pw:"新密码（至少 6 位）", set_confirm_pw:"确认新密码", save_password:"保存新密码", saving_pw:"保存中…",
     set_appearance:"语言与外观", set_language:"界面语言", set_language_help:"立即生效，并保存在当前浏览器中。", set_theme:"主题", theme_auto:"跟随系统", theme_light:"浅色", theme_dark:"深色",
     set_default_lang_note:"登录页默认语言由配置文件 home.language 决定，可在下方「高级配置」中修改；浏览器中保存的选择优先。",
@@ -1711,9 +1738,12 @@ const I18N = {
     unanswered:"—",
     nc_eyebrow:"NETWORK CHECKUP",
     nc_hero_title:"把设置调到最适合你的网络",
-    nc_hero_sub:"检查当前配置、上游状态、路由器 DNS 和系统代理；只读体检，只有你点「一键修复」才会写入配置。",
+    nc_hero_sub:"检查 Home 是否真的在用、哪些系统或浏览器设置绕过了它，以及可以一键修好的项目。",
     nc_btn_refresh:"重新体检",
     nc_btn_copy:"复制体检报告",
+    nc_btn_copy_todo:"复制待办步骤",
+    nc_copy_todo_empty:"没有待办步骤，当前都通过了。",
+    nc_copy_todo_ok:"待办步骤已复制",
     nc_copy_ok:"体检报告已复制",
     nc_refreshing:"正在体检…",
     nc_foot:"体检只读取当前配置与运行统计，不会自动修改；需要重启才生效的修复会在页面顶部提示。",
@@ -1743,21 +1773,21 @@ const I18N = {
     nc_goto_upstreams:"去上游 DNS 页",
     nc_goto_config:"去设置页",
     nc_goto_pw:"去修改密码",
-    nc_clients_using_title:"设备是否真的在用 Home",
-    nc_clients_using_warn:"自本次启动以来，Home 没有收到任何 DNS 查询（启动预热查询不计入）。这通常表示电脑/手机/路由器的 DNS 还指向别处；这时调整上游或缓存都不会让实际上网变快。",
+    nc_clients_using_title:"有没有设备真的在用 Home",
+    nc_clients_using_warn:"本次启动后 Home 还没收到过 DNS 查询；说明电脑/手机/路由器的 DNS 仍指向别处，调上游或缓存暂时不会影响上网。",
     nc_clients_using_ok:"自本次启动以来已处理 {queries} 次 DNS 查询（缓存命中 {hits}，回源 {misses}）。Home 已经在实际解析链路里。",
-    nc_clients_using_steps:"先确认 DNS 指向哪里：本机用 127.0.0.1；其它设备用 Home 所在设备的局域网 IP（可在「概览 → 其他设备接入地址」查看，不要填 127.0.0.1）。\nWindows：设置 → 网络和 Internet → Wi-Fi/以太网 → DNS 服务器指派 → 编辑，把 IPv4 DNS 改为 127.0.0.1（本机）或 Home 的局域网 IP（其它设备），保存。\n如果开着 v2rayN/Clash 等系统代理：还要把代理软件的「直连 DNS」设为 Home（v2rayN 填 127.0.0.1:53，或选 localhost 且系统 DNS 已指向 Home），「远程 DNS」保持原来的国外 DoH，保存并重启核心；否则浏览器经代理的国内直连域名仍由代理软件自己解析。\n手机/平板：Wi-Fi 详情 → 配置 DNS → 手动，把 DNS 填为 Home 的局域网 IP；路由器后台：把 DHCP 下发的 DNS 改为 Home 的局域网 IP（OpenWrt 用 nsgogogo-home-setup apply 或 apply-direct 接管 dnsmasq）。\n改完打开一个网页，或在电脑执行 nslookup www.baidu.com，再回本页点「重新体检」；查询数开始增加说明 Home 真的在工作了。",
+    nc_clients_using_steps:"本机：确认系统 DNS 已填 127.0.0.1（IPv6 为 ::1）；其它设备填 Home 的局域网 IP。Windows 上方的「系统 DNS 是否指向 Home」卡片若未通过，先照它做。\n开着 v2rayN/Clash 等系统代理时：把代理软件的「直连 DNS」设为 Home（v2rayN 填 127.0.0.1:53，或选 localhost）；「远程 DNS」保持国外 DoH，保存后重启核心。\n浏览器若开了安全 DNS（上述卡片会提示），也要关掉；否则浏览器自己解析域名，不经过 Home。\n打开一个网页或执行 nslookup www.baidu.com，再回本页点「重新体检」；查询数开始增加就说明接通了。",
     nc_goto_dashboard:"去概览看接入地址",
     nc_system_dns_title:"系统 DNS 是否指向 Home",
-    nc_system_dns_v6_warn:"检测到非 Home 的 IPv6 DNS：{servers}。Windows 会优先使用 IPv6 DNS，所以即使 IPv4 DNS 填了 127.0.0.1，解析仍可能绕过 Home（路由器下发的 fe80::1 就会抢走查询）。",
-    nc_system_dns_warn:"当前 Windows 活动网卡的系统 DNS 是 {servers}，没有指向 Home（{targets}）。不走系统代理的应用、浏览器直连流量和系统解析仍会用路由器/ISP DNS，Home 不会生效。",
-    nc_system_dns_ok:"当前 Windows 系统 DNS 已包含 Home 地址（DNS：{servers}；Home 地址候选：{targets}）。",
-    nc_system_dns_steps:"Windows 设置 → 网络和 Internet → Wi-Fi/以太网 → DNS 服务器指派 → 编辑：把 IPv4 DNS 改为 127.0.0.1（Home 在本机）或 Home 的局域网 IP（Home 在别的设备），保存。\n如果网络有 IPv6：路由器还会用 RA 下发 IPv6 DNS（常见 fe80::1），Windows 会优先用它。打开同一网卡的「硬件属性 → DNS 服务器 → 编辑」，把 IPv6 DNS 设为 ::1（Home 0.4.4 在 listen=127.0.0.1 时会自动同时监听 [::1]:53）；保存后执行 ipconfig /flushdns。若仍显示非 Home 的 IPv6 DNS，请把该网卡的 IPv6 DNS 设为手动 ::1，或暂时在网卡属性里取消「Internet 协议版本 6 (TCP/IPv6)」。\n如果开着 v2rayN/Clash 等系统代理：还要把代理软件的「直连 DNS」设为 Home（v2rayN 填 127.0.0.1:53，或选 localhost 且系统 DNS 已指向 Home；如果家里 IPv6 DNS 抢答则改填 [::1]:53），「远程 DNS」保持原来的国外 DoH，保存并重启核心。\n其它设备：Wi-Fi DNS 填 Home 局域网 IP；想让全屋设备自动生效，把路由器 DHCP/RA 下发的 DNS 改成 Home 的地址（OpenWrt 用 nsgogogo-home-setup apply 或 apply-direct 接管 dnsmasq）。\n改完回本页点「重新体检」：本项应变为已通过，且上方「设备是否真的在用 Home」查询数会增加。若仍无查询，检查 Home 是否在运行、DNS 端口/防火墙是否放行。",
+    nc_system_dns_v6_warn:"其中 {servers} 是路由器下发的 IPv6 DNS，Windows 会优先用它，必须一起改。",
+    nc_system_dns_warn:"Windows 当前的 DNS 还没有指向 Home（当前：{servers}）。这样系统解析不会经过 Home。",
+    nc_system_dns_ok:"Windows 已使用 Home 进行 DNS 解析（当前：{servers}）。",
+    nc_system_dns_steps:"最省事：打开 Windows「设置 → 网络和 Internet → Wi-Fi/以太网 → DNS 服务器指派 → 编辑」，IPv4 首选 DNS 填 127.0.0.1（Home 在本机；Home 在别的设备就填它的局域网 IP）。\n如果上面提示路由器下发的 IPv6 DNS：在同一网卡「硬件属性 → DNS 服务器 → 编辑」把 IPv6 DNS 也设为 ::1（Home 在本机；本版本会自动监听 [::1]:53）。\n开着 v2rayN/Clash 等系统代理时：把代理软件的「直连 DNS」设为 Home（v2rayN 填 127.0.0.1:53，或选 localhost）；「远程 DNS」保持原来的国外 DoH，保存后重启核心。\n其它设备：Wi-Fi 的 DNS 填 Home 的局域网 IP；想让全屋生效，把路由器 DHCP 下发的 DNS 改成 Home 的局域网 IP。\n或者把下面命令复制到「管理员 PowerShell」执行（仅 Home 在本机时）：Get-NetRoute -DestinationPrefix 0.0.0.0/0 | Sort-Object RouteMetric | Select-Object -First 1 | ForEach-Object { netsh interface ipv4 set dnsservers name=\"$($_.InterfaceAlias)\" static 127.0.0.1 primary; netsh interface ipv6 set dnsservers name=\"$($_.InterfaceAlias)\" static ::1 primary }; ipconfig /flushdns\n改完点「重新体检」：本项应变为已通过，上方「有没有设备在用 Home」的查询数也会增加。",
     nc_copy_steps:"复制步骤",
     nc_copy_steps_ok:"步骤已复制",
-    nc_browser_doh_title:"浏览器安全 DNS（DoH）",
-    nc_browser_doh_warn:"检测到以下浏览器启用了强制「安全 DNS」+ 自定义 DoH：{browsers}。浏览器会自己直连 DoH 解析域名，绕过 Windows 系统 DNS 和 Home；即使系统 DNS 与 v2rayN 直连 DNS 都指向 Home，浏览器页面仍不会经过 Home 的缓存与分流。",
-    nc_browser_doh_steps:"Chrome：地址栏打开 chrome://settings/security →「使用安全 DNS」改为「使用您当前的服务提供商」或关闭（不要保持「使用安全 DNS」并填 AliDNS）；改完重启浏览器。\nEdge：打开 edge://settings/privacy →「安全性」→ 关闭「使用安全 DNS」。\nFirefox：设置 → 隐私与安全 → 取消「启用基于 HTTPS 的 DNS」（或改为「关闭」）。\n确认 Windows 系统 DNS 与代理软件直连 DNS 已指向 Home（见其他检查项），回本页点「重新体检」；之后浏览网页时「设备是否真的在用 Home」查询数应随之增长。若必须保留浏览器自带 DoH，Home 无法参与该浏览器的 DNS 缓存/分流，只能加速系统解析和其它应用。",
+    nc_browser_doh_title:"浏览器安全 DNS（会绕过 Home）",
+    nc_browser_doh_warn:"检测到浏览器自己在解析域名（安全 DNS：{browsers}）。这样浏览器页面不会经过 Home 的缓存和分流。",
+    nc_browser_doh_steps:"Chrome：地址栏打开 chrome://settings/security →「使用安全 DNS」改为「使用您当前的服务提供商」或关闭，然后重启浏览器。\nEdge：打开 edge://settings/privacy →「安全性」→ 关闭「使用安全 DNS」。\nFirefox：设置 → 隐私与安全 → 关闭「启用基于 HTTPS 的 DNS」。\n改完点「重新体检」；之后浏览网页时「有没有设备在用 Home」的查询数应增加。",
     nc_china_cdn_title:"国内 CDN 友好的国外域名",
     nc_china_cdn_warn:"以下有国内 CDN 的国外域名当前按国外 DoH 解析，会被分到海外 CDN，页面明显变慢：{missing}。办公室 Windows 11 真机直连浏览器实测（清空缓存）：www.apple.com 3.7s→1.2s，support.apple.com 5.9s→1.5s，www.icloud.com 5.2s→3.0s，www.bing.com 1.5s→0.4s。一键让这些域名改走国内上游（其它国外域名不变；前提是浏览器使用系统 DNS，即未开启安全 DNS）。",
     nc_china_cdn_ok:"国内 CDN 优化已生效：{domains} 走国内上游。其它国外域名保持国外 DoH。",
@@ -1789,8 +1819,8 @@ const I18N = {
     nc_browser_proxy_ok:"检测到 Windows 系统代理（{proxy}）；Home 已收到 {queries} 次 DNS 查询（代理软件的直连 DNS 指向 Home 时就是已接通）。经代理的国外页面速度仍由代理节点决定。",
     nc_browser_proxy_steps:"以 v2rayN + 本机 Home 为例（Clash/其它代理软件同理，找「直连 DNS / DNS 设置」）：v2rayN →「设置」→「DNS 设置」→「DNS 基础设置/简易 DNS」。\n把「直连 DNS（Direct DNS）」改成 127.0.0.1:53；如果下拉框只接受预设，可选 localhost（它使用系统 DNS，前提是下一步 Windows DNS 已设为 127.0.0.1）。「远程 DNS（Remote DNS）」保持原来的国外 DoH 不变。保存后按提示重启核心（或重启 v2rayN）让 DNS 生效。\n打开 Windows「设置 → 网络和 Internet → Wi-Fi/以太网 → DNS 服务器指派 → 编辑」，把 IPv4 DNS 设为 127.0.0.1（注意：必须先确认 Home 正在运行且已设为开机自启，否则 Home 停止时本机会断网）；其它设备/手机填 Home 的局域网 IP。\nv2rayN 的「路由」选择「绕过大陆/白名单」。这样国内域名走直连并由 Home 解析，国外域名仍走代理；注意经代理的国外页面速度由代理节点决定，Home 不能加速代理节点。\n改完打开几个国内网站，回到本页点「重新体检」：如果上方「设备是否真的在用 Home」显示查询数增加，就说明接通了。仍为 0 时检查 DirectDNS 是否为 127.0.0.1:53（或 localhost + 系统 DNS 已指向 Home），并确认已重启 v2rayN 核心。不想用系统代理时，也可以改用浏览器插件只代理需要的域名，或把 Home 部署到 OpenWrt + Passwall/OpenClash 让 DNS 和流量按同一套规则分流。",
     nc_lan_listen_title:"局域网设备接入",
-    nc_lan_listen_warn:"当前 DNS 只监听 {listen}:{port}，只有本机能用。如果你只在当前电脑使用（系统 DNS 已指向 Home），可以忽略；手机、平板和其它电脑要使用 Home 时，需要让监听地址允许局域网访问。",
-    nc_lan_listen_ok:"当前 DNS 监听 {listen}:{port}，已允许局域网设备访问。",
+    nc_lan_listen_warn:"DNS 只监听 {listen}:{port}（只在本机使用）。",
+    nc_lan_listen_ok:"DNS 只监听 {listen}:{port}（只在本机使用）。手机/其它设备要用时再改监听地址。",
     nc_lan_listen_steps:"打开「设置 → 完整 config.toml」，把 [home] 的 listen 改为 \"0.0.0.0\"（或者本机局域网 IP），保存后重启 Home 服务。\n如果是 Windows：在「Windows 网络设置」把当前网络设为「专用网络」，再用管理员 PowerShell 放行入站 UDP/TCP 53（参考上游 DNS 页的 Windows 指南）。\n在手机/电脑的 Wi-Fi 设置里，把 DNS 改成这台设备的局域网 IP（请到「概览」查看「其他设备」接入地址，不要填 127.0.0.1）。\n改完后回本页点「重新体检」。",
     nc_dns_port_title:"DNS 端口",
     nc_dns_port_warn:"当前 DNS 监听端口是 {port}，不是标准 53。很多设备/路由器只把 DNS 请求发往 53，手机手工设置 DNS 通常也不支持自定义端口。",
@@ -1819,7 +1849,7 @@ const I18N = {
     err_config_invalid:"配置校验失败",
   },
   "en": {
-    nav_dashboard:"Dashboard", nav_network:"Network Checkup", nav_queries:"Query Log", nav_upstreams:"Upstream DNS", nav_update:"Update", nav_settings:"Settings",
+    nav_dashboard:"Dashboard", nav_network:"Network Checkup", nav_queries:"Query Log", nav_upstreams:"DNS servers", nav_update:"Update", nav_settings:"Settings",
     logout:"Log out", theme_toggle:"Toggle theme", side_dns_running:"DNS service running", side_standalone:"Standalone",
     login_brand_title:"Encrypted DNS gateway for your home",
     login_brand_lead:"Point your LAN devices' DNS to this box and every lookup is forwarded over DoH / DoH3 / DoT / DoQ, with smart China / global split routing.",
@@ -1834,12 +1864,12 @@ const I18N = {
     page_dashboard_title:"Dashboard", page_dashboard_sub:"Live DNS statistics, LAN setup hints and upstream health",
     page_network_title:"Network Checkup", page_network_sub:"Find settings that are not optimal yet — one-click fixes where possible, executable steps where not",
     page_queries_title:"Query Log", page_queries_sub:"Recent resolutions, answer details and response latency",
-    page_upstreams_title:"Upstream DNS", page_upstreams_sub:"Add and configure encrypted domestic and foreign DNS upstreams",
-    page_update_title:"Software Update", page_update_sub:"Check for updates, auto-install and configure the manifest URL",
+    page_upstreams_title:"DNS servers", page_upstreams_sub:"Usually no need to change — choose which DNS servers handle domestic and foreign sites.",
+    page_update_title:"Update", page_update_sub:"Check and install new versions; verification notes included.",
     page_settings_title:"Settings", page_settings_sub:"Administrator account, language, appearance and system info",
 
-    nav_config:"Settings", page_config_title:"Settings", page_config_sub:"Account & appearance, DNS cache, resolution test, diagnostics and advanced config",
-    cfg_eyebrow:"Unified configuration center", cfg_hero_sub:"All DNS, upstream, cache, ECS, log, debug and full config work happens on this page; every platform shares the same interface.", cfg_restart:"Restart service",
+    nav_config:"Settings", page_config_title:"Settings", page_config_sub:"Account, password, cache and common settings. Advanced tools are folded away.",
+    cfg_eyebrow:"Unified configuration center", cfg_hero_sub:"Everyday settings live here; advanced tools stay folded unless you need them.", cfg_restart:"Restart service",
     cfg_restart_confirm_title:"Restart service", cfg_restart_confirm_body:"The service will briefly stop, save the cache snapshot and restart automatically. Your panel session will expire and you will need to sign in again. Continue?",
     cfg_restart_queued:"Service is restarting — refresh the page shortly…", cfg_restarting:"Restarting…",
     cfg_entry_up_t:"Upstream DNS", cfg_entry_up_d:"Domestic/foreign encrypted upstreams",
@@ -1855,8 +1885,10 @@ const I18N = {
     cfg_diag_title:"Diagnostics", cfg_copy_diag:"Copy diagnostics", cfg_diag_version:"Version", cfg_diag_platform:"Platform", cfg_diag_arch:"Arch", cfg_diag_uptime:"Uptime",
     cfg_diag_upstreams:"Upstreams", cfg_diag_rules:"Domestic rules", cfg_diag_querylog:"Query log", cfg_diag_update:"Auto-update", cfg_diag_config:"Config file", cfg_diag_logs:"Log source",
     cfg_logs_title:"Live logs", cfg_logs_sub:"In-memory ring buffer (shared by all platforms, latest 300 lines)", cfg_logs_meta:"last {n} lines · {source}", cfg_logs_empty:"No log output yet.", cfg_copy_logs:"Copy logs",
-    cfg_cache_title:"DNS cache / Optimistic cache", cfg_cache_sub:"AdGuard-Home-style optimistic cache; off by default",
-    cfg_optimistic:"Enable optimistic cache", cfg_optimistic_help:"When on, expired entries are served immediately (kept up to the age below) while refreshing in the background; when off, expired entries go back to the upstream.",
+    cfg_cache_title:"DNS cache (speeds up repeat visits)", cfg_cache_sub:"Off by default; optimistic mode serves recent answers when upstreams are slow",
+    cfg_optimistic:"Enable optimistic cache (recommended)", cfg_optimistic_help:"When on, expired entries return the last answer (kept up to the age below) while refreshing in the background; when off, expired entries re-query.",
+    cfg_advanced_tools_title:"Advanced tools (rarely needed)",
+    cfg_advanced_tools_sub:"Diagnostics, page check, IPv6 filtering, live logs and full config; skip if unsure",
     cfg_optimistic_max_age:"Keep expired entries for (hours)", cfg_optimistic_ttl:"Expired answer TTL (seconds)", cfg_optimistic_save:"Save optimistic cache settings",
     cfg_optimistic_saved_restart:"Saved; restart the service to apply", cfg_optimistic_invalid:"Keep time must be 0.1–168 hours and TTL 1–3600 seconds",
     cfg_cache_invalid:"Entries must be 100–1000000; TTL must satisfy 1 ≤ min ≤ max ≤ 86400",
@@ -1880,7 +1912,7 @@ const I18N = {
     chart_qps:"Query rate (last 60 min)", chart_qps_unit:"QPS", chart_hit:"Cache hit rate", chart_hit_unit:"Hit rate",
     chart_empty:"Waiting for DNS queries…", chart_requests:"Requests", chart_hit_tip:"Cache hit rate",
     top_domains:"Top domains", top_clients:"Top clients", query_breakdown:"Query breakdown", qtypes:"Query types", rcodes:"Response codes", top_basis:"latest {n} records",
-    upstream_status:"Upstream status", manage_upstreams:"Manage upstreams", no_data:"No data yet",
+    upstream_status:"DNS status", manage_upstreams:"Manage upstreams", no_data:"No data yet",
     q_search:"Domain search", q_search_ph:"e.g. baidu.com", q_client:"Client IP", q_type:"Type", q_rcode:"RCODE", q_source:"Resolved via", all:"All",
     src_upstream:"Upstream", src_cache:"Cache", src_refused:"Refused", src_error:"Error", q_auto:"Auto refresh", refresh:"Refresh", export_csv:"Export filtered CSV",
     col_time:"Time", col_client:"Client", col_domain:"Domain", col_type:"Type", col_rcode:"RCODE", col_latency:"Latency", col_source:"Source", col_answer:"Answer",
@@ -1888,22 +1920,22 @@ const I18N = {
     query_no_log:"Query log is disabled: set enabled = true under [query_log] in config.toml and restart.",
     query_answers:"Answers", query_no_answers:"No answer records", query_error:"Error", query_truncated:"Too many answers; only first {n} shown", query_domain:"Domain", query_source:"Source", query_latency:"Latency",
     query_trace:"Decision trace", trace_rule:"Rule", trace_group:"Group", trace_upstream:"Upstream", trace_selection:"Selection", trace_hedge:"Hedge", trace_fallback:"Fallback", trace_cache_ms:"Cache", trace_upstream_ms:"Upstream", trace_total_ms:"Total",
-    up_intro:"Domestic domains (built-in 100k+ suffix list) use \"Domestic upstreams\"; everything else uses \"Foreign upstreams\". Add multiple DoH / DoH3 / DoT / DoQ / UDP / TCP servers per group; the fastest healthy one wins.",
-    reset_defaults:"Restore defaults", add_upstream:"Add upstream", up_domestic:"Domestic upstreams", up_domestic_sub:"Used for China domain suffixes", up_foreign:"Foreign upstreams", up_foreign_sub:"Used for all other domains (default route)",
+    up_intro:"Domestic sites use Domestic DNS; all others use Foreign DNS. Defaults usually work. Click “Add DNS” to add servers (DoH / DoH3 / DoT / DoQ or plain UDP / TCP); Home picks healthy fast ones automatically.",
+    reset_defaults:"Restore default DNS", add_upstream:"Add DNS", up_domestic:"Domestic DNS", up_domestic_sub:"Used for domestic sites", up_foreign:"Foreign DNS", up_foreign_sub:"Used for all other sites",
     up_hotreload:"Changes apply automatically within ~3 seconds without restarting; keep at least one upstream per group.",
     up_edit:"Edit", up_delete:"Delete", up_test:"Test", up_ecs:"ECS", up_bootstrap:"Bootstrap", up_waiting:"Waiting for first query", up_healthy:"Healthy", up_degraded:"Degraded", up_broken:"Circuit open",
     up_stats:"{ok} ok · {fail} fail · {ms} latency", up_health:"health {p}", up_throttled:"throttled after failures", up_no_stats:"No runtime stats yet",
-    up_modal_add:"Add upstream", up_modal_edit:"Edit upstream", up_group:"Group", up_group_domestic:"Domestic upstream", up_group_foreign:"Foreign upstream",
+    up_modal_add:"Add DNS", up_modal_edit:"Edit DNS", up_group:"Group", up_group_domestic:"Domestic upstream", up_group_foreign:"Foreign upstream",
     up_protocol:"Protocol", up_address:"Upstream address", up_address_ph_doh:"https://dns.alidns.com/dns-query or dns.alidns.com", up_address_ph_dot:"e.g. dns.alidns.com", up_address_ph_plain:"e.g. 223.5.5.5:53 or 223.5.5.5", up_address_help_doh:"Accepts a full https:// URL or just a hostname (https:// and /dns-query are added automatically).", up_address_help_dot:"Enter the hostname only; the real endpoint comes from the bootstrap IP. Default port 853.", up_address_help_plain:"Enter IP or IP:port (default 53). Plaintext DNS direct — best latency for ISP or domestic public DNS.",
     up_bootstrap:"Bootstrap IP", up_bootstrap_ph:"e.g. 223.5.5.5:443; leave empty to resolve", up_bootstrap_help:"Pin the upstream IP to avoid relying on system DNS. If empty, the system resolver result is stored once.",
     up_proxy:"Proxy", up_proxy_ph:"socks5h://127.0.0.1:port or http://127.0.0.1:port", up_proxy_help:"No proxy software on this machine, or this is a domestic upstream? Choose \"Direct (no proxy)\".", up_proxy_help_auto:"The usual local proxy port is filled in automatically; choose \"Custom proxy\" if your port is different.", up_proxy_help_custom:"Use the local port shown in your proxy app: socks5h://127.0.0.1:port or http://127.0.0.1:port",
     up_proxy_none:"No proxy (direct)", up_proxy_passwall:"Passwall (local port 1070)", up_proxy_openclash:"OpenClash (local port 7893)", up_proxy_clash:"Clash / Mihomo / FlClash / CMFA (local port 7890)", up_proxy_verge:"Clash Verge (local port 7897)", up_proxy_v2rayn:"v2rayN (local port 10808)", up_proxy_custom:"Custom proxy address…",
     up_proxy_badge:"proxy",
-    up_quick_title:"One-click recommended upstreams", up_quick_sub:"Click to add to the right group without typing parameters; existing upstreams are skipped. “Router DNS” is your router/gateway local DNS relay — not a public DNS and not guaranteed to be fastest; check measured results on Network Checkup", up_quick_exists:"This upstream already exists", up_quick_added:"Added; hot-reloading now",
+    up_quick_title:"One-click recommended DNS", up_quick_sub:"If unsure, keep the defaults. Click to add. “Router DNS” is your local router relay — not guaranteed to be fastest.", up_quick_exists:"This upstream already exists", up_quick_added:"Added; hot-reloading now",
     up_advanced_summary:"Advanced (bootstrap IP / ECS; usually leave unchanged)",
     q_clear:"Clear filters", q_load_more:"Load more", q_paused_expand:"Auto-refresh paused while details are expanded", q_no_more:"All entries shown",
     q_trace_toggle:"Show technical details (decision trace)",
-    upd_advanced:"Advanced: custom update source", upd_rules_sub:"Domains matching these suffixes use Domestic upstreams; others use Foreign upstreams",
+    upd_advanced:"Advanced: custom update source", upd_rules_sub:"Decides which sites use Domestic DNS; built-in rules cover common Chinese sites",
     cfg_cache_clear:"Clear cache", cfg_cache_clear_confirm_title:"Clear DNS cache", cfg_cache_clear_confirm_body:"All cached entries (including optimistic cache) and short failure cache will be cleared immediately; the next lookup will go upstream again. Continue?",
     cfg_cache_cleared:"Cache cleared ({n} entries)", cfg_cache_stats:"{n} entries cached · about {size}", cfg_cache_stats_unknown:"Cache statistics unavailable",
     cfg_cache_advanced:"Advanced: cache capacity and TTL range", cfg_cache_max_entries:"Maximum cache entries", cfg_cache_min_ttl:"Minimum cacheable TTL (s)", cfg_cache_max_ttl:"Maximum cache TTL (s)", cfg_cache_advanced_help:"Changing cache capacity or TTL requires a service restart; clearing cache takes effect immediately.",
@@ -2024,7 +2056,7 @@ const I18N = {
     up_ecs_label:"Send ECS (client subnet) to upstream", up_ecs_help:"When on, this upstream receives the client subnet per the global ECS settings so CDNs can return closer nodes; private client addresses are not sent by default.", up_ecs_on:"On", up_ecs_off:"Off", up_presets:"Quick presets", up_test_btn:"Test connection", up_save:"Save & apply", up_saving:"Saving…", up_testing:"Testing…",
     up_foreign_proxy_hint:"If Passwall / OpenClash / Clash / v2rayN is running on this machine, pick the matching proxy below; otherwise choose No proxy.",
     up_foreign_raw_hint:"DoT/DoQ do not support a per-upstream proxy yet and connect directly; switch to DoH with a proxy on restricted networks.",
-    up_proxy_setup_summary:"New to proxy setup? Step-by-step guide (OpenWrt: Passwall / OpenClash; Windows: v2rayN / Clash Verge / FlClash / CMFA)",
+    up_proxy_setup_summary:"Need help with proxy apps? Click for step-by-step guide",
     up_guide_intro:"Two rules first: ① keep Domestic upstreams direct — no proxy; ② only DoH upstreams in the Foreign group can set a per-upstream proxy (DoT/DoQ are not supported yet — use DoH on restricted networks). Home must run on the same device as the proxy app, or be able to reach its LAN IP.",
     up_guide_ow_title:"1. OpenWrt soft-router users (enable Passwall OR OpenClash, not both)",
     up_guide_ow_note:"Home and the proxy plugin run on the same OpenWrt router; do not enable Passwall and OpenClash at once.",
@@ -2087,10 +2119,12 @@ const I18N = {
     upd_settings_title:"Auto-update settings", upd_enable:"Enable auto-update", upd_enable_sub:"Check for a new version once a day",
     upd_manifest:"Manifest URL (manifest_url)", upd_manifest_ph:"https://github.com/izyw/NSGoGoGo-Home/releases/latest/download/latest.json", upd_manifest_help:"Defaults to the official GitHub Releases manifest; set your own latest.json URL for a mirror, or leave empty to use the official one.",
     upd_auto_install:"Install new versions automatically", upd_auto_install_sub:"Download, verify, replace and restart automatically", save_settings:"Save settings", saving:"Saving…",
+    upd_verify_note:"Packages are verified with SHA-256 first; failures are not installed, and the previous version is kept before replacing.",
     upd_manifest_format:"Manifest format", upd_how_title:"How auto-update works", upd_how1_t:"Publish", upd_how1_d:"Official GitHub Releases provide per-platform packages and latest.json; you can also host a mirror and enter its manifest URL.",
-    upd_how2_t:"Verify", upd_how2_d:"The panel compares manifest and current versions; packages must pass SHA-256 and extraction checks.", upd_how3_t:"Replace & restart", upd_how3_d:"Linux/OpenWrt replace the binary and restart; on Windows the launcher verifies and swaps the exe, then restarts. Sessions are cleared.",
+    upd_how2_t:"Verify", upd_how2_d:"After download, SHA-256 is verified; mismatch aborts without installing.", upd_how3_t:"Replace & restart", upd_how3_d:"Linux/OpenWrt replace the binary and restart; on Windows the launcher verifies and swaps the exe, then restarts. Sessions are cleared.",
     upd_notes_title:"Release notes", upd_error_prefix:"Update failed: ", upd_manifest_missing:"No manifest URL configured. Fill it in on the right and save first.",
-    upd_rules_title:"Domestic direct-routing rules", upd_rules_line:"{n} domestic domain suffixes loaded", upd_rules_btn:"Update rules", upd_rules_updating:"Updating…",
+    upd_rules_title:"Domestic direct-routing rules (normally no change)", upd_rules_line:"{n} domestic domain suffixes loaded", upd_rules_btn:"Update rules", upd_rules_updating:"Updating…",
+    upd_rules_summary:"Domestic direct-routing rules (normally no change)",
     upd_rules_help:"The domestic suffix list decides which domains use domestic upstreams. Choose a source and click Update rules to download and validate it; the new list and selected source take effect immediately.",
     upd_rules_source_label:"Rule source", upd_rules_src_official:"Official (NSGoGoGo Home repo)", upd_rules_src_dnsmasq:"dnsmasq-china-list (frequently updated)", upd_rules_src_loyalsoldier:"Loyalsoldier daily build (china-list)", upd_rules_src_custom:"Custom URL",
     upd_rules_desc_official:"Maintained in this project repository (~107.7k suffixes); stable and matches the built-in rules.",
@@ -2102,6 +2136,10 @@ const I18N = {
     upd_rules_source:"Rule source: {url}", upd_rules_updated_at:"Last updated: {time}", upd_rules_never:"Using built-in rules (not manually updated)",
     upd_rules_src_embedded:"Built-in", upd_rules_src_manual:"Manually updated", upd_rules_src_config:"From config file",
     toast_rules_updated:"Rules updated to {n} suffixes, applying now", err_rules_update_failed:"Rule update failed", err_invalid_rules:"Invalid rule file",
+    force_pw_title:"First run: replace the default password",
+    force_pw_desc:"The default password is admin; set a new password (at least 6 characters) first.",
+    force_pw_submit:"Save new password and continue",
+    force_pw_note:"Use the new password for future logins.",
     set_password_title:"Change administrator password", set_current_pw:"Current password", set_new_pw:"New password (at least 6 chars)", set_confirm_pw:"Confirm new password", save_password:"Save new password", saving_pw:"Saving…",
     set_appearance:"Language & appearance", set_language:"Interface language", set_language_help:"Applies immediately and is stored in this browser.", set_theme:"Theme", theme_auto:"System", theme_light:"Light", theme_dark:"Dark",
     set_default_lang_note:"The default login-page language comes from home.language (editable in Advanced config below); the browser choice takes precedence.",
@@ -2130,9 +2168,12 @@ const I18N = {
     unanswered:"—",
     nc_eyebrow:"NETWORK CHECKUP",
     nc_hero_title:"Tune the setup for your actual network",
-    nc_hero_sub:"Checks current config, upstream health, router DNS and system proxy. Read-only until you click a fix button.",
+    nc_hero_sub:"Check whether Home is actually in use, what system/browser settings bypass it, and what can be fixed in one click.",
     nc_btn_refresh:"Run checkup again",
     nc_btn_copy:"Copy report",
+    nc_btn_copy_todo:"Copy to-do steps",
+    nc_copy_todo_empty:"No pending steps; all checks pass.",
+    nc_copy_todo_ok:"Pending steps copied",
     nc_copy_ok:"Checkup report copied",
     nc_refreshing:"Checking…",
     nc_foot:"The checkup only reads config and runtime stats; nothing is modified unless you click a fix button. Fixes that need a restart are shown at the top.",
@@ -2163,20 +2204,20 @@ const I18N = {
     nc_goto_config:"Go to Settings",
     nc_goto_pw:"Change password",
     nc_clients_using_title:"Are devices actually using Home?",
-    nc_clients_using_warn:"Home has received no DNS queries since this start (startup warm-up queries are not counted). This usually means your PC/phone/router DNS still points elsewhere; tuning upstreams or cache will not speed up real browsing yet.",
+    nc_clients_using_warn:"Home has received no DNS queries since start; devices still point elsewhere, so upstream/cache tuning has no effect yet.",
     nc_clients_using_ok:"Home handled {queries} DNS queries since this start (cache hits {hits}, upstream misses {misses}). Home is in the real resolution path.",
-    nc_clients_using_steps:"Check where DNS points: 127.0.0.1 for this machine; the Home host's LAN IP for other devices (see Dashboard → Other devices addresses; do not use 127.0.0.1 on other devices).\nWindows: Settings → Network & Internet → Wi-Fi/Ethernet → DNS server assignment → Edit, set IPv4 DNS to 127.0.0.1 (this PC) or Home's LAN IP (other PCs), save.\nIf a system proxy such as v2rayN/Clash is enabled, also set its Direct DNS to Home (v2rayN: 127.0.0.1:53, or localhost with system DNS set to Home), keep Remote DNS as your foreign DoH, save and restart the core; otherwise proxied domestic direct domains still use the proxy app's resolver.\nPhone/tablet: Wi-Fi details → Configure DNS → Manual, enter Home's LAN IP; router admin: set DHCP-advertised DNS to Home's LAN IP (on OpenWrt run nsgogogo-home-setup apply or apply-direct to take over dnsmasq).\nOpen a web page (or run nslookup www.baidu.com), then click “Run checkup again”; query count should start increasing.",
+    nc_clients_using_steps:"This PC: set system DNS to 127.0.0.1 (IPv6 ::1); other devices: Home LAN IP. If “Is system DNS pointing to Home?” above fails, follow it first.\nWith a system proxy such as v2rayN/Clash: set its Direct DNS to Home (v2rayN: 127.0.0.1:53 or localhost); keep Remote DNS as foreign DoH; save and restart the core.\nIf a browser uses secure DNS (shown in its card above), turn it off; otherwise the browser bypasses Home.\nOpen a web page or run nslookup www.baidu.com, then click “Run checkup again”; a growing query count means it works.",
     nc_goto_dashboard:"Dashboard: access addresses",
     nc_system_dns_title:"Is system DNS pointing to Home?",
-    nc_system_dns_v6_warn:"Non-Home IPv6 DNS detected: {servers}. Windows prefers IPv6 DNS, so even with IPv4 DNS set to 127.0.0.1, lookups can still bypass Home (router-advertised fe80::1 takes the queries).",
-    nc_system_dns_warn:"Active Windows adapter DNS is {servers}, which does not point to Home ({targets}). Non-proxied apps, direct browser traffic and system lookups still use router/ISP DNS, so Home has no effect.",
-    nc_system_dns_ok:"Windows system DNS includes a Home address (DNS: {servers}; Home address candidates: {targets}).",
-    nc_system_dns_steps:"Windows Settings → Network & Internet → Wi-Fi/Ethernet → DNS server assignment → Edit: set IPv4 DNS to 127.0.0.1 (Home on this PC) or Home host's LAN IP (Home on another device), save.\nIf IPv6 is enabled, the router also advertises IPv6 DNS via RA (commonly fe80::1), which Windows prefers. In the same adapter's Hardware properties → DNS servers → Edit, set IPv6 DNS to ::1 (Home 0.4.4 automatically also listens on [::1]:53 when listen=127.0.0.1); save and run ipconfig /flushdns. If a non-Home IPv6 DNS remains, set IPv6 DNS manually to ::1 or temporarily uncheck “Internet Protocol Version 6 (TCP/IPv6)” in adapter properties.\nIf a system proxy such as v2rayN/Clash is enabled, also set its Direct DNS to Home (v2rayN: 127.0.0.1:53, or localhost with system DNS set to Home; use [::1]:53 if IPv6 DNS wins), keep Remote DNS as your foreign DoH, save and restart the core.\nOther devices: set Wi-Fi DNS to Home's LAN IP; for whole-LAN coverage change the router DHCP/RA DNS to Home (OpenWrt: nsgogogo-home-setup apply or apply-direct to take over dnsmasq).\nReturn here and click “Run checkup again”: this item should pass and “Are devices actually using Home?” query count should grow. If queries stay 0, verify Home is running and its DNS port/firewall allows traffic.",
+    nc_system_dns_v6_warn:"{servers} is router-advertised IPv6 DNS; Windows prefers it and it must be changed too.",
+    nc_system_dns_warn:"Windows DNS is not pointing to Home yet (currently: {servers}), so system lookups bypass Home.",
+    nc_system_dns_ok:"Windows is using Home for DNS (currently: {servers}).",
+    nc_system_dns_steps:"Easiest: Windows Settings → Network & Internet → Wi-Fi/Ethernet → DNS server assignment → Edit, set IPv4 DNS to 127.0.0.1 (Home on this PC; or Home host's LAN IP if elsewhere).\nIf router-advertised IPv6 DNS is present: in the same adapter's Hardware properties → DNS servers → Edit, set IPv6 DNS to ::1 (Home on this PC; this version also listens on [::1]:53).\nWith a system proxy such as v2rayN/Clash: set the proxy app's Direct DNS to Home (v2rayN: 127.0.0.1:53 or localhost); keep Remote DNS as your foreign DoH; save and restart the core.\nOther devices: set Wi-Fi DNS to Home's LAN IP; for whole-LAN coverage change router DHCP DNS to Home's LAN IP.\nOr paste this into an elevated PowerShell (Home on this PC only): Get-NetRoute -DestinationPrefix 0.0.0.0/0 | Sort-Object RouteMetric | Select-Object -First 1 | ForEach-Object { netsh interface ipv4 set dnsservers name=\"$($_.InterfaceAlias)\" static 127.0.0.1 primary; netsh interface ipv6 set dnsservers name=\"$($_.InterfaceAlias)\" static ::1 primary }; ipconfig /flushdns\nClick “Run checkup again”: this item should pass and “Are devices using Home?” query count should grow.",
     nc_copy_steps:"Copy steps",
     nc_copy_steps_ok:"Steps copied",
-    nc_browser_doh_title:"Browser secure DNS (DoH)",
-    nc_browser_doh_warn:"These browsers enforce Secure DNS with a custom DoH server: {browsers}. They resolve domains directly over DoH, bypassing Windows DNS and Home; even if system DNS and v2rayN Direct DNS point to Home, browser pages still skip Home cache and split routing.",
-    nc_browser_doh_steps:"Chrome: open chrome://settings/security → change “Use secure DNS” to “Use your current service provider” or turn it off (do not keep secure DNS with AliDNS); restart the browser.\nEdge: open edge://settings/privacy → Security → turn off “Use secure DNS”.\nFirefox: Settings → Privacy & Security → disable “Enable DNS over HTTPS” (or set Off).\nConfirm Windows system DNS and proxy Direct DNS point to Home (see other checks), then click “Run checkup again”; the “Are devices actually using Home?” query count should grow as you browse. If browser DoH must stay on, Home cannot participate in that browser's DNS cache/split routing and only accelerates system and other apps.",
+    nc_browser_doh_title:"Browser secure DNS (bypasses Home)",
+    nc_browser_doh_warn:"A browser resolves domains itself (secure DNS: {browsers}), so its pages bypass Home cache and split routing.",
+    nc_browser_doh_steps:"Chrome: open chrome://settings/security → change “Use secure DNS” to “Use your current service provider” or turn it off; restart the browser.\nEdge: open edge://settings/privacy → Security → turn off “Use secure DNS”.\nFirefox: Settings → Privacy & Security → disable “Enable DNS over HTTPS”.\nClick “Run checkup again”; “Are devices using Home?” query count should grow as you browse.",
     nc_china_cdn_title:"Foreign domains with China CDN",
     nc_china_cdn_warn:"These foreign domains have a China CDN but are currently resolved via foreign DoH, giving overseas CDN IPs and much slower pages: {missing}. Direct-browser measurements on the office Windows 11 PC (fresh cache): www.apple.com 3.7s→1.2s, support.apple.com 5.9s→1.5s, www.icloud.com 5.2s→3.0s, www.bing.com 1.5s→0.4s. One click resolves them via domestic upstreams (other foreign domains unchanged; the browser must use system DNS, i.e. secure DNS off).",
     nc_china_cdn_ok:"China CDN optimization is active: {domains} use domestic upstreams; other foreign domains stay on foreign DoH.",
@@ -2208,8 +2249,8 @@ const I18N = {
     nc_browser_proxy_ok:"Windows system proxy detected ({proxy}); Home has already received {queries} DNS queries (connected when the proxy app's Direct DNS points to Home). Proxied foreign page speed is still determined by the proxy node.",
     nc_browser_proxy_steps:"Using v2rayN with local Home as an example (same idea for Clash/other proxy apps — find “Direct DNS / DNS settings”): v2rayN → Settings → DNS Settings → simple/basic DNS.\nSet Direct DNS to 127.0.0.1:53. If the field only accepts presets, pick localhost (it uses the system resolver, so Windows DNS must be 127.0.0.1 as in the next step). Leave Remote DNS as your existing foreign DoH. Save, then restart the core (or v2rayN) as prompted so DNS changes take effect.\nOpen Windows Settings → Network & Internet → Wi-Fi/Ethernet → DNS server assignment → Edit and set IPv4 DNS to 127.0.0.1 (only after confirming Home is running and set to auto-start; otherwise this PC loses DNS when Home stops). For other devices/phones use Home host's LAN IP.\nSet v2rayN routing to “Bypass mainland / Whitelist”. Domestic domains go direct through Home; foreign domains still go through the proxy node. Note: proxied foreign page speed is determined by the proxy node; Home cannot speed up the node.\nOpen a few domestic sites, return here and click “Run checkup again”: if “Are devices actually using Home?” starts showing queries, it is connected. If it stays 0, check DirectDNS is 127.0.0.1:53 (or localhost with system DNS set to Home) and that the v2rayN core was restarted. You can also skip the system proxy for browser traffic via a browser proxy extension, or deploy Home on OpenWrt + Passwall/OpenClash so DNS and traffic share one split-routing policy.",
     nc_lan_listen_title:"LAN device access",
-    nc_lan_listen_warn:"DNS is listening on {listen}:{port} only (this machine only). Ignore this if you only use Home on this PC (system DNS already points to Home); phones, tablets and other PCs need a LAN-reachable listen address.",
-    nc_lan_listen_ok:"DNS is listening on {listen}:{port}, reachable by LAN devices.",
+    nc_lan_listen_warn:"DNS listens on {listen}:{port} only (this PC only).",
+    nc_lan_listen_ok:"DNS listens on {listen}:{port} only (this PC only). Change the listen address only if phones/other devices need it.",
     nc_lan_listen_steps:"Open Settings → Full config.toml and change [home] listen to \"0.0.0.0\" (or the LAN IP), save and restart the Home service.\nOn Windows: set the network profile to Private and allow inbound UDP/TCP 53 in an elevated PowerShell (see the Windows guide on the Upstream DNS page).\nOn phones/PCs, set Wi-Fi DNS to this host's LAN IP (see “Other devices” addresses on the Dashboard; do not use 127.0.0.1).\nThen run the checkup again.",
     nc_dns_port_title:"DNS port",
     nc_dns_port_warn:"DNS is listening on {port}, not standard 53. Many devices/routers only send DNS to 53, and phones usually do not support custom DNS ports.",
@@ -2395,6 +2436,10 @@ async function api(path, options) {
     onSessionExpired();
     throw { status: 401, data: data, message: "unauthorized" };
   }
+  if (resp.status === 403 && data && data.code === "password_change_required") {
+    showForcePassword();
+    throw { status: 403, data: data, message: (data && data.error) || "password_change_required" };
+  }
   if (!resp.ok || (data && data.ok === false)) throw { status: resp.status, data: data, message: (data && data.error) || ("HTTP " + resp.status) };
   return data;
 }
@@ -2485,7 +2530,7 @@ async function switchPage(page) {
     if (page === "dashboard") { await refreshOverview(); }
     else if (page === "network") { await loadNetworkCheckup(); }
     else if (page === "queries") { await loadQueries(); }
-    else if (page === "upstreams") { await loadUpstreams(); }
+    else if (page === "upstreams") { await Promise.all([loadUpstreams(), loadUpdate()]); }
     else if (page === "update") { await loadUpdate(); }
     else if (page === "config") { await loadConfigPage(); }
   } catch (err) {
@@ -3363,7 +3408,6 @@ function ncGotoFor(id) {
     lan_listen: ["config", "nc_goto_config", "cfgAdvancedCard"],
     dns_port: ["config", "nc_goto_config", "cfgAdvancedCard"],
     optimistic_cache: ["config", "nc_goto_config", "cfgAdvancedCard"],
-    default_password: ["config", "nc_goto_pw", "pwCard"],
   };
   const m = map[id];
   return m ? { page: m[0], label: t(m[1]), scroll: m[2] } : null;
@@ -3449,8 +3493,6 @@ function ncCheckView(item) {
       const ttl = d.reply_ttl_secs || 10;
       return { title: t("nc_optimistic_cache_title"), body: ok ? t("nc_optimistic_cache_ok", { hours, ttl }) : t("nc_optimistic_cache_warn"), steps: [] };
     }
-    case "default_password":
-      return { title: t("nc_default_password_title"), body: ok ? t("nc_default_password_ok") : t("nc_default_password_warn"), steps: ok ? [] : ncSteps("nc_default_password_steps") };
     default:
       return { title: item.id || "—", body: "", steps: [] };
   }
@@ -3593,6 +3635,18 @@ function networkReportText() {
     lines.push("");
   }
   return lines.join("\n").trim();
+}
+async function copyTodoSteps() {
+  const r = state.networkReport;
+  if (!r) return;
+  const chunks = [];
+  for (const item of (r.checks || [])) {
+    if (item.status === "ok") continue;
+    const v = ncCheckView(item);
+    if (v.steps && v.steps.length) chunks.push(v.title + "\n" + v.steps.map((s, i) => (i + 1) + ". " + s).join("\n"));
+  }
+  if (!chunks.length) { toast(t("nc_copy_todo_empty"), "info"); return; }
+  await copyPlainText(chunks.join("\n\n"), t("nc_copy_todo_ok"));
 }
 async function copyNetworkReport() {
   const text = networkReportText();
@@ -4625,6 +4679,43 @@ async function changePassword(e) {
   } finally { setBusy(btn, false); }
 }
 
+function showForcePassword() {
+  const m = $("#pwForceModal"); if (!m) return;
+  m.style.display = "flex";
+  const box = $("#forcePwError"); if (box) { box.hidden = true; box.textContent = ""; }
+  setTimeout(() => { const p = $("#forcePwCurrent"); if (p) p.focus(); }, 40);
+}
+function hideForcePassword() {
+  const m = $("#pwForceModal"); if (m) m.style.display = "none";
+}
+async function submitForcePassword(e) {
+  e.preventDefault();
+  const cur = $("#forcePwCurrent").value, nw = $("#forcePwNew").value, cf = $("#forcePwConfirm").value;
+  const box = $("#forcePwError");
+  const fail = text => { box.textContent = text; box.hidden = false; };
+  if (nw.length < 6) return fail(t("pw_min_err"));
+  if (nw !== cf) return fail(t("pw_match_err"));
+  if (nw === cur) return fail(t("pw_same_err"));
+  const btn = $("#forcePwSubmit");
+  setBusy(btn, true, t("saving_pw"));
+  try {
+    await api("/api/password", { method: "POST", body: { current_password: cur, new_password: nw } });
+    state.defaultMustChange = false;
+    if (state.session) state.session.must_change_password = false;
+    hideForcePassword();
+    showApp();
+    toast(t("toast_pw_changed"), "ok");
+    await refreshOverview().catch(() => {});
+    await switchPage("dashboard");
+  } catch (err) {
+    const code = err && err.data && err.data.code;
+    if (code === "current_password_invalid") fail(t("pw_current_err"));
+    else if (code === "invalid_new_password") fail(t("err_invalid_new_password"));
+    else if (code === "same_password") fail(t("pw_same_err"));
+    else fail(errText(err));
+  } finally { setBusy(btn, false); }
+}
+
 /* ---------- events ---------- */
 function bindEvents() {
   // language
@@ -4695,8 +4786,13 @@ function bindEvents() {
       const res = await api("/api/login", { method: "POST", body: { username, password } });
       state.session = { username: res.username, must_change_password: !!res.must_change_password };
       state.defaultMustChange = !!res.must_change_password;
-      showApp();
       setBusy(btn, false);
+      if (res.must_change_password) {
+        applyI18nStatic();
+        showForcePassword();
+        return;
+      }
+      showApp();
       await refreshOverview().catch(() => {});
       await switchPage("dashboard");
     } catch (err) {
@@ -4816,6 +4912,8 @@ function bindEvents() {
   if (ncRefreshBtn) ncRefreshBtn.addEventListener("click", () => loadNetworkCheckup(false));
   const ncCopyBtn = $("#ncCopyBtn");
   if (ncCopyBtn) ncCopyBtn.addEventListener("click", copyNetworkReport);
+  const ncCopyTodoBtn = $("#ncCopyTodoBtn");
+  if (ncCopyTodoBtn) ncCopyTodoBtn.addEventListener("click", copyTodoSteps);
   const expDomains = $("#expDomains");
   if (expDomains) expDomains.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); runExperienceCheck(); } });
   const expCopy = $("#expCopy");
@@ -4855,6 +4953,7 @@ function bindEvents() {
   $("#updateSettingsForm").addEventListener("submit", saveUpdateSettings);
   // settings
   $("#passwordForm").addEventListener("submit", changePassword);
+  const forceForm = $("#forcePwForm"); if (forceForm) forceForm.addEventListener("submit", submitForcePassword);
   // modal escape
   document.addEventListener("keydown", e => { if (e.key === "Escape" && state.modalOpen) closeModal(); });
   // resize charts
@@ -4914,6 +5013,33 @@ function startVersionWatch() {
   setTimeout(checkServerVersion, 1200);
 }
 
+function groupAdvancedTools() {
+  const body = $("#cfgAdvancedToolsBody");
+  if (!body) return;
+  ["#cfgDiagCard", "#cfgIpv6Card", "#cfgDnsTestCard", "#cfgExperienceCard", "#cfgAdvDiagCard", "#cfgLogsCard", "#cfgAdvancedCard"].forEach(sel => {
+    const el = document.querySelector(sel);
+    if (el) body.appendChild(el);
+  });
+  const startCard = document.querySelector(".cfg-start-card");
+  if (startCard && startCard.parentElement) startCard.parentElement.style.gridTemplateColumns = "1fr";
+  const rules = $("#updRulesCard"), up = $("#page-upstreams");
+  if (rules && up && !$("#updRulesDetails")) {
+    const wrap = document.createElement("details");
+    wrap.className = "card"; wrap.id = "updRulesDetails"; wrap.style.padding = "14px 18px";
+    const sum = document.createElement("summary");
+    sum.style = "cursor:pointer;font-weight:700";
+    sum.setAttribute("data-i18n", "upd_rules_summary");
+    sum.textContent = t("upd_rules_summary");
+    const holder = document.createElement("div");
+    holder.style = "margin-top:10px";
+    rules.parentNode.removeChild(rules);
+    holder.appendChild(rules);
+    rules.style.border = "none"; rules.style.boxShadow = "none"; rules.style.padding = "0"; rules.style.background = "transparent"; rules.style.margin = "0";
+    wrap.appendChild(sum); wrap.appendChild(holder);
+    up.appendChild(wrap);
+  }
+}
+
 /* ---------- boot ---------- */
 async function boot() {
   // 初始语言/主题：localStorage > 系统语言 > 服务端默认
@@ -4924,6 +5050,7 @@ async function boot() {
     state.lang = nav.startsWith("zh") ? "zh-CN" : "en";
   }
   state.theme = localStorage.getItem("nsgg_home_theme") || "auto";
+  groupAdvancedTools();
   bindEvents();
   startVersionWatch();
   applyTheme();
@@ -4939,6 +5066,11 @@ async function boot() {
       state.version = sess.version;
       applyI18nStatic();
       showApp();
+      if (sess.must_change_password) {
+        showForcePassword();
+        startPolling();
+        return;
+      }
       await refreshOverview().catch(() => {});
       await switchPage("dashboard");
     } else {

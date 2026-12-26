@@ -744,6 +744,14 @@ async fn route(req: &Req, state: &HomePanelState, peer: IpAddr) -> HttpResponse 
     let Some(session) = session else {
         return api_error(401, "unauthorized", "请先登录");
     };
+    // 首次使用默认密码时只允许改密；其他接口一律拒绝，前端显示不可关闭的改密弹窗。
+    if state.admin.snapshot().must_change && path != "/api/password" {
+        return api_error(
+            403,
+            "password_change_required",
+            "请先修改默认管理员密码后再继续",
+        );
+    }
 
     match (req.method.as_str(), path) {
         ("POST", "/api/password") => {
@@ -1641,7 +1649,6 @@ async fn handle_network_checkup(state: &HomePanelState) -> HttpResponse {
     } else {
         None
     };
-    let account = state.admin.snapshot();
     let cfg = &state.base_config;
     // base_config 是进程启动时的快照；router_overrides 支持热重载，体检需要读当前配置文件。
     let router_overrides_domestic = std::fs::read_to_string(&state.info.config_path)
@@ -1666,7 +1673,6 @@ async fn handle_network_checkup(state: &HomePanelState) -> HttpResponse {
         optimistic: cfg.cache.optimistic,
         stale_secs: cfg.cache.stale_secs,
         stale_reply_ttl_secs: u64::from(cfg.cache.stale_reply_ttl_secs),
-        must_change_password: account.must_change,
         openwrt_mode,
         gateway,
         system_proxy,

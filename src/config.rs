@@ -2332,6 +2332,53 @@ pub fn update_rules_url_toml(text: &str, url: &str) -> String {
     result
 }
 
+/// 将 `[home]` 段的 `listen` 行替换为给定地址，保留其它配置与注释；缺少该键或段时补入。
+pub fn update_home_listen_toml(text: &str, listen: &str) -> String {
+    let line_value = format!("listen = \"{}\"", listen.replace('\\', "\\\\").replace('\"', "\\\""));
+    let mut out: Vec<String> = Vec::new();
+    let mut in_home = false;
+    let mut seen_home = false;
+    let mut wrote = false;
+    for line in text.lines() {
+        let trimmed = line.trim_start();
+        let header = trimmed.split('#').next().unwrap_or("").trim();
+        if header.starts_with('[') {
+            if in_home && !wrote {
+                out.push(line_value.clone());
+            }
+            in_home = header == "[home]";
+            if in_home {
+                seen_home = true;
+                wrote = false;
+            }
+            out.push(line.to_string());
+            continue;
+        }
+        if in_home {
+            let key = trimmed.split('=').next().unwrap_or("").trim();
+            if key == "listen" {
+                out.push(line_value.clone());
+                wrote = true;
+                continue;
+            }
+        }
+        out.push(line.to_string());
+    }
+    if in_home && !wrote {
+        out.push(line_value.clone());
+    }
+    if !seen_home {
+        if out.last().is_some_and(|line| !line.trim().is_empty()) {
+            out.push(String::new());
+        }
+        out.push("[home]".to_string());
+        out.push(line_value);
+    }
+    let mut result = out.join("\n");
+    result.push('\n');
+    result
+}
+
 /// 将 `[router_overrides]` 的 `domestic` 行替换为给定的域名列表（单行数组）；保留其它配置与注释。
 /// 若缺少该键则插到段末；缺少 `[router_overrides]` 段则追加。写入前调用方仍会做完整 TOML 校验。
 pub fn update_router_overrides_domestic_toml(text: &str, domains: &[String]) -> String {
@@ -2456,6 +2503,21 @@ mod windows_config_tests {
         let out2 = update_cache_optimistic_toml(no_cache, true);
         assert!(out2.contains("[cache]\noptimistic = true"));
         assert_eq!(out2.matches("[cache]").count(), 1);
+    }
+
+    #[test]
+    fn update_home_listen_replaces_only_home_listen_and_roundtrips() {
+        let original = include_str!("../config/home.toml.example");
+        let out = update_home_listen_toml(original, "127.0.0.1");
+        assert!(out.lines().any(|l| l == "listen = \"127.0.0.1\""));
+        assert!(out.lines().any(|l| l.starts_with("panel_listen = \"0.0.0.0\"") || l.starts_with("panel_listen = \"")));
+        let cfg = Config::parse_str(&out, std::path::Path::new("."), false).expect("parses");
+        assert_eq!(cfg.home.listen, "127.0.0.1");
+        let original_cfg = Config::parse_str(original, std::path::Path::new("."), false).expect("orig parses");
+        assert_eq!(cfg.home.panel_listen, original_cfg.home.panel_listen);
+        let no_key = "[home]\npanel_listen = \"127.0.0.1\"\n[other]\nx = 1\n";
+        let out2 = update_home_listen_toml(no_key, "127.0.0.1");
+        assert!(out2.contains("panel_listen = \"127.0.0.1\"\nlisten = \"127.0.0.1\"\n[other]"));
     }
 
     #[test]

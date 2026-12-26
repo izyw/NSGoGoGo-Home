@@ -1,3 +1,23 @@
+## 0.4.5 - 2026-12-26
+
+- **首次登录强制改密**：新建实例仍初始化为 `admin/admin`（`must_change_password=true`），登录后后端只放行 `/api/session`、`/api/password`、`/api/health`、`/api/login`（`/api/logout` 可选），其余 `/api/*` 返回 403 `password_change_required`；面板显示不可关闭弹窗（当前密码＋新密码＋确认），改密成功后直接进入。本地实测：改密前 `/api/overview` 403，改密后 200；办公室 0.4.5 升级后同样进入强制改密流程。网络体检移除 `default_password` 项（不再有“默认密码”告警）。
+- **网络体检文案再精简（当前 11 项检查）**：
+  - 「DNS 监听范围」在 `127.0.0.1` 时视作已通过并说明“只在本机使用，手机/其它设备要用再改监听地址”，不再出现误报警告。
+  - 「系统 DNS 是否指向 Home」步骤重写为 Windows 设置路径、IPv6 `::1`、v2rayN 直连 DNS、其它设备/路由器 DHCP、管理员 PowerShell 一行命令；新增「复制待办步骤」按钮（把所有未通过项的步骤合并复制）。
+  - 「浏览器安全 DNS」「有没有设备真的在用 Home」步骤精简为可执行清单；本机实测 10 项通过、仅浏览器 DoH 1 项待办（Chrome/Edge 仍为 secure 模式，按提示关掉即可）。
+- **面板简化（减少需要用户理解的概念）**：
+  - 设置页把「IPv6 过滤 / 诊断 / 实时日志 / 完整 config.toml」收进折叠的「高级工具（一般不用动）」，默认只显示启动方式、登录密码、外观、DNS 缓存和折叠项；调试卡+日志卡去掉半宽空白。
+  - 更新页删除重复的「版本清单格式」与长说明，只保留「更新包会先用 SHA-256 校验；校验失败不会安装，替换前自动保留上一版」；「国内网站直连规则」从更新页迁到「DNS 线路」页并折叠。
+  - 术语与按钮简化：导航/页面「上游 DNS」→「DNS 线路」、页面说明与「添加 DNS / 恢复默认 DNS / DNS 状态」；DNS 线路页说明不再让用户理解“上游”概念。
+- **Windows 端口冲突自动回退 `127.0.0.1`**：启动时若配置 `listen = "0.0.0.0"` 且 53 端口绑定失败（Windows 上 `0.0.0.0:53` 常被 ICS 占用），自动改用 `127.0.0.1` 重试，成功后将 `listen` 写回配置（保留其余内容）并记录日志；真机验证：`0.0.0.0` → 日志提示自动改回 → 配置为 `127.0.0.1`、UDP 监听 `127.0.0.1:53` + `[::1]:53`、`/api/health` 正常。
+- **Windows 真机全链路（办公室 Windows 11 + WSL）**：
+  - 启动器在交互式用户会话中启动：托盘图标添加成功、`--config` 启动子进程、面板 3000 就绪；`WM_CLOSE` 关闭主窗口后隐藏到托盘、子进程与 DNS 继续运行；再次启动同一 exe 会显示已存在的主窗口。`POST /api/system/restart` 后子进程退出并被启动器重启、面板恢复。
+  - **自动更新实测 0.4.4 → 0.4.5**：0.4.4 面板把清单指向本机 HTTP 更新源；检查→下载→SHA-256 校验→替换（生成 `NSGoGoGo-Home.exe.previous`）→启动器拉起 0.4.5，日志记录 helper 安装并 relaunch，健康检查版本变为 0.4.5，配置/监听/开机自启均保留。
+  - **WSL Ubuntu 24.04（Linux）**：x86_64 静态包解包运行、沙箱安装 `--no-systemd`（health/DNS 国内外均 NOERROR）、真实 systemd `nsgogogo-home.service` `enable --now` 启动并验证 DNS/健康接口，随后清理。
+  - **OpenWrt 25.12.7 x86_64 用户态覆盖**：下载官方 x86/64 rootfs 解到 chroot，安装 OpenWrt x86_64 二进制/配置/init/setup，chroot 中运行 `--check`、启动服务验证 health 与 DNS 国内外 NOERROR、`nsgogogo-home-setup status`、init/setup `sh -n`、ipk 结构 `debian-binary/control.tar.gz/data.tar.gz` 检查；不是在真实路由器内核上运行，作为用户态/包结构覆盖记录在 `docs/wsl-linux-openwrt-test.md`。
+  - 未做/限制：无交互密码的 Windows 控制台自动登录，因此没有实际重启/注销再登录；Windows 版仍是用户登录后由启动项启动（非登录前服务），系统 DNS 指向 127.0.0.1 时请在重启后先登录 Windows，或改用 OpenWrt/Linux 常驻；详见 `docs/windows.md`。
+- **测试**：`cargo test --locked` **152 passed**；Linux `clippy --all-targets -D warnings` 零警告、Windows 目标 `--bin` clippy 零警告；面板 JS `node --check` 通过、中英 i18n 各 427 个键无重复；本地 e2e 强制改密、待办步骤复制、页面折叠/迁移检查通过。
+
 ## 0.4.4 - 2026-12-26
 
 - **修复「系统代理与浏览器 DNS」永久提示**：`browser_proxy` 不再只要系统代理开启就报“可优化”；Home 收到真实查询（`queries_total > 0`）时作为已通过显示，未收到查询则由第一项「设备是否真的在用 Home」统一提示，改好后不会再残留无法消除的告警。

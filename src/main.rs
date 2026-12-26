@@ -189,6 +189,11 @@ pub(crate) async fn server_main(cli: Cli) -> Result<()> {
             .map_err(|err| anyhow::anyhow!("应用默认 Home 设置失败: {err}"))?;
     }
 
+    // Windows 默认 listen=0.0.0.0 常被系统 ICS（SharedAccess，0.0.0.0:53）占用；
+    // 自动回退到仅本机 127.0.0.1（同时监听 [::1]）并写回配置，避免普通用户首次启动直接失败。
+    #[cfg(windows)]
+    ensure_windows_dns_bindable(&mut cfg, &config_path).await?;
+
     let exe_path = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("NSGoGoGo-Home"));
     let admin = Arc::new(AdminStore::load_or_create(
         cfg.home.data_dir.join("admin.json"),
@@ -413,6 +418,45 @@ pub(crate) async fn server_main(cli: Cli) -> Result<()> {
     if restart {
         exec_restart(&exe_path)?;
     }
+    Ok(())
+}
+
+#[cfg(windows)]
+async fn ensure_windows_dns_bindable(cfg: &mut crate::config::Config, config_path: &Path) -> Result<()> {
+    let listen = cfg.home.listen.trim().to_string();
+    if !matches!(listen.as_str(), "0.0.0.0" | "::") {
+        return Ok(());
+    }
+    let port = cfg.home.dns_port;
+    let wildcard = parse_addr(&listen, port, "home.listen")?;
+    let wildcard_ok = std::net::UdpSocket::bind(wildcard).is_ok()
+        && std::net::TcpListener::bind(wildcard).is_ok();
+    if wildcard_ok {
+        return Ok(());
+    }
+    let loopback: std::net::SocketAddr = format!("127.0.0.1:{port}")
+        .parse()
+        .map_err(|e| anyhow::anyhow!("解析回环地址失败: {e}"))?;
+    let loopback_ok = std::net::UdpSocket::bind(loopback).is_ok()
+        && std::net::TcpListener::bind(loopback).is_ok();
+    if !loopback_ok {
+        anyhow::bail!(
+            "DNS 端口 {port} 无法绑定 {listen} 或 127.0.0.1（可能被 Windows 共享/ICS 或其他程序占用）；请在设置里换一个 DNS 端口或关闭占用 53 端口的服务"
+        );
+    }
+    cfg.home.listen = "127.0.0.1".to_string();
+    if let Ok(text) = std::fs::read_to_string(config_path) {
+        let updated = crate::config::update_home_listen_toml(&text, "127.0.0.1");
+        let base = config_path.parent().unwrap_or_else(|| Path::new("."));
+        if crate::config::Config::parse_str(&updated, base, false).is_ok()
+            && let Err(err) = crate::secure::write_atomic(config_path, updated.as_bytes(), 0o600)
+        {
+            warn!(error = %format!("{err:#}"), "写回自动回退的 listen 失败，使用内存中的 127.0.0.1");
+        }
+    }
+    warn!(
+        "0.0.0.0:{port} 被占用（常见于 Windows 共享/ICS），已自动改为仅本机 127.0.0.1:{port}（并监听 [::1]:{port}）；如手机/其它设备也要用，请释放 53 端口后把 home.listen 改回 0.0.0.0"
+    );
     Ok(())
 }
 
