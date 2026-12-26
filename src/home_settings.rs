@@ -32,6 +32,9 @@ pub struct HomeUpstream {
     /// 是否向上游发送 ECS
     #[serde(default = "default_true")]
     pub ecs: bool,
+    /// 可选代理（仅 DoH 支持，如 socks5h://127.0.0.1:1070 / http://127.0.0.1:1080）
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub proxy: String,
 }
 
 fn default_true() -> bool {
@@ -76,6 +79,7 @@ pub fn default_upstreams() -> Vec<HomeUpstream> {
             address: "https://dns.alidns.com/dns-query".to_string(),
             bootstrap: "223.5.5.5:443".to_string(),
             ecs: true,
+            proxy: String::new(),
         },
         HomeUpstream {
             id: "dnspod".to_string(),
@@ -85,6 +89,7 @@ pub fn default_upstreams() -> Vec<HomeUpstream> {
             address: "https://doh.pub/dns-query".to_string(),
             bootstrap: "1.12.12.12:443".to_string(),
             ecs: true,
+            proxy: String::new(),
         },
         HomeUpstream {
             id: "cloudflare".to_string(),
@@ -94,6 +99,7 @@ pub fn default_upstreams() -> Vec<HomeUpstream> {
             address: "https://cloudflare-dns.com/dns-query".to_string(),
             bootstrap: "1.1.1.1:443".to_string(),
             ecs: true,
+            proxy: String::new(),
         },
         HomeUpstream {
             id: "google".to_string(),
@@ -103,6 +109,7 @@ pub fn default_upstreams() -> Vec<HomeUpstream> {
             address: "https://dns.google/dns-query".to_string(),
             bootstrap: "8.8.8.8:443".to_string(),
             ecs: true,
+            proxy: String::new(),
         },
     ]
 }
@@ -124,6 +131,7 @@ impl HomeSettings {
                 };
                 let address = match up.protocol.as_str() {
                     "doh" | "doh3" => up.url.clone().unwrap_or_default(),
+                    "udp" | "tcp" => up.host.clone().unwrap_or_default(),
                     _ => up.host.clone().unwrap_or_default(),
                 };
                 upstreams.push(HomeUpstream {
@@ -134,6 +142,7 @@ impl HomeSettings {
                     address,
                     bootstrap: up.bootstrap.clone(),
                     ecs: up.ecs,
+                    proxy: up.proxy.clone().unwrap_or_default(),
                 });
             }
         }
@@ -204,8 +213,10 @@ impl HomeSettings {
             if !matches!(up.group.as_str(), "domestic" | "foreign") {
                 return Err(format!("上游 {name} 的分组只能是 domestic 或 foreign"));
             }
-            if !matches!(up.protocol.as_str(), "doh" | "doh3" | "dot" | "doq") {
-                return Err(format!("上游 {name} 的协议只能是 doh、doh3、dot 或 doq"));
+            if !matches!(up.protocol.as_str(), "doh" | "doh3" | "dot" | "doq" | "udp" | "tcp") {
+                return Err(format!(
+                    "上游 {name} 的协议只能是 doh、doh3、dot、doq、udp 或 tcp"
+                ));
             }
             let normalized = normalize_upstream(up)?;
             if normalized.bootstrap.is_empty() {
@@ -253,7 +264,13 @@ impl HomeSettings {
             let up = normalize_upstream(raw)?;
             let (url, host) = match up.protocol.as_str() {
                 "doh" | "doh3" => (Some(up.address.clone()), None),
+                "udp" | "tcp" => (None, Some(up.address.clone())),
                 _ => (None, Some(up.address.clone())),
+            };
+            let proxy = if up.proxy.trim().is_empty() {
+                None
+            } else {
+                Some(up.proxy.trim().to_string())
             };
             upstreams.push(UpstreamConfig {
                 name: up.name.clone(),
@@ -263,6 +280,7 @@ impl HomeSettings {
                 bootstrap: up.bootstrap.clone(),
                 ecs: up.ecs,
                 timeout_ms: 2500,
+                proxy,
             });
             match up.group.as_str() {
                 "domestic" => groups.domestic.push(up.name.clone()),
@@ -314,25 +332,64 @@ pub fn settings_path(cfg: &Config) -> std::path::PathBuf {
 /// 规整协议 + 地址：DoH 允许省略 https:// 与 /dns-query；DoT/DoQ 去掉协议前缀并只保留主机名。
 pub fn normalize_upstream(input: &HomeUpstream) -> std::result::Result<HomeUpstream, String> {
     let protocol = input.protocol.trim().to_ascii_lowercase();
+    if !matches!(
+        protocol.as_str(),
+        "doh" | "doh3" | "dot" | "doq" | "udp" | "tcp"
+    ) {
+        return Err(format!("不支持的协议: {protocol}"));
+    }
     let address = input.address.trim();
     if address.is_empty() {
         return Err("上游地址不能为空".to_string());
     }
-    let normalized_address = match protocol.as_str() {
-        "doh" | "doh3" => normalize_doh_address(address)?,
-        "dot" | "doq" => normalize_host_address(address, &protocol)?,
-        _ => return Err(format!("不支持的协议: {protocol}")),
-    };
-    let bootstrap = input.bootstrap.trim();
     let mut out = input.clone();
     out.protocol = protocol;
-    out.address = normalized_address;
+    out.proxy = crate::config::normalize_upstream_proxy(&out.protocol, &input.proxy)?;
+    if matches!(out.protocol.as_str(), "udp" | "tcp") {
+        let target = normalize_plain_address(address, &out.protocol)?;
+        out.address = target.clone();
+        // 明文上游没有独立 bootstrap；沿用 address 作为连接地址，兼容现有校验与测试按钮。
+        out.bootstrap = target;
+        return Ok(out);
+    }
+    out.address = match out.protocol.as_str() {
+        "doh" | "doh3" => normalize_doh_address(address)?,
+        "dot" | "doq" => normalize_host_address(address, &out.protocol)?,
+        _ => unreachable!(),
+    };
+    let bootstrap = input.bootstrap.trim();
     out.bootstrap = if bootstrap.is_empty() {
         String::new()
     } else {
         parse_bootstrap(bootstrap, default_port(&out))?
     };
     Ok(out)
+}
+
+fn normalize_plain_address(address: &str, protocol: &str) -> std::result::Result<String, String> {
+    let mut text = address.trim();
+    for prefix in ["udp://", "tcp://"] {
+        if let Some(rest) = text.strip_prefix(prefix) {
+            text = rest;
+            break;
+        }
+    }
+    if let Some((before, _)) = text.split_once('/') {
+        text = before;
+    }
+    if text.contains(char::is_whitespace) {
+        return Err("明文 DNS 上游地址格式无效".to_string());
+    }
+    let normalized = parse_bootstrap(text, 53).map_err(|_| {
+        format!("{protocol} 上游地址必须是 IP 或 IP:端口（例如 223.5.5.5 或 223.5.5.5:53）")
+    })?;
+    let addr: std::net::SocketAddr = normalized
+        .parse()
+        .map_err(|_| "明文 DNS 上游地址无效".to_string())?;
+    if addr.ip().is_unspecified() || addr.ip().is_multicast() {
+        return Err("明文 DNS 上游地址不能是未指定/组播地址".to_string());
+    }
+    Ok(normalized)
 }
 
 fn normalize_doh_address(address: &str) -> std::result::Result<String, String> {
@@ -421,6 +478,11 @@ pub fn default_port(upstream: &HomeUpstream) -> u16 {
             .ok()
             .and_then(|url| url.port_or_known_default())
             .unwrap_or(443),
+        "udp" | "tcp" => upstream
+            .address
+            .parse::<std::net::SocketAddr>()
+            .map(|addr| addr.port())
+            .unwrap_or(53),
         _ => {
             // 如果用户输入带端口的 DoT/DoQ 地址，规整时已去掉端口；默认 853。
             853
@@ -463,6 +525,7 @@ pub fn host_for_lookup(upstream: &HomeUpstream) -> std::result::Result<String, S
             .ok()
             .and_then(|url| url.host_str().map(str::to_string))
             .ok_or_else(|| "DoH 地址缺少主机名".to_string()),
+        "udp" | "tcp" => parse_bootstrap(&upstream.address, 53),
         _ => Ok(upstream.address.clone()),
     }
 }
@@ -474,6 +537,9 @@ pub async fn resolve_bootstrap(upstream: &HomeUpstream) -> std::result::Result<S
     }
     if let Some(preset) = preset_bootstrap(upstream) {
         return Ok(preset);
+    }
+    if matches!(upstream.protocol.as_str(), "udp" | "tcp") {
+        return parse_bootstrap(&upstream.address, 53);
     }
     let host = host_for_lookup(upstream)?;
     let port = default_port(upstream);
@@ -498,6 +564,9 @@ pub async fn resolve_bootstrap(upstream: &HomeUpstream) -> std::result::Result<S
 /// 内置常用上游的推荐引导 IP:端口（与面板预设保持一致）。
 /// 某些域名解析到多台服务器，其中并非每台都提供 DoH/DoT/DoQ 服务，优先使用已知可用节点。
 pub fn preset_bootstrap(upstream: &HomeUpstream) -> Option<String> {
+    if matches!(upstream.protocol.as_str(), "udp" | "tcp") {
+        return None;
+    }
     let host = host_for_lookup(upstream).ok()?.to_ascii_lowercase();
     let ip = match (upstream.protocol.as_str(), host.as_str()) {
         ("doh" | "doh3", "dns.alidns.com") => "223.5.5.5",
@@ -521,6 +590,9 @@ pub fn preset_bootstrap(upstream: &HomeUpstream) -> Option<String> {
 pub async fn bootstrap_candidates(
     upstream: &HomeUpstream,
 ) -> std::result::Result<Vec<String>, String> {
+    if matches!(upstream.protocol.as_str(), "udp" | "tcp") {
+        return Ok(vec![parse_bootstrap(&upstream.address, 53)?]);
+    }
     let port = default_port(upstream);
     let mut out: Vec<String> = Vec::new();
     if !upstream.bootstrap.trim().is_empty() {
@@ -595,6 +667,7 @@ mod tests {
             address: address.to_string(),
             bootstrap: bootstrap.to_string(),
             ecs: true,
+            proxy: String::new(),
         }
     }
 
@@ -658,6 +731,48 @@ mod tests {
     }
 
     #[test]
+    fn normalizes_plain_udp_tcp_and_upstream_proxy() {
+        let udp = sample_upstream("domestic", "udp", "223.5.5.5", "");
+        let n = normalize_upstream(&udp).unwrap();
+        assert_eq!(n.address, "223.5.5.5:53");
+        assert_eq!(n.bootstrap, "223.5.5.5:53");
+        let tcp = sample_upstream("domestic", "tcp", "tcp://223.5.5.5:5353", "");
+        let n = normalize_upstream(&tcp).unwrap();
+        assert_eq!(n.address, "223.5.5.5:5353");
+        let v6 = sample_upstream("domestic", "udp", "2400:3200::1", "");
+        let n = normalize_upstream(&v6).unwrap();
+        assert_eq!(n.address, "[2400:3200::1]:53");
+        assert!(normalize_upstream(&sample_upstream("domestic", "udp", "dns.example.com", "")).is_err());
+
+        let mut doh = sample_upstream(
+            "foreign",
+            "doh",
+            "https://cloudflare-dns.com/dns-query",
+            "1.1.1.1:443",
+        );
+        doh.proxy = "socks5h://127.0.0.1:1070".into();
+        let n = normalize_upstream(&doh).unwrap();
+        assert_eq!(n.proxy, "socks5h://127.0.0.1:1070");
+        doh.proxy = "ftp://127.0.0.1:21".into();
+        assert!(normalize_upstream(&doh).is_err());
+        doh.proxy = "socks5h://127.0.0.1".into();
+        assert!(normalize_upstream(&doh).is_err());
+        let mut udp_proxy = sample_upstream("domestic", "udp", "223.5.5.5:53", "");
+        udp_proxy.proxy = "socks5h://127.0.0.1:1070".into();
+        assert!(normalize_upstream(&udp_proxy).is_err());
+
+        let mut settings = HomeSettings::default();
+        for u in &mut settings.upstreams {
+            if u.group == "foreign" {
+                u.proxy = "socks5h://127.0.0.1:1070".into();
+            }
+        }
+        assert!(settings.validate().is_ok());
+        let (upstreams, _) = settings.to_config_parts().unwrap();
+        assert!(upstreams.iter().any(|u| u.proxy.as_deref() == Some("socks5h://127.0.0.1:1070")));
+    }
+
+    #[test]
     fn parses_bootstrap_variants() {
         assert_eq!(parse_bootstrap("223.5.5.5", 443).unwrap(), "223.5.5.5:443");
         assert_eq!(
@@ -715,6 +830,7 @@ mod tests {
             address: "dns.adguard-dns.com".into(),
             bootstrap: "94.140.14.14:853".into(),
             ecs: false,
+            proxy: String::new(),
         });
         settings.update = Some(HomeUpdateSettings {
             enabled: true,
@@ -736,7 +852,7 @@ mod tests {
                 r#"
                 [home]
                 dns_port = 5353
-                panel_port = 8080
+                panel_port = 3000
                 "#,
             )
             .unwrap()

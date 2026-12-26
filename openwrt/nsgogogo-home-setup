@@ -1,25 +1,48 @@
 #!/bin/sh
-# NSGoGoGo Home OpenWrt 集成脚本：配置 dnsmasq 将 DNS 转发给本程序，并还原真实客户端 IP。
+# NSGoGoGo Home OpenWrt 集成脚本。
 #
 # 用法：
-#   nsgogogo-home-setup apply    备份现有 dnsmasq 配置并应用转发（安装/升级时自动调用）
-#   nsgogogo-home-setup revert   恢复安装前的 dnsmasq 配置（卸载时自动调用）
-#   nsgogogo-home-setup status   查看当前转发/ECS/服务状态
+#   nsgogogo-home-setup apply        兼容旧版：dnsmasq:53 → Home 127.0.0.1:5335（方法一）
+#                                   如果已经启用 apply-direct，则自动沿用直连模式重新应用
+#   nsgogogo-home-setup revert       恢复安装前的 dnsmasq / config 配置
+#   nsgogogo-home-setup status       查看当前状态
+#   nsgogogo-home-setup apply-direct 方法二：Home 直接监听局域网 IP:53；
+#                                    dnsmasq 只监听 127.0.0.1:53（DHCP + .lan 本地域名），
+#                                    非本地域名转发给 Home；并安装 DNS 优先收回链
+#   nsgogogo-home-setup revert-direct 恢复直连模式修改前的配置
 #
-# 说明：
-#   - dnsmasq 继续监听局域网 53 并处理 DHCP 与本地主机名；上游统一指向 127.0.0.1#<dns_port>。
-#   - 如果本机 dnsmasq 支持 addsubnet 选项（OpenWrt 24.10+），通过 UCI 设置 addsubnet=32,128；
-#     否则向 /etc/dnsmasq.conf 追加 add-subnet=32,128（dnsmasq 2.56+ 支持）。
-#   - 原配置备份到 /etc/nsgogogo-home/backup/，revert 时原样恢复。
+# 说明（方法二）：
+#   - Home config.toml 的 [home] listen 改为路由器局域网 IP，dns_port 改为 53；
+#     [local_forward] 把 .lan/home.arpa/私有 PTR 条件转发回 127.0.0.1:53 的 dnsmasq。
+#   - dnsmasq 只监听 127.0.0.1:53，server=<LAN_IP>#53，并用 local=/.../ 防止本地域名回环。
+#   - nftables 两条 priority -2 链：
+#       1) prerouting priority dstnat - 2：LAN 53 → redirect to :53，抢在 Passwall -101 前；
+#       2) output priority filter - 2：本机 lo 53 → redirect to :53，避免 Passwall nat_output 劫持。
+#   - 同时写入 fw4 include，重启防火墙后规则仍生效；卸载/恢复时删除。
+#   - 自动备份原配置；需在真实 OpenWrt 路由器上验证。
 
 CONF=/etc/nsgogogo-home/config.toml
 BACKUP=/etc/nsgogogo-home/backup
+DIRECT_BACKUP="$BACKUP/direct"
 INIT=/etc/init.d/nsgogogo-home
 DNSMASQ_INIT=/etc/init.d/dnsmasq
 DNSMASQ_CONF=/etc/dnsmasq.conf
+DIRECT_NFT_FILE=/etc/nsgogogo-home/nsgg-dns-preempt.nft
+DIRECT_FW_SCRIPT=/etc/nsgogogo-home/nsgg-fw-include.sh
+DIRECT_FW_INCLUDE=nsgg_dns_preempt
+DIRECT_NFT_TABLE=nsgg_dns_preempt
+DIRECT_ZONES="lan home.arpa local 10.in-addr.arpa 168.192.in-addr.arpa 16.172.in-addr.arpa 17.172.in-addr.arpa 18.172.in-addr.arpa 19.172.in-addr.arpa 20.172.in-addr.arpa 21.172.in-addr.arpa 22.172.in-addr.arpa 23.172.in-addr.arpa 24.172.in-addr.arpa 25.172.in-addr.arpa 26.172.in-addr.arpa 27.172.in-addr.arpa 28.172.in-addr.arpa 29.172.in-addr.arpa 30.172.in-addr.arpa 31.172.in-addr.arpa d.f.ip6.arpa"
 
 log() { echo "[nsgogogo-home-setup] $*"; }
 warn() { echo "[nsgogogo-home-setup] 警告: $*" >&2; }
+
+# 0.2.5 起所有平台默认面板端口统一为 3000；把旧默认值 8080 的配置自动迁移。
+migrate_old_panel_port() {
+	if [ -f "$CONF" ] && grep -q '^[[:space:]]*panel_port[[:space:]]*=[[:space:]]*8080[[:space:]]*$' "$CONF" 2>/dev/null; then
+		sed -i 's/^[[:space:]]*panel_port[[:space:]]*=[[:space:]]*8080[[:space:]]*$/panel_port = 3000/' "$CONF" 2>/dev/null || true
+		log "旧默认面板端口 8080 已迁移为 3000（如仍需 8080 请编辑 config.toml 后重启服务）"
+	fi
+}
 
 config_dns_port() {
 	port="$(sed -n 's/^[[:space:]]*dns_port[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$CONF" 2>/dev/null | head -n 1)"
@@ -29,6 +52,23 @@ config_dns_port() {
 uci_dnsmasq_ready() {
 	command -v uci >/dev/null 2>&1 && uci -q get dhcp.@dnsmasq[0] >/dev/null 2>&1
 }
+
+restart_home() {
+	if [ -x "$INIT" ]; then
+		"$INIT" enable 2>/dev/null || true
+		"$INIT" restart 2>/dev/null || "$INIT" start 2>/dev/null || true
+	fi
+}
+
+restart_dnsmasq() {
+	if [ -x "$DNSMASQ_INIT" ]; then
+		"$DNSMASQ_INIT" restart 2>/dev/null || warn "dnsmasq 重启失败，请执行 /etc/init.d/dnsmasq restart"
+	else
+		warn "未找到 $DNSMASQ_INIT，请手动重启 dnsmasq"
+	fi
+}
+
+# ---------- 旧版兼容：dnsmasq :53 → Home 127.0.0.1:5335 ----------
 
 backup_original() {
 	mkdir -p "$BACKUP"
@@ -45,16 +85,14 @@ backup_original() {
 	fi
 }
 
-apply() {
+apply_legacy() {
+	migrate_old_panel_port
 	port="$(config_dns_port)"
 	mkdir -p /etc/nsgogogo-home/data
 	chmod 750 /etc/nsgogogo-home/data 2>/dev/null || true
 
 	# 1) 启动本程序
-	if [ -x "$INIT" ]; then
-		"$INIT" enable 2>/dev/null || true
-		"$INIT" restart 2>/dev/null || "$INIT" start 2>/dev/null || true
-	fi
+	restart_home
 
 	# 2) dnsmasq 转发
 	if uci_dnsmasq_ready; then
@@ -72,11 +110,7 @@ apply() {
 			fi
 		fi
 		uci commit dhcp
-		if [ -x "$DNSMASQ_INIT" ]; then
-			"$DNSMASQ_INIT" restart 2>/dev/null || warning_dnsmasq_restart
-		else
-			warn "未找到 $DNSMASQ_INIT，请手动重启 dnsmasq"
-		fi
+		restart_dnsmasq
 		log "dnsmasq 已配置：所有上游 DNS 转发到 127.0.0.1#$port，并附带客户端 ECS（add-subnet=32,128）"
 		log "查询日志与统计中的客户端 IP 将由 ECS 还原为真实局域网 IP"
 	else
@@ -84,11 +118,7 @@ apply() {
 	fi
 }
 
-warning_dnsmasq_restart() {
-	warn "dnsmasq 重启失败，请执行 /etc/init.d/dnsmasq restart 并查看日志"
-}
-
-revert() {
+revert_legacy() {
 	if [ -f "$BACKUP/dhcp.config" ]; then
 		cp "$BACKUP/dhcp.config" /etc/config/dhcp
 		rm -f "$BACKUP/dhcp.config"
@@ -97,7 +127,7 @@ revert() {
 		if grep -q '^conf_existed=yes$' "$BACKUP/state" && [ -f "$BACKUP/dnsmasq.conf" ]; then
 			cp "$BACKUP/dnsmasq.conf" "$DNSMASQ_CONF"
 		elif grep -q '^conf_existed=no$' "$BACKUP/state" && [ -f "$DNSMASQ_CONF" ]; then
-			# 仅移除我们追加的 add-subnet 行；文件若为空则删除
+			# 仅移除我们追加的 add-subnet 行；文件若为空则保留
 			grep -v '^[[:space:]]*add-subnet=32,128[[:space:]]*$' "$DNSMASQ_CONF" > "$DNSMASQ_CONF.nsgogogo.tmp" 2>/dev/null || true
 			if [ -f "$DNSMASQ_CONF.nsgogogo.tmp" ]; then
 				mv "$DNSMASQ_CONF.nsgogogo.tmp" "$DNSMASQ_CONF"
@@ -106,19 +136,250 @@ revert() {
 		rm -f "$BACKUP/state" "$BACKUP/dnsmasq.conf"
 	fi
 	rmdir "$BACKUP" 2>/dev/null || true
-	if [ -x "$DNSMASQ_INIT" ]; then
-		"$DNSMASQ_INIT" restart 2>/dev/null || true
+	restart_dnsmasq
+	log "已恢复旧版安装前的 dnsmasq 配置"
+}
+
+# ---------- 方法二：Home 直接监听 LAN:53 + 本地条件转发 ----------
+
+direct_lan_ip() {
+	ip="$(uci -q get network.lan.ipaddr 2>/dev/null | awk -F/ '{print $1}')"
+	if [ -z "$ip" ] || [ "$ip" = "dhcp" ]; then
+		if command -v jsonfilter >/dev/null 2>&1 && command -v ubus >/dev/null 2>&1; then
+			ip="$(ubus call network.interface.lan status 2>/dev/null | jsonfilter -e '@["ipv4-address"][0].address' 2>/dev/null)"
+		fi
 	fi
-	log "已恢复安装前的 dnsmasq 配置"
+	if [ -z "$ip" ] && command -v ip >/dev/null 2>&1; then
+		ip="$(ip -4 addr show dev br-lan 2>/dev/null | awk '/inet /{sub(/\/.*/,"",$2); print $2; exit}')"
+	fi
+	[ -n "$ip" ] || return 1
+	echo "$ip"
+}
+
+direct_lan_if() {
+	iface="$(uci -q get network.lan.device 2>/dev/null | awk '{print $1}')"
+	[ -n "$iface" ] || iface="$(uci -q get network.lan.ifname 2>/dev/null | awk '{print $1}')"
+	[ -n "$iface" ] || iface="br-lan"
+	case "$iface" in
+		*[!A-Za-z0-9_.-]*) iface="br-lan" ;;
+	esac
+	echo "$iface"
+}
+
+backup_direct() {
+	mkdir -p "$DIRECT_BACKUP"
+	if [ -f "$CONF" ] && [ ! -f "$DIRECT_BACKUP/config.toml" ]; then
+		cp "$CONF" "$DIRECT_BACKUP/config.toml"
+	fi
+	if [ -f /etc/config/dhcp ] && [ ! -f "$DIRECT_BACKUP/dhcp.config" ]; then
+		cp /etc/config/dhcp "$DIRECT_BACKUP/dhcp.config"
+	fi
+	if [ ! -f "$DIRECT_BACKUP/state" ]; then
+		if [ -f "$DNSMASQ_CONF" ]; then
+			cp "$DNSMASQ_CONF" "$DIRECT_BACKUP/dnsmasq.conf"
+			echo "conf_existed=yes" > "$DIRECT_BACKUP/state"
+		else
+			echo "conf_existed=no" > "$DIRECT_BACKUP/state"
+		fi
+	fi
+}
+
+write_direct_config() {
+	lan_ip="$1"
+	tmp="$CONF.nsgg.tmp"
+	if [ ! -f "$CONF" ]; then
+		warn "未找到 $CONF，无法写入直连配置"
+		return 1
+	fi
+	# 删除旧的 [local_forward] 段，并替换 [home] 内的 listen / dns_port
+	awk -v ip="$lan_ip" '
+		BEGIN { in_home = 0; skip_lf = 0 }
+		/^\[/ {
+			if ($0 == "[local_forward]") { skip_lf = 1; in_home = 0; next }
+			skip_lf = 0
+			in_home = ($0 == "[home]")
+			print
+			next
+		}
+		skip_lf { next }
+		in_home && /^[[:space:]]*listen[[:space:]]*=/ { print "listen = \"" ip "\""; next }
+		in_home && /^[[:space:]]*dns_port[[:space:]]*=/ { print "dns_port = 53"; next }
+		{ print }
+	' "$CONF" > "$tmp" || {
+		rm -f "$tmp"
+		return 1
+	}
+	{
+		printf '\n[local_forward]\nenabled = true\naddress = "127.0.0.1:53"\ntimeout_ms = 1500\nzones = ['
+		sep=""
+		for z in $DIRECT_ZONES; do
+			printf '%s"%s"' "$sep" "$z"
+			sep=", "
+		done
+		printf ']\n'
+	} >> "$tmp"
+	mv "$tmp" "$CONF"
+	chmod 640 "$CONF" 2>/dev/null || true
+	if ! grep -q "^listen = \"$lan_ip\"" "$CONF"; then
+		warn "config.toml 中未找到 [home] listen，请确认配置含 listen 字段"
+	fi
+}
+
+write_direct_files() {
+	lan_if="$1"
+	cat > "$DIRECT_NFT_FILE" <<EOF
+table inet $DIRECT_NFT_TABLE {
+	chain dns_preempt {
+		type nat hook prerouting priority dstnat - 2; policy accept;
+		iifname "$lan_if" meta l4proto { tcp, udp } th dport 53 redirect to :53
+	}
+	chain dns_output_preempt {
+		type nat hook output priority filter - 2; policy accept;
+		oifname "lo" meta l4proto { tcp, udp } th dport 53 redirect to :53
+	}
+}
+EOF
+	cat > "$DIRECT_FW_SCRIPT" <<'EOF'
+#!/bin/sh
+# fw4 include: 重新加载 NSGoGoGo Home 的 DNS 优先收回链（幂等）。
+command -v nft >/dev/null 2>&1 || exit 0
+nft list table inet nsgg_dns_preempt >/dev/null 2>&1 && nft delete table inet nsgg_dns_preempt
+[ -f /etc/nsgogogo-home/nsgg-dns-preempt.nft ] && nft -f /etc/nsgogogo-home/nsgg-dns-preempt.nft
+exit 0
+EOF
+	chmod 755 "$DIRECT_FW_SCRIPT"
+}
+
+apply_direct() {
+	lan_ip="$(direct_lan_ip)" || {		warn "无法检测局域网 IP（network.lan.ipaddr / ubus / br-lan），未应用直连模式"
+		return 1
+	}
+	lan_if="$(direct_lan_if)"
+	mkdir -p /etc/nsgogogo-home/data
+	chmod 750 /etc/nsgogogo-home/data 2>/dev/null || true
+	backup_direct
+	migrate_old_panel_port
+	write_direct_config "$lan_ip" || return 1
+
+	# dnsmasq 只监听 127.0.0.1:53；DHCP 服务不受 listen-address 影响
+	if uci_dnsmasq_ready; then
+		uci -q delete dhcp.@dnsmasq[0].server || true
+		uci add_list dhcp.@dnsmasq[0].server="${lan_ip}#53"
+		uci set dhcp.@dnsmasq[0].noresolv='1'
+		if grep -q 'addsubnet' "$DNSMASQ_INIT" 2>/dev/null; then
+			uci set dhcp.@dnsmasq[0].addsubnet='32,128'
+		fi
+		# 关闭固件可能自带的 dnsmasq dns_redirect（优先级可能高于 -102）
+		if uci -q get dhcp.@dnsmasq[0].dns_redirect >/dev/null 2>&1; then
+			uci set dhcp.@dnsmasq[0].dns_redirect='0'
+		fi
+		uci commit dhcp
+	else
+		warn "未检测到可用的 UCI dnsmasq 配置，无法设置直连模式；请手动配置"
+	fi
+
+	if ! grep -q '^# NSGoGoGo Home direct mode begin' "$DNSMASQ_CONF" 2>/dev/null; then
+		{
+			printf '\n# NSGoGoGo Home direct mode begin\n'
+			printf 'listen-address=127.0.0.1\n'
+			printf 'bind-interfaces\n'
+			for z in $DIRECT_ZONES; do
+				printf 'local=/%s/\n' "$z"
+			done
+			printf '# NSGoGoGo Home direct mode end\n'
+		} >> "$DNSMASQ_CONF"
+	fi
+
+	write_direct_files "$lan_if"
+	if command -v uci >/dev/null 2>&1; then
+		uci -q delete firewall.$DIRECT_FW_INCLUDE || true
+		uci set firewall.$DIRECT_FW_INCLUDE=include
+		uci set firewall.$DIRECT_FW_INCLUDE.type='script'
+		uci set firewall.$DIRECT_FW_INCLUDE.path="$DIRECT_FW_SCRIPT"
+		uci commit firewall 2>/dev/null || true
+	fi
+	if command -v nft >/dev/null 2>&1; then
+		nft list table inet "$DIRECT_NFT_TABLE" >/dev/null 2>&1 && nft delete table inet "$DIRECT_NFT_TABLE" || true
+		nft -f "$DIRECT_NFT_FILE" || warn "加载 nft 规则失败，请执行 nft -f $DIRECT_NFT_FILE 查看原因"
+	fi
+
+	restart_home
+	restart_dnsmasq
+	log "直连模式已应用：Home 监听 ${lan_ip}:53（局域网 ${lan_if} 经 nft 优先收回），dnsmasq 仅监听 127.0.0.1:53"
+	log "local_forward 会把 .lan/home.arpa/私有 PTR 转发到 127.0.0.1:53；请确认 Passwall DNS 直连/远程都指向 ${lan_ip}:53 且开启本机代理"
+}
+
+revert_direct() {
+	if [ -f "$DIRECT_BACKUP/config.toml" ]; then
+		cp "$DIRECT_BACKUP/config.toml" "$CONF"
+		chmod 640 "$CONF" 2>/dev/null || true
+	fi
+	if [ -f "$DIRECT_BACKUP/dhcp.config" ]; then
+		cp "$DIRECT_BACKUP/dhcp.config" /etc/config/dhcp
+	fi
+	if [ -f "$DIRECT_BACKUP/state" ]; then
+		if grep -q '^conf_existed=yes$' "$DIRECT_BACKUP/state" && [ -f "$DIRECT_BACKUP/dnsmasq.conf" ]; then
+			cp "$DIRECT_BACKUP/dnsmasq.conf" "$DNSMASQ_CONF"
+		elif grep -q '^conf_existed=no$' "$DIRECT_BACKUP/state" && [ -f "$DNSMASQ_CONF" ]; then
+			rm -f "$DNSMASQ_CONF"
+		fi
+	fi
+	if command -v uci >/dev/null 2>&1; then
+		uci -q delete firewall.$DIRECT_FW_INCLUDE || true
+		uci commit firewall 2>/dev/null || true
+	fi
+	if command -v nft >/dev/null 2>&1; then
+		nft list table inet "$DIRECT_NFT_TABLE" >/dev/null 2>&1 && nft delete table inet "$DIRECT_NFT_TABLE" || true
+	fi
+	rm -f "$DIRECT_NFT_FILE" "$DIRECT_FW_SCRIPT"
+	rm -rf "$DIRECT_BACKUP"
+	# 卸载流程里 prerm 已先停止服务；仅当原本在运行时才重启，避免卸载时被重新拉起
+	if [ -x "$INIT" ] && "$INIT" running >/dev/null 2>&1; then
+		restart_home
+	fi
+	restart_dnsmasq
+	if [ -x /etc/init.d/firewall ]; then
+		/etc/init.d/firewall reload 2>/dev/null || true
+	fi
+	log "已恢复直连模式修改前的配置并移除 DNS 优先收回链"
+}
+
+# ---------- 入口 ----------
+
+apply() {
+	if [ -f "$DIRECT_BACKUP/state" ]; then
+		apply_direct
+	else
+		apply_legacy
+	fi
+}
+
+revert() {
+	if [ -d "$DIRECT_BACKUP" ]; then
+		revert_direct
+	fi
+	if [ -f "$BACKUP/dhcp.config" ] || [ -f "$BACKUP/state" ]; then
+		revert_legacy
+	fi
 }
 
 status() {
 	port="$(config_dns_port)"
-	echo "配置文件: $CONF（DNS 端口 $port）"
+	listen="$(sed -n 's/^[[:space:]]*listen[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$CONF" 2>/dev/null | head -n 1)"
+	echo "配置文件: $CONF（listen=$listen，DNS 端口 $port）"
 	if [ -x "$INIT" ]; then
 		"$INIT" status 2>/dev/null || echo "服务: 未运行"
 	else
 		echo "服务: 未找到 $INIT"
+	fi
+	if [ -d "$DIRECT_BACKUP" ]; then
+		echo "模式: 直连模式（apply-direct 已应用）"
+		if command -v nft >/dev/null 2>&1; then
+			echo "nft 表: $(nft list table inet "$DIRECT_NFT_TABLE" >/dev/null 2>&1 && echo 已加载 || echo 未加载)"
+		fi
+		command -v uci >/dev/null 2>&1 && echo "firewall include: $(uci -q get firewall.$DIRECT_FW_INCLUDE.path 2>/dev/null || echo 未配置)"
+	else
+		echo "模式: 旧版 dnsmasq 前置（或尚未配置）"
 	fi
 	if uci_dnsmasq_ready; then
 		echo "dnsmasq server: $(uci -q get dhcp.@dnsmasq[0].server 2>/dev/null || echo '(空)')"
@@ -127,6 +388,7 @@ status() {
 	fi
 	if [ -f "$DNSMASQ_CONF" ]; then
 		echo "/etc/dnsmasq.conf add-subnet: $(grep -c '^[[:space:]]*add-subnet=' "$DNSMASQ_CONF" 2>/dev/null || echo 0)"
+		echo "/etc/dnsmasq.conf direct mode: $(grep -c '^# NSGoGoGo Home direct mode begin' "$DNSMASQ_CONF" 2>/dev/null || echo 0)"
 	fi
 	[ -d "$BACKUP" ] && echo "备份: $BACKUP（存在）" || echo "备份: 无（尚未应用或已恢复）"
 }
@@ -135,6 +397,8 @@ case "${1:-status}" in
 	apply) apply ;;
 	revert) revert ;;
 	status) status ;;
-	*) echo "用法: $0 {apply|revert|status}" >&2; exit 1 ;;
+	apply-direct) apply_direct ;;
+	revert-direct) revert_direct ;;
+	*) echo "用法: $0 {apply|revert|status|apply-direct|revert-direct}" >&2; exit 1 ;;
 esac
 exit 0

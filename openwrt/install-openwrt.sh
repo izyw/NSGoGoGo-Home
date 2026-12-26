@@ -44,6 +44,6 @@ chmod 750 /etc/nsgogogo-home/data 2>/dev/null || true
 ip_addr="$(hostname -I 2>/dev/null | awk '{print $1}')"
 [ -n "$ip_addr" ] || ip_addr="<路由器IP>"
 port="$(sed -n 's/^[[:space:]]*panel_port[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' /etc/nsgogogo-home/config.toml 2>/dev/null | head -n 1)"
-[ -n "$port" ] || port=8080
+[ -n "$port" ] || port=3000
 echo "安装完成：面板 http://${ip_addr}:${port}/ （默认 admin / admin，请登录后修改密码）"
 echo "DNS 已通过 dnsmasq 转发到 NSGoGoGo Home；卸载：./install-openwrt.sh --uninstall"

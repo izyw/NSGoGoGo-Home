@@ -183,12 +183,12 @@ install_via_opkg() {
   verify_sha256 "$WORK/$file" "$WORK/$file.sha256"
   info "使用 opkg 安装 ${file}（${DISTRIB_ARCH}）"
   if opkg install "$WORK/$file"; then
-    info "安装完成；面板默认 http://<路由器IP>:8080/（默认 admin / admin，登录后请修改密码）"
+    info "安装完成；面板默认 http://<路由器IP>:3000/（默认 admin / admin，登录后请修改密码）"
     exit 0
   fi
   warn "opkg 直接安装失败（可能是同版本已安装），尝试 --force-reinstall"
   if opkg install --force-reinstall "$WORK/$file"; then
-    info "安装完成；面板默认 http://<路由器IP>:8080/（默认 admin / admin，登录后请修改密码）"
+    info "安装完成；面板默认 http://<路由器IP>:3000/（默认 admin / admin，登录后请修改密码）"
     exit 0
   fi
   warn "opkg 安装失败，改用通用 tar.gz 安装（不改动 opkg 数据库）"

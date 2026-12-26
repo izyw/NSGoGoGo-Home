@@ -57,7 +57,7 @@ pub struct HomeConfig {
     /// 可视化管理面板监听地址。
     #[serde(default = "default_home_panel_listen")]
     pub panel_listen: String,
-    /// 可视化管理面板端口（默认 8080，HTTP）。
+    /// 可视化管理面板端口（默认 3000，HTTP；Windows 启动器在占用时自动顺延）。
     #[serde(default = "default_home_panel_port")]
     pub panel_port: u16,
     /// 数据目录：管理员账号、面板设置、缓存快照、更新包。
@@ -130,14 +130,7 @@ fn default_home_panel_listen() -> String {
 }
 
 fn default_home_panel_port() -> u16 {
-    #[cfg(windows)]
-    {
-        3000
-    }
-    #[cfg(not(windows))]
-    {
-        8080
-    }
+    3000
 }
 
 /// Windows 便携运行根目录：`%LOCALAPPDATA%\NSGoGoGo Home`（无需管理员写权限）。
@@ -253,6 +246,9 @@ pub struct Config {
     pub groups: GroupsConfig,
     #[serde(default)]
     pub router: RouterConfig,
+    /// 本地域名条件转发（例如 OpenWrt 直连模式下把 .lan / DHCP 本地域名交给 dnsmasq）。
+    #[serde(default)]
+    pub local_forward: LocalForwardConfig,
     #[serde(default)]
     pub router_overrides: RouterOverrides,
     #[serde(default)]
@@ -611,12 +607,44 @@ pub struct UpstreamConfig {
     #[serde(default)]
     pub host: Option<String>,
     /// 固定连接的引导 IP:端口，避免依赖系统 DNS 解析上游主机名。
+    /// 明文 DNS（udp/tcp）上游不需要 bootstrap，地址直接写在 host 中。
+    #[serde(default)]
     pub bootstrap: String,
     /// 是否向上游发送 ECS（客户端子网）。
     #[serde(default = "default_true")]
     pub ecs: bool,
     #[serde(default = "default_upstream_timeout_ms")]
     pub timeout_ms: u64,
+    /// 可选代理（仅 DoH 支持，例如 socks5h://127.0.0.1:1070 或 http://127.0.0.1:1080）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proxy: Option<String>,
+}
+
+/// 规整并校验每个上游的代理地址（仅 DoH 支持，支持 http/https/socks5/socks5h）。
+pub fn normalize_upstream_proxy(protocol: &str, proxy: &str) -> std::result::Result<String, String> {
+    let text = proxy.trim();
+    if text.is_empty() {
+        return Ok(String::new());
+    }
+    if text.len() > 512 {
+        return Err("代理地址过长".to_string());
+    }
+    if protocol != "doh" {
+        return Err("代理目前仅支持 DoH 上游".to_string());
+    }
+    let parsed: reqwest::Url = text
+        .parse()
+        .map_err(|_| "代理地址不是合法 URL".to_string())?;
+    if !matches!(parsed.scheme(), "http" | "https" | "socks5" | "socks5h") {
+        return Err("代理协议只支持 http/https/socks5/socks5h".to_string());
+    }
+    if parsed.host_str().is_none() {
+        return Err("代理地址缺少主机名".to_string());
+    }
+    if parsed.port().is_none() {
+        return Err("代理地址必须显式填写端口（如 socks5h://127.0.0.1:1070）".to_string());
+    }
+    Ok(text.to_string())
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
@@ -782,6 +810,105 @@ impl Default for TunnelConfig {
             ca_cert_path: None,
             transport: TunnelTransport::Auto,
         }
+    }
+}
+
+/// 本地域名条件转发：命中 zones 后缀的查询直接交给本机 dnsmasq 等本地解析器，
+/// 不走国内/国外加密上游。用于 OpenWrt 方法二（Home 直接监听局域网 53）。
+#[derive(Debug, Clone, Deserialize)]
+pub struct LocalForwardConfig {
+    #[serde(default)]
+    pub enabled: bool,
+    /// 本地解析器地址（IP:端口）；OpenWrt 直连模式通常是 dnsmasq 的 127.0.0.1:53。
+    #[serde(default = "default_local_forward_address")]
+    pub address: String,
+    /// 需要条件转发的域名后缀（如 lan、home.arpa、168.192.in-addr.arpa）。
+    #[serde(default = "default_local_forward_zones")]
+    pub zones: Vec<String>,
+    #[serde(default = "default_local_forward_timeout_ms")]
+    pub timeout_ms: u64,
+}
+
+fn default_local_forward_address() -> String {
+    "127.0.0.1:53".to_string()
+}
+
+fn default_local_forward_zones() -> Vec<String> {
+    vec![
+        "lan".to_string(),
+        "home.arpa".to_string(),
+        "local".to_string(),
+        "10.in-addr.arpa".to_string(),
+        "168.192.in-addr.arpa".to_string(),
+        "16.172.in-addr.arpa".to_string(),
+        "17.172.in-addr.arpa".to_string(),
+        "18.172.in-addr.arpa".to_string(),
+        "19.172.in-addr.arpa".to_string(),
+        "20.172.in-addr.arpa".to_string(),
+        "21.172.in-addr.arpa".to_string(),
+        "22.172.in-addr.arpa".to_string(),
+        "23.172.in-addr.arpa".to_string(),
+        "24.172.in-addr.arpa".to_string(),
+        "25.172.in-addr.arpa".to_string(),
+        "26.172.in-addr.arpa".to_string(),
+        "27.172.in-addr.arpa".to_string(),
+        "28.172.in-addr.arpa".to_string(),
+        "29.172.in-addr.arpa".to_string(),
+        "30.172.in-addr.arpa".to_string(),
+        "31.172.in-addr.arpa".to_string(),
+        "d.f.ip6.arpa".to_string(),
+    ]
+}
+
+fn default_local_forward_timeout_ms() -> u64 {
+    1500
+}
+
+impl Default for LocalForwardConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            address: default_local_forward_address(),
+            zones: default_local_forward_zones(),
+            timeout_ms: default_local_forward_timeout_ms(),
+        }
+    }
+}
+
+impl LocalForwardConfig {
+    /// 校验并规整：地址必须是 IP:端口，zone 必须是非空域名后缀。
+    pub fn validate(&self) -> Result<()> {
+        if self.enabled {
+            let addr: SocketAddr = self
+                .address
+                .trim()
+                .parse()
+                .with_context(|| format!("local_forward.address 不是合法 IP:端口: {}", self.address))?;
+            if addr.port() == 0 {
+                bail!("local_forward.address 端口不能为 0");
+            }
+            if !(100..=10_000).contains(&self.timeout_ms) {
+                bail!("local_forward.timeout_ms 必须在 100..=10000 毫秒之间");
+            }
+            if self.zones.is_empty() {
+                bail!("local_forward.zones 不能为空（启用本地转发时至少要有一个域名后缀）");
+            }
+        }
+        if self.zones.len() > 128 {
+            bail!("local_forward.zones 最多允许 128 条");
+        }
+        for zone in &self.zones {
+            let zone = zone.trim().trim_start_matches("*.").trim_end_matches('.');
+            if zone.is_empty()
+                || zone.len() > 253
+                || zone
+                    .chars()
+                    .any(|c| !(c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.'))
+            {
+                bail!("local_forward.zones 中的域名后缀不合法: {}", zone);
+            }
+        }
+        Ok(())
     }
 }
 
@@ -1345,6 +1472,7 @@ impl Config {
 
     fn validate(&self) -> Result<()> {
         self.validate_home()?;
+        self.local_forward.validate()?;
         if self.upstreams.is_empty() {
             bail!("至少需要配置一个上游 [[upstreams]]");
         }
@@ -1374,14 +1502,36 @@ impl Config {
                         bail!("{} 上游 {} 缺少 host", up.protocol.to_uppercase(), up.name);
                     }
                 }
+                "udp" | "tcp" => {
+                    let host = up.host.as_deref().unwrap_or("").trim();
+                    let addr: SocketAddr = host.parse().with_context(|| {
+                        format!(
+                            "{} 明文上游 {} 的 host 必须是 IP:端口（例如 223.5.5.5:53）",
+                            up.protocol.to_uppercase(),
+                            up.name
+                        )
+                    })?;
+                    if addr.port() == 0 {
+                        bail!("明文上游 {} 的端口不能为 0", up.name);
+                    }
+                    if addr.ip().is_unspecified() || addr.ip().is_multicast() {
+                        bail!("明文上游 {} 的地址不能是未指定/组播地址", up.name);
+                    }
+                }
                 other => bail!(
-                    "上游 {} 的 protocol 只能是 doh、doh3、dot 或 doq，当前为 {other}",
+                    "上游 {} 的 protocol 只能是 doh、doh3、dot、doq、udp 或 tcp，当前为 {other}",
                     up.name
                 ),
             }
-            up.bootstrap
-                .parse::<SocketAddr>()
-                .with_context(|| format!("上游 {} 的 bootstrap 不是合法的 IP:端口", up.name))?;
+            if !matches!(up.protocol.as_str(), "udp" | "tcp") {
+                up.bootstrap
+                    .parse::<SocketAddr>()
+                    .with_context(|| format!("上游 {} 的 bootstrap 不是合法的 IP:端口", up.name))?;
+            }
+            if let Some(proxy) = up.proxy.as_deref() {
+                normalize_upstream_proxy(&up.protocol, proxy)
+                    .map_err(|err| anyhow::anyhow!("上游 {} 的代理无效: {err}", up.name))?;
+            }
         }
         for (label, group) in [
             ("domestic", &self.groups.domestic),
@@ -2013,7 +2163,7 @@ pub fn windows_default_config_toml_for(base: &Path, panel_port: u16) -> String {
     let cache = data.join("cache.bin");
     include_str!("../config/home.toml.example")
         .replace("panel_listen = \"0.0.0.0\"", "panel_listen = \"127.0.0.1\"")
-        .replace("panel_port = 8080", &format!("panel_port = {panel_port}"))
+        .replace("panel_port = 3000", &format!("panel_port = {panel_port}"))
         .replace(
             "data_dir = \"/var/lib/nsgogogo-home\"",
             &format!("data_dir = \"{}\"", toml_path(&data)),

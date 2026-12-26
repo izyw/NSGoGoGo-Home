@@ -22,6 +22,7 @@ mod home_panel;
 mod logbuf;
 mod home_settings;
 mod hosts;
+mod local_forward;
 mod metrics;
 mod panel;
 mod privacy;
@@ -63,6 +64,7 @@ use crate::health::RuntimeStatus;
 use crate::home_panel::{HomeInfo, HomePanelState, LoginGuard, SessionStore, StatsCollector};
 use crate::home_settings::HomeSettings;
 use crate::hosts::LocalHosts;
+use crate::local_forward::LocalForward;
 use crate::metrics::Metrics;
 use crate::querylog::QueryLog;
 use crate::resolver::Resolver;
@@ -191,16 +193,19 @@ pub(crate) async fn server_main(cli: Cli) -> Result<()> {
     let foreign_available = initial_pool.has_foreign() || cfg.group_available("foreign");
     let upstream_names = initial_pool.names();
     let pool = Arc::new(ArcSwap::from_pointee(initial_pool));
-    let (router, access, hosts, views) = dynamic_from_config(&cfg, foreign_available)?;
+    let (router, access, hosts, local_forward, views) =
+        dynamic_from_config(&cfg, foreign_available)?;
     let domestic_count = router.len();
     let overrides_count = router.override_count();
     let hosts_count = hosts.len();
+    let local_forward_active = local_forward.is_active();
     let views_count = views.len();
     let runtime_status = RuntimeStatus::new(domestic_count, overrides_count, hosts_count);
     info!(
         domestic_domains = domestic_count,
         router_overrides = overrides_count,
         local_hosts = hosts_count,
+        local_forward = local_forward_active,
         views = views_count,
         foreign_available,
         upstreams = ?upstream_names,
@@ -244,6 +249,7 @@ pub(crate) async fn server_main(cli: Cli) -> Result<()> {
         cache.clone(),
         access,
         hosts,
+        local_forward,
         views,
         ecs,
         metrics.clone(),
@@ -562,7 +568,13 @@ fn exec_restart(_exe: &Path) -> Result<()> {
 fn dynamic_from_config(
     cfg: &Config,
     foreign_available: bool,
-) -> Result<(Router, crate::acl::AccessControl, LocalHosts, ViewsRuntime)> {
+) -> Result<(
+    Router,
+    crate::acl::AccessControl,
+    LocalHosts,
+    LocalForward,
+    ViewsRuntime,
+)> {
     let router = Router::load(
         &cfg.router.domestic_files,
         &cfg.router.default_route,
@@ -572,8 +584,9 @@ fn dynamic_from_config(
     )?;
     let access = crate::acl::AccessControl::from_config_with_abuse(&cfg.acl, &cfg.abuse)?;
     let hosts = LocalHosts::from_config(&cfg.hosts)?;
+    let local_forward = LocalForward::from_config(&cfg.local_forward)?;
     let views = ViewsRuntime::from_config(&cfg.views)?;
-    Ok((router, access, hosts, views))
+    Ok((router, access, hosts, local_forward, views))
 }
 
 fn file_sig(path: &Path) -> (u128, u64) {
@@ -668,15 +681,17 @@ async fn reload_loop(
                 &cfg_for_build.performance,
             )?;
             let new_foreign = new_pool.has_foreign() || cfg_for_build.group_available("foreign");
-            let (router, access, hosts, views) = dynamic_from_config(&cfg_for_build, new_foreign)?;
-            Ok((new_ecs, new_pool, router, access, hosts, views))
+            let (router, access, hosts, local_forward, views) =
+                dynamic_from_config(&cfg_for_build, new_foreign)?;
+            Ok((new_ecs, new_pool, router, access, hosts, local_forward, views))
         })
         .await;
         match built {
-            Ok(Ok((new_ecs, new_pool, router, access, hosts, views))) => {
+            Ok(Ok((new_ecs, new_pool, router, access, hosts, local_forward, views))) => {
                 let domains = router.len();
                 let overrides = router.override_count();
                 let hosts_count = hosts.len();
+                let local_forward_active = local_forward.is_active();
                 let names = new_pool.names();
                 let prewarm = new_cfg.performance.prewarm;
                 resolver.apply_runtime(
@@ -687,6 +702,7 @@ async fn reload_loop(
                     router,
                     access,
                     hosts,
+                    local_forward,
                     views,
                 );
                 if prewarm {
@@ -712,6 +728,7 @@ async fn reload_loop(
                     domains,
                     overrides,
                     hosts = hosts_count,
+                    local_forward = local_forward_active,
                     upstreams = ?names,
                     "配置/上游设置已热重载"
                 );

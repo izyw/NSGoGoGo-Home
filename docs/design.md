@@ -18,7 +18,7 @@ main.rs
  ├─ AdminStore (data_dir/admin.json)                          // 默认 admin/admin
  ├─ Resolver  ← UpstreamPool / Router / DnsCache / EcsSettings / AccessControl / LocalHosts / Views / Metrics / QueryLog
  ├─ home_dns::run        UDP+TCP :53  (hickory Server + server::ForwardHandler)
- ├─ home_panel::serve    HTTP :8080  (home_panel.rs + assets/home.html)
+ ├─ home_panel::serve    HTTP :3000  (home_panel.rs + assets/home.html)
  ├─ UpdateManager        后台调度（30s 唤醒检查到期）+ 手动 API
  ├─ StatsCollector       15s 采样累计指标 → 24h 环形历史（5760 点）
  └─ reload_loop          3s 轮询 config/home-settings/allow_file/规则文件特征 + 面板 Notify + SIGHUP
@@ -162,7 +162,7 @@ main.rs
 
 ## 6. OpenWrt 打包
 
-- 目录 `openwrt/`：`config.toml`（默认 `127.0.0.1:5335`、面板 8080、`trust_ecs_client=true`、缓存 2 万条/16MB、日志 1000 条、不写 flash、默认不自动安装更新）、`nsgogogo-home.init`（procd）、`nsgogogo-home-setup`（dnsmasq apply/revert/status）、`postinst`/`prerm`、`install-openwrt.sh`、`mk-ipk.py`、`build-openwrt.sh`、`README.openwrt.md`。
+- 目录 `openwrt/`：`config.toml`（默认 `127.0.0.1:5335`、面板 3000、`trust_ecs_client=true`、缓存 2 万条/16MB、日志 1000 条、不写 flash、默认不自动安装更新）、`nsgogogo-home.init`（procd）、`nsgogogo-home-setup`（dnsmasq apply/revert/status，以及直连模式 apply-direct/revert-direct）、`postinst`/`prerm`、`install-openwrt.sh`、`mk-ipk.py`、`build-openwrt.sh`、`README.openwrt.md`。
 - dnsmasq 保留 LAN 53 / DHCP / 本地域名，所有上游转发到 `127.0.0.1:<dns_port>`；通过 `addsubnet=32,128`（UCI，新版本）或 `/etc/dnsmasq.conf` 的 `add-subnet=32,128` 附带客户端 ECS；安装前备份 `/etc/config/dhcp` 与 `/etc/dnsmasq.conf`，卸载/`revert` 恢复。
 - `.ipk`：纯 Python 生成 `ar(debian-binary, control.tar.gz, data.tar.gz)`，数据布局 `/usr/bin/nsgogogo-home`、`/usr/bin/nsgogogo-home-setup`、`/etc/init.d/nsgogogo-home`、`/etc/nsgogogo-home/config.toml`（conffile）、`/etc/nsgogogo-home/data`。按 OpenWrt 架构名生成多个 control 变体（aarch64_cortex-a53/a55/a72/generic、arm_cortex-a7/a15_neon-vfpv4、x86_64）。
 - 通用 tar.gz 作为 apk 版 OpenWrt（25+）/手动安装和自动更新载体；`dist/openwrt/latest.json` 的 platforms 键为 `x86_64`、`aarch64`、`armv7`，与 `current_arch()` 对齐。

@@ -8,18 +8,18 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MITNC--1.0%20(No%20Claude)-red.svg" alt="License: MITNC-1.0"></a>
   <img src="https://img.shields.io/badge/Rust-1.88%2B-orange.svg" alt="Rust 1.88+">
   <img src="https://img.shields.io/badge/platform-Linux%20%7C%20OpenWrt%20%7C%20Windows-lightgrey.svg" alt="Linux / OpenWrt / Windows">
-  <img src="https://img.shields.io/badge/tests-100%20passed-brightgreen.svg" alt="100 tests passed">
+  <img src="https://img.shields.io/badge/tests-114%20passed-brightgreen.svg" alt="114 tests passed">
 </p>
 
-面向家庭与小型局域网的**加密 DNS** 转发网关：局域网设备把 DNS 指向本机（UDP/TCP 53），
-本机按国内 / 国外域名分流，将查询通过 **DoH / DoH3 / DoT / DoQ** 加密转发到你设置的上游，
+面向家庭与小型局域网的 DNS 转发网关：局域网设备把 DNS 指向本机（UDP/TCP 53），
+本机按国内 / 国外域名分流，默认通过 **DoH / DoH3 / DoT / DoQ** 加密转发，也支持显式添加 **UDP / TCP** 明文上游（国内运营商 DNS 直连最快），
 并提供带账号登录、中英文切换、查询统计、查询日志和自动更新的可视化管理面板。
 
-- 版本：0.2.4
+- 版本：0.2.5
 - 可执行文件：`NSGoGoGo-Home`
 - 配置文件：`/etc/nsgogogo-home/config.toml`
 - 数据目录：`/var/lib/nsgogogo-home`
-- 默认面板：Linux/OpenWrt `http://<本机IP>:8080`；Windows `http://127.0.0.1:3000`（占用自动顺延），默认账号 `admin` / `admin`
+- 默认面板：Linux/OpenWrt `http://<本机IP>:3000`；Windows `http://127.0.0.1:3000`（占用自动顺延），默认账号 `admin` / `admin`
 - Windows x64：`NSGoGoGo-Home.exe`（小型启动窗口 + 全网页管理；`%LOCALAPPDATA%\NSGoGoGo Home\config.toml`）
 - 发布包：Linux x86_64/aarch64 静态 tar.gz、Windows x64 zip、OpenWrt x86_64/aarch64/armv7 ipk 与 tar.gz
 - 许可：[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)（`NC = No Claude`，不是“非商业限制”；商业使用仍允许，详见 [`LICENSE`](LICENSE)）
@@ -42,13 +42,14 @@ NSGoGoGo Home 运行在局域网里的一台常开设备（软路由、NAS、树
 局域网设备（DNS = 本机 IP）
         │  普通 DNS（UDP/TCP 53）
         ▼
-  NSGoGoGo Home ── 国内域名后缀表 ──► 国内上游（DoH / DoH3 / DoT / DoQ）
+  NSGoGoGo Home ── 国内域名后缀表 ──► 国内上游（DoH / DoH3 / DoT / DoQ，或 UDP / TCP 明文直连）
         │             （10 万+ 条）
-        └──────── 其余域名 ────────► 国外上游（DoH / DoH3 / DoT / DoQ）
+        └──────── 其余域名 ────────► 国外上游（DoH / DoH3 / DoT / DoQ；DoH 可单独走代理）
 ```
 
 - 设备侧零配置：只要把 DNS 指向本机 IP（或在路由器 DHCP 里下发本机 IP）。
-- 链路侧全加密：出站只使用 DoH/DoH3/DoT/DoQ，并且每个上游都可以固定引导 IP（bootstrap），不依赖系统 DNS。
+- 出站协议可选：默认使用 DoH/DoH3/DoT/DoQ，每个加密上游都可以固定引导 IP（bootstrap）；国内可显式添加 UDP/TCP 明文上游（如运营商/公共 DNS），省去 TLS 握手；DoH 上游可单独设置 socks5h/http 代理。
+- 可选本地域名条件转发：`[local_forward]` 可把 `.lan`/`home.arpa`/私有 PTR 交给本机 dnsmasq（OpenWrt 直连模式用，见 OpenWrt 文档）。
 - 分流可管理：面板里自由添加、编辑、删除国内与国外上游；保存后约 3 秒内热重载，无需重启。
 - 面板可观测：查询量、QPS、缓存命中率、延迟、热门域名、客户端排行、查询类型/响应码、最近查询日志与 CSV 导出。
 
@@ -58,10 +59,12 @@ NSGoGoGo Home 运行在局域网里的一台常开设备（软路由、NAS、树
 
 | 模块 | 实现 |
 | --- | --- |
-| 局域网 DNS 入口 | UDP + TCP 监听（默认 `0.0.0.0:53`，可配），普通 DNS 请求直接进入转发处理器；不提供递归查询、不做明文出站 |
-| 加密上游 | DoH / DoH3 / DoT / DoQ；每组可配置多个上游，组内并发竞选（`fastest` / `balanced` / `prefer_positive` / `consensus` 响应语义选择，默认 `balanced`）、EWMA 健康分、失败降权、熔断、跨组回退与自适应 hedge |
+| 局域网 DNS 入口 | UDP + TCP 监听（默认 `0.0.0.0:53`，可配），普通 DNS 请求直接进入转发处理器；不提供递归查询；支持方法二直连模式（直接监听局域网 53） |
+| 上游协议 | DoH / DoH3 / DoT / DoQ 加密上游 + **UDP / TCP 明文上游**（填 `IP:端口`，UDP 收到 TC 自动回退 TCP）；每组可配置多个上游，组内并发竞选（`fastest` / `balanced` / `prefer_positive` / `consensus` 响应语义选择，默认 `balanced`）、EWMA 健康分、失败降权、熔断、跨组回退与自适应 hedge |
+| 每个上游独立代理 | DoH 上游支持 `proxy`（`socks5h://` / `socks5://` / `http://` / `https://`，如 `socks5h://127.0.0.1:1070`）；代理失败不回退直连；UDP/TCP/DoT/DoQ 走直连 |
+| 本地域名条件转发 | `[local_forward]`：`enabled=true` 时把 `zones` 后缀（默认 `.lan`、`home.arpa`、`local`、私网反向 PTR）转发到本机 `address`（如 `127.0.0.1:53` dnsmasq）；不写入缓存，公网域名路径不变 |
 | 国内外分流 | 二进制内嵌约 10.7 万条国内域名后缀表（开箱即用）；也支持外部规则文件 + `router_overrides` 强制指定；国内 → `domestic` 组，其余 → `foreign` 组 |
-| 上游管理 | 面板自由增删改国内/国外上游：协议、地址、引导 IP（可自动解析一次）、ECS 开关、常用预设、在线测试连接；原子写入并热重载 |
+| 上游管理 | 面板自由增删改国内/国外上游：协议（DoH/DoH3/DoT/DoQ/UDP/TCP）、地址、引导 IP（可自动解析一次；UDP/TCP 不需要）、ECS 开关、DoH 独立代理、常用预设、在线测试连接；原子写入并热重载 |
 | 缓存 | 内存缓存（默认 100,000 条 / 64 MB），TTL 与负缓存、过期缓存策略（默认 `immediate` 秒回+后台刷新，可选 `verify`/`failure`）、singleflight、TTL 尾段预取、失败短缓存、可选快照持久化（SIGTERM/退出时落盘）；0.1.7 起 A/AAAA 命中走 **wire 模板快路径**；0.1.8 起 UDP 为 **共享阻塞 socket + OS 线程 + recvmmsg/sendmmsg 批 16**；0.1.9 起 TCP 为 **阻塞连接线程 + BufReader + TCP_NODELAY**；**0.2.0 起缓存 wire-only 存储**（不常驻 parsed `Message` 与日志摘要，慢路径/日志按需解码，无 EDNS 模板惰性派生；单条内存约 -70%，插入吞吐 +122%，日志仍异步+shedding） |
 | 账号登录 | 默认 `admin` / `admin`，PBKDF2-HMAC-SHA256 加盐哈希（100,000 次迭代）存于 `admin.json`（0600）；HttpOnly + SameSite=Lax 会话 Cookie（内存会话，重启失效）；登录失败节流；修改密码后其他会话失效 |
 | 面板安全 | 所有写操作要求 `X-Requested-With: nsgogogo-home` 头（CSRF 防护）；CSP、X-Frame-Options、nosniff 等响应头；面板与 DNS 端口分离 |
@@ -166,7 +169,7 @@ curl -fsSL https://raw.githubusercontent.com/izyw/NSGoGoGo-Home/main/scripts/ins
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/izyw/NSGoGoGo-Home/main/scripts/install-online.sh | \
-  sudo bash -s -- --dns-port 5353 --panel-port 8080
+  sudo bash -s -- --dns-port 5353 --panel-port 3000
 ```
 
 > 若服务器只有 `wget`，把 `curl -fsSL` 换成 `wget -qO-` 即可。
@@ -197,7 +200,7 @@ sudo ./install.sh
 3. 写入并启用 systemd 服务 `nsgogogo-home.service`（授予 `CAP_NET_BIND_SERVICE` 绑定 53，不降低系统安全性）；
 4. 启动服务并打印面板地址与局域网 DNS 设置提示。
 
-可选参数：`./install.sh --dns-port 5353 --panel-port 8080 --no-start`，详见 `./install.sh --help`。
+可选参数：`./install.sh --dns-port 5353 --panel-port 3000 --no-start`，详见 `./install.sh --help`。
 
 其他平台同页下载 Release 附件即可：
 
@@ -215,13 +218,13 @@ sudo systemctl restart systemd-resolved
 
 ### 首次使用
 
-1. 浏览器打开 `http://<本机局域网IP>:8080`，使用默认账号 **admin / admin** 登录；
+1. 浏览器打开 `http://<本机局域网IP>:3000`，使用默认账号 **admin / admin** 登录；
 2. 按页面顶部提示到「设置」修改默认密码（至少 6 位）；
 3. 到「上游 DNS」确认/添加国内、国外上游（内置默认：AliDNS + DNSPod；Cloudflare + Google）；
 4. 把局域网设备的 DNS 设置为面板首页显示的**本机局域网 IP**（或在路由器 DHCP 的 DNS 选项中下发该 IP）；
 5. 到「查询日志」确认能看到设备查询记录与应答。
 
-> 确保系统防火墙放行 `53/udp` 与 `53/tcp`（局域网侧）以及 `8080/tcp`（面板侧，仅建议局域网可访问）。
+> 确保系统防火墙放行 `53/udp` 与 `53/tcp`（局域网侧）以及 `3000/tcp`（面板侧，仅建议局域网可访问）。
 
 ### 方式三：源码构建 / 开发运行
 
@@ -264,7 +267,7 @@ cargo build --release
 listen = "0.0.0.0"         # 局域网 DNS 监听地址
 dns_port = 53              # 局域网 DNS 端口（UDP + TCP）
 panel_listen = "0.0.0.0"
-panel_port = 8080          # 管理面板端口（HTTP）
+panel_port = 3000          # 管理面板端口（HTTP）
 data_dir = "/var/lib/nsgogogo-home"
 language = "zh-CN"         # 登录页默认语言：zh-CN / en
 
@@ -296,6 +299,8 @@ geo_enabled = false
 
 - **DoH / DoH3**：填写完整 `https://...` 地址，或只填主机名（自动补全 `https://<host>/dns-query`）；不允许 `http://`。
 - **DoT / DoQ**：填写主机名（如 `dns.alidns.com`、`cloudflare-dns.com`），真实连接地址由 `bootstrap` 决定。
+- **UDP / TCP**：填写 `IP` 或 `IP:端口`（默认端口 53），例如 `223.5.5.5`、`223.5.5.5:53`；不需要 bootstrap，按 IP 直连；仅支持直连，不支持代理。
+- **代理（仅 DoH）**：编辑 DoH 上游时可在面板「代理（可选）」填写 `socks5h://127.0.0.1:1070`、`socks5://...`、`http://...` 或 `https://...`（必须带端口）；每个上游独立，配置后只走代理，不会回退直连/系统代理；留空时 Windows 保持系统代理行为，Linux/OpenWrt 直连。
 - **bootstrap**：`IP` 或 `IP:端口`（DoH 默认 443，DoT/DoQ 默认 853）。留空时由面板在保存前用系统 DNS 解析一次并写入固定 IP；当本机系统 DNS 不可用或上游域名特殊时，请手动填写。
 - 面板「测试连接」会对 `example.com` 发起 A 查询，返回 RCODE、延迟与应答。
 
@@ -309,7 +314,7 @@ Windows 版没有传统软件主界面，只有一个**小型启动窗口** + �
 2. 现代卡片式小窗口显示网页管理地址（默认 `http://127.0.0.1:3000`；**3000 被占用会从 3000 向后自动顺延**并显示实际端口）、“打开网页”、“网页端口 + 应用”、“开机自启（登录 Windows 后自动启动）”、“启动时隐藏到托盘（后台运行，不显示窗口）”、“重启服务”。点击右上角 X 隐藏到系统托盘（DNS 服务继续运行）；托盘左键单击/双击恢复窗口，右键菜单可显示主窗口、打开网页面板或退出；再次双击程序也会唤起已有窗口。
 3. 网页首次登录 `admin` / `admin`，立即改密；左侧 **“配置与调试”** 页集中所有 DNS/上游/缓存/ECS/ACL/日志/调试设置，并可在“完整配置（config.toml）”中在线校验、保存、热重载；监听/缓存/查询日志等需重启的设置会提示并可用“重启服务”自动重启。
 4. 局域网设备把 DNS 指向这台 Windows 电脑的局域网 IP（程序默认监听 `0.0.0.0:53`，UDP/TCP）；概览页 DNS 地址卡片优先显示本机 `127.0.0.1`（标注“本机”），再显示局域网地址（标注“其他设备”）。首次启动如弹出 Windows 防火墙提示请允许“专用网络”，否则需手动放行 UDP/TCP 53 入站。管理面板只监听 `127.0.0.1`。
-5. **国外上游与系统代理**：DoH 上游会自动使用 Windows 系统代理（例如 Clash / v2rayN 开启“系统代理”）；DoT/DoQ 走直连不使用系统代理。上游编辑框的“引导 IP”留空或失效时，测试/保存会自动在预设与系统解析的候选 IP 中实测并修正。
+5. **国外上游与代理**：每个 DoH 上游可单独填写代理（推荐，如 Passwall 本地 SOCKS `socks5h://127.0.0.1:1070`）；留空时 Windows 自动使用系统代理（例如 Clash / v2rayN 开启“系统代理”），Linux/OpenWrt 直连。DoT/DoQ/UDP/TCP 走直连。上游编辑框的“引导 IP”留空或失效时，测试/保存会自动在预设与系统解析的候选 IP 中实测并修正（UDP/TCP 不需要引导 IP）。
 6. 配置文件、管理员账号、上游/更新设置、启动器偏好与缓存快照都在 `%LOCALAPPDATA%\NSGoGoGo Home\`（`config.toml`、`launcher.json`、`data\`、`logs\server.log`）；入口目录与程序目录分离，替换 exe 不会丢数据。开机自启写在当前用户 `HKCU\…\Run`（注册表 Run 项），无需管理员。
 7. **升级**：在网页“更新”页检查并点击更新即可（默认使用官方 GitHub Release 清单，也支持自建清单）；Windows 由启动器下载校验并暂存新 exe，服务退出后替换安装目录 exe（旧文件保留为 `.previous`）并自动重新启动，配置与数据保留。也可手动替换 exe。
 
@@ -331,7 +336,7 @@ Windows 版没有传统软件主界面，只有一个**小型启动窗口** + �
 - 安装包：`dist/openwrt/nsgogogo-home_<版本>-1_<OpenWrt架构>.ipk`（opkg）与 `NSGoGoGo-Home-<版本>-openwrt-<arch>.tar.gz`（apk 版 OpenWrt 25+ / 手动安装）；
 - 集成方式：dnsmasq 继续监听 LAN 53 并负责 DHCP/本地域名，把上游查询转发到 `127.0.0.1:5335`；`nsgogogo-home-setup apply` 自动备份并配置 dnsmasq，卸载时恢复；
 - 真实客户端 IP：dnsmasq `add-subnet=32,128` 附带完整 ECS，程序在 `home.trust_ecs_client=true` 且来源为回环时还原真实客户端 IP，用于 ACL/限速/查询日志；
-- 默认监听 `127.0.0.1:5335`、面板 `:8080`、数据 `/etc/nsgogogo-home/data`、缓存 2 万条 / 16 MB、不写 flash；
+- 默认监听 `127.0.0.1:5335`、面板 `:3000`、数据 `/etc/nsgogogo-home/data`、缓存 2 万条 / 16 MB、不写 flash；
 - 暂不支持 MIPS/MIPSel 路由器（`ring` 无 MIPS 后端）；不提供 LuCI 应用（直接使用 Web 面板）。
 
 构建：`./openwrt/build-openwrt.sh [x86_64] [aarch64] [armv7]`（armv7 需要 `/opt/musl-cross/armv7l-linux-musleabihf-cross` 交叉工具链）。
@@ -346,7 +351,7 @@ Windows 版没有传统软件主界面，只有一个**小型启动窗口** + �
 ## 安全与隐私
 
 - **默认密码**：`admin` / `admin`，首次登录后请立即在「设置」修改；面板会持续提示直到修改。
-- **面板暴露面**：默认 HTTP 监听 `0.0.0.0:8080`，仅建议在家庭内网使用；不要在不可信网络直接暴露 8080，可结合防火墙、反向代理（HTTPS + 更强认证）或 VPN 使用。
+- **面板暴露面**：默认 HTTP 监听 `0.0.0.0:3000`，仅建议在家庭内网使用；不要在不可信网络直接暴露 3000，可结合防火墙、反向代理（HTTPS + 更强认证）或 VPN 使用。
 - **DNS ACL**：默认仅允许私网/回环/链路本地/CGNAT 来源，避免变成开放解析器；若你的设备使用其他网段（例如公网 IPv6），请按需在 `[acl] allow` 中追加，或设置 `allow = []` 放开（会同时放开限速与 abuse 兜底）。
 - **ECS**：默认私有来源 IP 不会向上游发送 ECS；如你需要固定 ECS（例如运营商/CDN 调度），在 `[ecs] fallback_subnet` 中配置公网子网。`home.trust_ecs_client`（默认 false，仅 OpenWrt 模板开启）只信任回环来源的完整 ECS（/32、/128）用于还原客户端 IP，客户端 ECS 仍会被剥离后重新生成。
 - **查询日志**：仅在内存中保存最近 2000 条（可配），不写磁盘；地理位置查询默认关闭（开启后会向 `geo_endpoint` 发送应答 IP）。极端高 QPS 压测下日志线程会自动 shedding（丢弃/抽样）以保护 DNS 延迟，家庭正常流量完整记录。

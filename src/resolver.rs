@@ -16,6 +16,7 @@ use crate::config::{FastestIpConfig, PerformanceConfig, StalePolicy};
 use crate::ecs::{EcsKey, EcsSettings};
 use crate::fastpath::{build_fast_reply_into, build_fast_reply_into_limit, parse_fast_query};
 use crate::hosts::LocalHosts;
+use crate::local_forward::LocalForward;
 use crate::metrics::Metrics;
 use crate::querylog::{QueryLog, now_ms};
 use crate::querytrace::{QueryTrace, UpstreamDecision};
@@ -92,6 +93,7 @@ pub struct Resolver {
     pub cache: DnsCache,
     pub access: ArcSwap<AccessControl>,
     hosts: ArcSwap<LocalHosts>,
+    local_forward: ArcSwap<LocalForward>,
     pub views: ArcSwap<ViewsRuntime>,
     pub ecs: ArcSwap<EcsSettings>,
     pub metrics: Arc<Metrics>,
@@ -117,6 +119,7 @@ impl Resolver {
         cache: DnsCache,
         access: AccessControl,
         hosts: LocalHosts,
+        local_forward: LocalForward,
         views: ViewsRuntime,
         ecs: EcsSettings,
         metrics: Arc<Metrics>,
@@ -133,6 +136,7 @@ impl Resolver {
             cache,
             access: ArcSwap::from_pointee(access),
             hosts: ArcSwap::from_pointee(hosts),
+            local_forward: ArcSwap::from_pointee(local_forward),
             views: ArcSwap::from_pointee(views),
             ecs: ArcSwap::from_pointee(ecs),
             metrics,
@@ -159,6 +163,7 @@ impl Resolver {
         router: Router,
         access: AccessControl,
         hosts: LocalHosts,
+        local_forward: LocalForward,
         views: ViewsRuntime,
     ) {
         self.pool.store(Arc::new(pool));
@@ -168,6 +173,7 @@ impl Resolver {
         self.router.store(Arc::new(router));
         self.access.store(Arc::new(access));
         self.hosts.store(Arc::new(hosts));
+        self.local_forward.store(Arc::new(local_forward));
         self.views.store(Arc::new(views));
     }
 
@@ -360,6 +366,10 @@ impl Resolver {
             return None;
         }
         let parsed = parse_fast_query(raw, peer, trust_ecs_client)?;
+        // 本地域名（.lan/DHCP/私有 PTR）交给本地 dnsmasq，不进入快路径缓存。
+        if self.local_forward.load().matches_name(&parsed.name) {
+            return None;
+        }
         let has_edns = parsed.has_edns;
         let effective_src = parsed.effective_src;
         let reply_meta = parsed.reply_meta();
@@ -490,6 +500,35 @@ impl Resolver {
                 true,
                 local_trace("hosts", "local_hosts", started.elapsed()),
             );
+        }
+
+        // 0.5 本地域名条件转发（.lan / home.arpa / 私有 PTR → 本机 dnsmasq）：
+        // 不进入 DNS 缓存，避免本地记录或上游答案混淆；公网域名仍走正常缓存/上游快路径。
+        let local_forward = self.local_forward.load_full();
+        if local_forward.matches_name(query.name()) {
+            let local_started = Instant::now();
+            self.metrics.inc_cache_misses();
+            let result = local_forward.query(request).await;
+            self.metrics.observe_cache_miss_latency(started.elapsed());
+            let mut trace = QueryTrace {
+                rule: Some("local_forward".to_string()),
+                group: Some("local".to_string()),
+                upstream: Some(local_forward.address().to_string()),
+                selection: Some("local_forward".to_string()),
+                upstream_ms: Some(elapsed_ms(local_started.elapsed())),
+                total_ms: Some(elapsed_ms(started.elapsed())),
+                ..Default::default()
+            };
+            return match result {
+                Ok(mut response) => {
+                    finalize_response(&mut response, request);
+                    (Ok(response), false, trace)
+                }
+                Err(err) => {
+                    trace.selection = Some("local_forward_error".to_string());
+                    (Err(err), false, trace)
+                }
+            };
         }
 
         // 缓存键快速路径：无 View、无隧道，且全局 ECS 关闭或所有分组都实际发送 ECS 时，

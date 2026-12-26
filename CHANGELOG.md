@@ -1,5 +1,22 @@
 # NSGoGoGo Home 更新日志
 
+## 0.2.5 - 2026-12-26
+
+- **上游新增明文 UDP / TCP DNS**：`protocol` 支持 `udp`、`tcp`，国内上游可填写运营商或公共 DNS（如 `223.5.5.5:53`、`223.5.5.5` 默认 53），省去 TLS 握手，适合国内域名直连最快路径。
+  - UDP 上游单次超时内收发；收到 TC 截断响应时自动改用 TCP 重试；TCP 使用 2 字节长度前缀。
+  - 配置校验：`host` 必须是 `IP:port`（或 IP 自动补 53），拒绝未指定/组播地址；明文上游不需要 bootstrap。
+  - Web 面板上游弹窗新增 UDP / TCP 项和预设（AliDNS/DNSPod UDP），选择明文协议时自动隐藏 bootstrap 与代理输入；「测试连接」/保存/热重载均支持。
+- **每个上游独立代理（DoH）**：`UpstreamConfig` / `HomeUpstream` 新增可选 `proxy`（面板字段「代理（可选）」），支持 `socks5h://`、`socks5://`、`http://`、`https://`（必须写端口）。配置后该上游只走指定代理，关闭自动系统代理，不会回退直连；代理目前仅支持 DoH，其它协议填写会返回 `invalid_proxy`。面板卡片显示代理标识。
+- **本地域名条件转发 `[local_forward]`**：新增配置段（默认关闭）：`enabled`、`address`（默认 `127.0.0.1:53`）、`timeout_ms`（默认 1500）、`zones`（默认 `.lan`、`home.arpa`、`local`、私网 IPv4/ULA 反向 PTR）。命中后缀的查询直接转发给本机 dnsmasq，不写入缓存，公网域名路径不变；快路径只增加一次无分配的 `Name::zone_of` 判断；UDP 截断同样自动回退 TCP。
+- **OpenWrt 方法二（Home 直接监听 LAN:53，配合 Passwall / Clash Meta）**：`openwrt/nsgogogo-home-setup` 新增 `apply-direct` / `revert-direct`（`apply` 在已启用直连模式时自动沿用，`revert` 自动恢复）。脚本会：
+  - 将 `[home] listen` 改为路由器局域网 IP、`dns_port = 53`，并写入 `[local_forward]` 指向 `127.0.0.1:53`；
+  - 让 dnsmasq 只监听 `127.0.0.1:53`（保留 DHCP）、上游设为 `<LAN_IP>#53`，并加 `local=/lan/` 等防止本地域名回环；
+  - 安装两条 `priority -2` 的 nftables 规则（LAN `dport 53` redirect to :53；本机 `oif lo dport 53` redirect to :53），抢在 Passwall 的 DNS 重定向/本机输出劫持之前，并写入 fw4 include 保证防火墙重载后仍生效；
+  - README 增补方法二架构、脚本用法与 Passwall 配合要点（关闭 DNS 重定向、开启本机代理、TCP/UDP 走代理等）。
+  - 注：脚本语法、生成的 nft 规则（`nft -c -f`）、配置 TOML（`--check`）与 `local_forward` 转发逻辑已在本机验证；真实 OpenWrt + Passwall 路由器上的实机联调仍需在路由器上确认。
+- **所有平台网页面板默认端口统一为 3000**：Linux、OpenWrt、Windows 默认均为 `:3000`（Windows 启动器保留占用时从 3000 向后顺延的机制）；同步更新 `config/home.toml.example`、`openwrt/config.toml`、Rust 默认值、`scripts/install.sh`、在线安装/OpenWrt 安装脚本与文档。Linux 安装脚本与 OpenWrt `nsgogogo-home-setup` 在升级时会把仍为旧默认值 `8080` 的现有配置自动迁移为 `3000`（如仍需 8080 可手动改回并重启）。
+- **验证**：`cargo test --locked` **114 passed**（新增 UDP/TCP 上游查询与 TC 回退、DoH 代理拒绝非 DoH/接受合法代理、本地转发后缀匹配与 UDP/TCP 回退、UDP/TCP 规范化与代理校验等单测）；`cargo clippy --locked --all-targets -- -D warnings` 通过（修复 `local_forward` 的 `unwrap_or_default` 警告）；真实进程 + mock 端到端：国内 `www.baidu.com` 经 UDP 上游、国外 `example.net` 经 TCP 上游、`nas.lan` 两次均走本地转发且不缓存、`host.evil-lan` 不误匹配、DoH 经 `socks5h://127.0.0.1:11080` 代理返回真实应答（SOCKS 日志 `CONNECT dns.alidns.com:443`）、代理不可达时返回 SERVFAIL 且无直连回退；面板 API 实测 UDP/TCP 测试连接、保存新上游、代理错误码 `invalid_proxy`、DoH 代理测试连接成功；旧配置 `panel_port = 8080` 迁移与默认 `3000` 生成已测试。
+
 ## 0.2.4 - 2026-12-26
 
 - **并发上游响应语义选择（借鉴 OxiDNS forward 思路）**：在 `[performance]` 新增 `upstream_selection`（`fastest` / `balanced` / `prefer_positive` / `consensus`，默认 `balanced`）、`upstream_selection_wait_ms`（默认 200ms，范围 0–3000）与 `upstream_consensus_votes`（默认 2，范围 1–4）。

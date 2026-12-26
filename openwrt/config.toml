@@ -3,7 +3,10 @@
 # OpenWrt 集成方式：
 #   dnsmasq 继续监听局域网 53 并负责 DHCP / 本地域名；
 #   dnsmasq 把所有上游查询转发到本程序 127.0.0.1:5335（由 nsgogogo-home-setup apply 自动配置）；
-#   本程序按国内/国外域名分流后通过 DoH/DoH3/DoT/DoQ 加密转发。
+#   本程序按国内/国外域名分流后通过 DoH/DoH3/DoT/DoQ 加密上游或 UDP/TCP 明文上游转发。
+# 方法二：执行 `nsgogogo-home-setup apply-direct` 后，本程序直接监听局域网 IP:53，
+#   [local_forward] 把 .lan/home.arpa/私有 PTR 条件转发回本机 dnsmasq 127.0.0.1:53；
+#   dnsmasq 只负责 DHCP 与本地域名，并通过 nft 优先收回链抢在 Passwall 前接收 LAN DNS 查询。
 # dnsmasq 通过 add-subnet=32,128 附带客户端 ECS；本程序仅在回环来源 + trust_ecs_client=true 时
 # 用 ECS 还原真实客户端 IP（用于 ACL、限速、缓存分区与查询日志），不会把客户端 ECS 原样泄露给上游。
 
@@ -14,7 +17,7 @@ udp_workers = 0
 listen = "127.0.0.1"
 dns_port = 5335
 panel_listen = "0.0.0.0"
-panel_port = 8080
+panel_port = 3000
 # 数据目录位于持久 overlay（/etc 下），保存管理员账号与面板设置；缓存不落盘、日志仅在内存。
 data_dir = "/etc/nsgogogo-home/data"
 language = "zh-CN"
@@ -58,6 +61,22 @@ fallback = true
 domestic = []
 foreign = []
 
+[local_forward]
+# 默认关闭；方法二（nsgogogo-home-setup apply-direct）会自动改为 enabled = true，
+# 并把 .lan / home.arpa / 私有反向 PTR 条件转发给本机 dnsmasq（127.0.0.1:53）。
+enabled = false
+address = "127.0.0.1:53"
+timeout_ms = 1500
+zones = [
+    "lan", "home.arpa", "local",
+    "10.in-addr.arpa", "168.192.in-addr.arpa",
+    "16.172.in-addr.arpa", "17.172.in-addr.arpa", "18.172.in-addr.arpa", "19.172.in-addr.arpa",
+    "20.172.in-addr.arpa", "21.172.in-addr.arpa", "22.172.in-addr.arpa", "23.172.in-addr.arpa",
+    "24.172.in-addr.arpa", "25.172.in-addr.arpa", "26.172.in-addr.arpa", "27.172.in-addr.arpa",
+    "28.172.in-addr.arpa", "29.172.in-addr.arpa", "30.172.in-addr.arpa", "31.172.in-addr.arpa",
+    "d.f.ip6.arpa",
+]
+
 [query_log]
 enabled = true
 max_entries = 1000
@@ -87,6 +106,9 @@ interval_hours = 24
 restart = true
 
 [[upstreams]]
+# 默认使用 DoH；也可改成 protocol = "udp" / "tcp" + host = "223.5.5.5:53"（国内明文上游）。
+# 每个 DoH 上游支持单独代理（仅 DoH 支持；代理失败不会回退直连）：
+# proxy = "socks5h://127.0.0.1:1070"
 name = "alidns"
 protocol = "doh"
 url = "https://dns.alidns.com/dns-query"

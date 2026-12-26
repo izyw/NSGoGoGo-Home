@@ -100,6 +100,10 @@ enum Transport {
         quic: QuicTransport,
         pool: TokioMutex<Option<quinn::Connection>>,
     },
+    /// 明文 UDP DNS（国内运营商/公共 DNS 直连，最快路径；TC 时自动回退 TCP）。
+    Udp { addr: SocketAddr },
+    /// 明文 TCP DNS（DNS over TCP 直连）。
+    Tcp { addr: SocketAddr },
     #[cfg(test)]
     Mock {
         delay: Duration,
@@ -563,10 +567,41 @@ impl Upstream {
     }
 
     pub fn with_performance(cfg: &UpstreamConfig, performance: &PerformanceConfig) -> Result<Self> {
-        let bootstrap_text = cfg.bootstrap.trim().to_string();
-        let bootstrap: SocketAddr = bootstrap_text
-            .parse()
-            .with_context(|| format!("上游 {} bootstrap 不合法", cfg.name))?;
+        if cfg.protocol != "doh"
+            && cfg
+                .proxy
+                .as_deref()
+                .is_some_and(|proxy| !proxy.trim().is_empty())
+        {
+            bail!("上游 {} 的代理目前仅支持 DoH 协议", cfg.name);
+        }
+        let plain_target = if matches!(cfg.protocol.as_str(), "udp" | "tcp") {
+            let host = cfg
+                .host
+                .as_deref()
+                .filter(|h| !h.trim().is_empty())
+                .unwrap_or(&cfg.bootstrap);
+            let addr: SocketAddr = host
+                .trim()
+                .parse()
+                .with_context(|| format!("明文上游 {} 的地址必须是 IP:端口", cfg.name))?;
+            if addr.port() == 0 {
+                bail!("明文上游 {} 端口不能为 0", cfg.name);
+            }
+            Some(addr)
+        } else {
+            None
+        };
+        let bootstrap_text = match plain_target {
+            Some(addr) => addr.to_string(),
+            None => cfg.bootstrap.trim().to_string(),
+        };
+        let bootstrap: SocketAddr = match plain_target {
+            Some(addr) => addr,
+            None => bootstrap_text
+                .parse()
+                .with_context(|| format!("上游 {} bootstrap 不合法", cfg.name))?,
+        };
         let timeout = Duration::from_millis(cfg.timeout_ms.max(200));
         let keepalive = Duration::from_secs(performance.upstream_keepalive_secs.max(5));
         let transport = match cfg.protocol.as_str() {
@@ -581,7 +616,7 @@ impl Upstream {
                     .host_str()
                     .ok_or_else(|| anyhow!("上游 {} 的 url 缺少 host", cfg.name))?
                     .to_string();
-                let client = reqwest::Client::builder()
+                let mut builder = reqwest::Client::builder()
                     .https_only(true)
                     .timeout(timeout)
                     .connect_timeout(timeout.min(Duration::from_secs(3)))
@@ -593,7 +628,19 @@ impl Upstream {
                     .http2_adaptive_window(true)
                     .http2_keep_alive_interval(keepalive)
                     .http2_keep_alive_timeout(Duration::from_secs(10))
-                    .http2_keep_alive_while_idle(true)
+                    .http2_keep_alive_while_idle(true);
+                if let Some(proxy) = cfg
+                    .proxy
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|p| !p.is_empty())
+                {
+                    let proxy_url = reqwest::Proxy::all(proxy)
+                        .with_context(|| format!("上游 {} 代理地址无效", cfg.name))?;
+                    // 显式代理时关闭自动系统代理，确保只走用户指定的代理，不会回退直连/系统代理。
+                    builder = builder.no_proxy().proxy(proxy_url);
+                }
+                let client = builder
                     .build()
                     .with_context(|| format!("创建 DoH 客户端失败: {}", cfg.name))?;
                 Transport::Doh { client, url }
@@ -652,7 +699,13 @@ impl Upstream {
                     pool: TokioMutex::new(None),
                 }
             }
-            other => bail!("不支持的协议 {other}（支持 doh/doh3/dot/doq）"),
+            "udp" => Transport::Udp {
+                addr: plain_target.expect("plain target"),
+            },
+            "tcp" => Transport::Tcp {
+                addr: plain_target.expect("plain target"),
+            },
+            other => bail!("不支持的协议 {other}（支持 doh/doh3/dot/doq/udp/tcp）"),
         };
         Ok(Self {
             name: cfg.name.clone(),
@@ -931,6 +984,14 @@ impl Upstream {
                     .await
                     .with_context(|| format!("上游 {} DoQ 查询失败", self.name))?
             }
+            Transport::Udp { addr } => self
+                .query_udp(*addr, &query)
+                .await
+                .with_context(|| format!("上游 {} UDP 查询失败", self.name))?,
+            Transport::Tcp { addr } => self
+                .query_tcp(*addr, &query)
+                .await
+                .with_context(|| format!("上游 {} TCP 查询失败", self.name))?,
             #[cfg(test)]
             Transport::Mock {
                 delay,
@@ -1123,6 +1184,74 @@ impl Upstream {
             }
         }
         bail!("DoH3 查询失败")
+    }
+
+    /// 明文 UDP 上游：单次超时内完成发送/接收；收到 TC 截断响应时自动改用 TCP 重试。
+    async fn query_udp(&self, addr: SocketAddr, query: &Message) -> Result<Message> {
+        let bytes = query.to_vec().context("编码 UDP DNS 查询失败")?;
+        let bind_addr = if addr.is_ipv4() {
+            "0.0.0.0:0"
+        } else {
+            "[::]:0"
+        };
+        let exchange = async {
+            let socket = tokio::net::UdpSocket::bind(bind_addr)
+                .await
+                .context("创建 UDP socket 失败")?;
+            socket.connect(addr).await.context("连接 UDP DNS 上游失败")?;
+            socket.send(&bytes).await.context("发送 UDP DNS 查询失败")?;
+            let mut buf = vec![0u8; 4096];
+            let n = socket
+                .recv(&mut buf)
+                .await
+                .context("接收 UDP DNS 响应失败")?;
+            buf.truncate(n);
+            let response = Message::from_vec(&buf).context("解析 UDP DNS 响应失败")?;
+            if response.metadata.truncation {
+                return self.query_tcp(addr, query).await;
+            }
+            Ok(response)
+        };
+        tokio::time::timeout(self.timeout, exchange)
+            .await
+            .map_err(|_| anyhow!("UDP DNS 查询超时"))?
+    }
+
+    /// 明文 TCP 上游：2 字节长度前缀 + DNS 报文。
+    async fn query_tcp(&self, addr: SocketAddr, query: &Message) -> Result<Message> {
+        let bytes = query.to_vec().context("编码 TCP DNS 查询失败")?;
+        let len = u16::try_from(bytes.len()).context("TCP DNS 查询报文过长")?;
+        tokio::time::timeout(self.timeout, async {
+            let mut stream = TcpStream::connect(addr)
+                .await
+                .context("连接 TCP DNS 上游失败")?;
+            stream.set_nodelay(true).ok();
+            stream
+                .write_all(&len.to_be_bytes())
+                .await
+                .context("发送 TCP DNS 长度失败")?;
+            stream
+                .write_all(&bytes)
+                .await
+                .context("发送 TCP DNS 查询失败")?;
+            let mut len_buf = [0u8; 2];
+            stream
+                .read_exact(&mut len_buf)
+                .await
+                .context("读取 TCP DNS 响应长度失败")?;
+            let resp_len = usize::from(u16::from_be_bytes(len_buf));
+            if resp_len < 12 {
+                bail!("TCP DNS 响应过短");
+            }
+            let mut buf = vec![0u8; resp_len];
+            stream
+                .read_exact(&mut buf)
+                .await
+                .context("读取 TCP DNS 响应失败")?;
+            Message::from_vec(&buf).context("解析 TCP DNS 响应失败")
+        })
+        .await
+        .map_err(|_| anyhow!("TCP DNS 查询超时"))?
     }
 
     async fn query_doq(
@@ -1347,6 +1476,7 @@ mod tests {
             bootstrap: "127.0.0.1:443".into(),
             ecs: true,
             timeout_ms: 1000,
+            proxy: None,
         };
         let up = Upstream::new(&cfg).unwrap();
         for _ in 0..2 {
@@ -1373,6 +1503,7 @@ mod tests {
             bootstrap: "127.0.0.1:443".into(),
             ecs: true,
             timeout_ms: 1000,
+            proxy: None,
         };
         let fast = Upstream::new(&cfg).unwrap();
         let slow = Upstream::new(&cfg).unwrap();
@@ -1426,6 +1557,7 @@ mod tests {
             bootstrap: "127.0.0.1:443".into(),
             ecs: true,
             timeout_ms: 1000,
+            proxy: None,
         };
         let up = Upstream::new(&cfg).unwrap();
         let mut msg = Message::new(7, MessageType::Query, OpCode::Query);
@@ -1717,6 +1849,123 @@ mod tests {
             .await;
         assert_eq!(res.unwrap().metadata.response_code, ResponseCode::NXDomain);
         assert_eq!(dec.selection, "consensus:negative_fallback");
+    }
+
+    fn plain_upstream(protocol: &str, addr: SocketAddr) -> UpstreamConfig {
+        UpstreamConfig {
+            name: format!("plain-{protocol}"),
+            protocol: protocol.to_string(),
+            url: None,
+            host: Some(addr.to_string()),
+            bootstrap: String::new(),
+            ecs: false,
+            timeout_ms: 1500,
+            proxy: None,
+        }
+    }
+
+    fn plain_answer(q: &Message, truncated: bool) -> Message {
+        let mut r = q.clone();
+        r.metadata.message_type = MessageType::Response;
+        r.metadata.truncation = truncated;
+        if !truncated {
+            let qq = q.queries.first().unwrap();
+            r.add_answer(Record::from_rdata(
+                qq.name().clone(),
+                60,
+                RData::A(A::new(192, 0, 2, 7)),
+            ));
+        }
+        r
+    }
+
+    #[tokio::test]
+    async fn plain_udp_and_tcp_upstreams_query_and_tc_falls_back_to_tcp() {
+        let src: IpAddr = "127.0.0.1".parse().unwrap();
+        let ecs = EcsSettings::from_config(&crate::config::EcsConfig::default()).unwrap();
+        let q = query_a();
+
+        // TCP 上游直连
+        let tcp_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let tcp_addr = tcp_listener.local_addr().unwrap();
+        let tcp_task = tokio::spawn(async move {
+            let (mut stream, _) = tcp_listener.accept().await.unwrap();
+            let mut len_buf = [0u8; 2];
+            tokio::io::AsyncReadExt::read_exact(&mut stream, &mut len_buf)
+                .await
+                .unwrap();
+            let n = usize::from(u16::from_be_bytes(len_buf));
+            let mut buf = vec![0u8; n];
+            tokio::io::AsyncReadExt::read_exact(&mut stream, &mut buf)
+                .await
+                .unwrap();
+            let query = Message::from_vec(&buf).unwrap();
+            let bytes = plain_answer(&query, false).to_vec().unwrap();
+            tokio::io::AsyncWriteExt::write_all(&mut stream, &(bytes.len() as u16).to_be_bytes())
+                .await
+                .unwrap();
+            tokio::io::AsyncWriteExt::write_all(&mut stream, &bytes)
+                .await
+                .unwrap();
+        });
+        let up_tcp = Upstream::new(&plain_upstream("tcp", tcp_addr)).unwrap();
+        let resp = up_tcp.query(&q, src, &ecs).await.unwrap();
+        assert_eq!(resp.answers.len(), 1);
+        tcp_task.await.unwrap();
+
+        // UDP 与 TCP 同端口：UDP 回 TC，验证自动切换 TCP 重试。
+        let udp = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let addr = udp.local_addr().unwrap();
+        let tcp_listener = tokio::net::TcpListener::bind(addr).await.unwrap();
+        let tcp_used = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let tcp_used_bg = tcp_used.clone();
+        let udp_task = tokio::spawn(async move {
+            let mut buf = vec![0u8; 2048];
+            let (n, peer) = udp.recv_from(&mut buf).await.unwrap();
+            let query = Message::from_vec(&buf[..n]).unwrap();
+            let bytes = plain_answer(&query, true).to_vec().unwrap();
+            udp.send_to(&bytes, peer).await.unwrap();
+        });
+        let tcp_task = tokio::spawn(async move {
+            let (mut stream, _) = tcp_listener.accept().await.unwrap();
+            tcp_used_bg.store(true, std::sync::atomic::Ordering::SeqCst);
+            let mut len_buf = [0u8; 2];
+            tokio::io::AsyncReadExt::read_exact(&mut stream, &mut len_buf)
+                .await
+                .unwrap();
+            let n = usize::from(u16::from_be_bytes(len_buf));
+            let mut buf = vec![0u8; n];
+            tokio::io::AsyncReadExt::read_exact(&mut stream, &mut buf)
+                .await
+                .unwrap();
+            let query = Message::from_vec(&buf).unwrap();
+            let bytes = plain_answer(&query, false).to_vec().unwrap();
+            tokio::io::AsyncWriteExt::write_all(&mut stream, &(bytes.len() as u16).to_be_bytes())
+                .await
+                .unwrap();
+            tokio::io::AsyncWriteExt::write_all(&mut stream, &bytes)
+                .await
+                .unwrap();
+        });
+        let up_udp = Upstream::new(&plain_upstream("udp", addr)).unwrap();
+        let resp = up_udp.query(&q, src, &ecs).await.unwrap();
+        assert_eq!(resp.answers.len(), 1);
+        assert!(tcp_used.load(std::sync::atomic::Ordering::SeqCst));
+        udp_task.await.unwrap();
+        tcp_task.await.unwrap();
+    }
+
+    #[test]
+    fn proxy_is_rejected_for_non_doh_upstream() {
+        let mut cfg = plain_upstream("udp", "127.0.0.1:53".parse().unwrap());
+        cfg.proxy = Some("socks5h://127.0.0.1:1070".into());
+        assert!(Upstream::new(&cfg).is_err());
+        let mut cfg = plain_upstream("doh", "127.0.0.1:443".parse().unwrap());
+        cfg.url = Some("https://example.com/dns-query".into());
+        cfg.host = None;
+        cfg.bootstrap = "1.1.1.1:443".into();
+        cfg.proxy = Some("socks5h://127.0.0.1:1070".into());
+        assert!(Upstream::new(&cfg).is_ok());
     }
 
 }

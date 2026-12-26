@@ -11,7 +11,7 @@ listen = "0.0.0.0"
 dns_port = 53
 # 可视化管理面板（HTTP，账号密码登录；首次启动自动创建默认账号 admin/admin）
 panel_listen = "0.0.0.0"
-panel_port = 8080
+panel_port = 3000
 # 数据目录：管理员账号 admin.json、面板设置 home-settings.json、缓存快照、更新包
 data_dir = "/var/lib/nsgogogo-home"
 # 默认界面语言：zh-CN 或 en（登录页/面板均支持中英文切换）
@@ -74,6 +74,38 @@ fallback = true
 domestic = []
 foreign = []
 
+[local_forward]
+# 默认关闭。适用于“本程序直接监听局域网 53，本机 dnsmasq 只负责 DHCP 与本地域名”的部署：
+# 命中 zones 后缀的查询转发到 address（本机 dnsmasq），其余公网域名仍走国内/国外上游。
+# 不写入 DNS 缓存；缓存命中快路径只多做一次轻量后缀判断。
+enabled = false
+address = "127.0.0.1:53"
+timeout_ms = 1500
+zones = [
+    "lan",
+    "home.arpa",
+    "local",
+    "10.in-addr.arpa",
+    "168.192.in-addr.arpa",
+    "16.172.in-addr.arpa",
+    "17.172.in-addr.arpa",
+    "18.172.in-addr.arpa",
+    "19.172.in-addr.arpa",
+    "20.172.in-addr.arpa",
+    "21.172.in-addr.arpa",
+    "22.172.in-addr.arpa",
+    "23.172.in-addr.arpa",
+    "24.172.in-addr.arpa",
+    "25.172.in-addr.arpa",
+    "26.172.in-addr.arpa",
+    "27.172.in-addr.arpa",
+    "28.172.in-addr.arpa",
+    "29.172.in-addr.arpa",
+    "30.172.in-addr.arpa",
+    "31.172.in-addr.arpa",
+    "d.f.ip6.arpa",
+]
+
 [query_log]
 # 面板“查询日志/统计”使用：仅保存在内存环形缓冲（最多 2000 条），不写磁盘。
 enabled = true
@@ -128,6 +160,21 @@ bootstrap = "223.5.5.5:443"
 ecs = true
 timeout_ms = 2500
 
+# 国内明文上游示例（运营商/公共 DNS 直连，延迟最低；不需要 bootstrap）：
+# [[upstreams]]
+# name = "isp_udp"
+# protocol = "udp"
+# host = "223.5.5.5:53"
+# ecs = false
+# timeout_ms = 1500
+#
+# [[upstreams]]
+# name = "isp_tcp"
+# protocol = "tcp"
+# host = "223.5.5.5:53"
+# ecs = false
+# timeout_ms = 1500
+
 [[upstreams]]
 name = "dnspod"
 protocol = "doh"
@@ -143,6 +190,8 @@ url = "https://cloudflare-dns.com/dns-query"
 bootstrap = "1.1.1.1:443"
 ecs = true
 timeout_ms = 2500
+# 每个 DoH 上游可单独设置代理（仅 DoH 支持；socks5h 由代理解析域名，socks5/http 也可）：
+# proxy = "socks5h://127.0.0.1:1070"
 
 [[upstreams]]
 name = "google"

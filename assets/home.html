@@ -1024,17 +1024,19 @@ const I18N = {
     query_no_log:"查询日志未启用：请在 config.toml 的 [query_log] 中设置 enabled = true 并重启服务。",
     query_answers:"应答记录", query_no_answers:"无应答记录", query_error:"错误", query_truncated:"应答过多，仅显示前 {n} 条", query_domain:"域名", query_source:"来源", query_latency:"耗时",
     query_trace:"决策追踪", trace_rule:"规则", trace_group:"分组", trace_upstream:"上游", trace_selection:"选择", trace_hedge:"Hedge", trace_fallback:"Fallback", trace_cache_ms:"缓存耗时", trace_upstream_ms:"上游耗时", trace_total_ms:"总耗时",
-    up_intro:"国内域名（内置 10 万+ 后缀表）走「国内上游」，其余域名走「国外上游」；每组可添加多个 DoH / DoH3 / DoT / DoQ 上游，按健康度与延迟自动择优。",
+    up_intro:"国内域名（内置 10 万+ 后缀表）走「国内上游」，其余域名走「国外上游」；每组可添加多个 DoH / DoH3 / DoT / DoQ / UDP / TCP 上游，按健康度与延迟自动择优。",
     reset_defaults:"恢复默认预设", add_upstream:"添加上游", up_domestic:"国内上游", up_domestic_sub:"匹配国内域名后缀时使用", up_foreign:"国外上游", up_foreign_sub:"其余域名（默认路由）使用",
     up_hotreload:"保存后约 3 秒内自动热重载，无需重启服务；每个分组至少保留一个上游。",
     up_edit:"编辑", up_delete:"删除", up_test:"测试", up_ecs:"ECS", up_bootstrap:"引导", up_waiting:"等待首次解析", up_healthy:"健康", up_degraded:"降级", up_broken:"熔断中",
     up_stats:"成功 {ok} · 失败 {fail} · 延迟 {ms}", up_health:"健康度 {p}", up_throttled:"失败降权中", up_no_stats:"暂无运行统计",
     up_modal_add:"添加上游", up_modal_edit:"编辑上游", up_group:"分组", up_group_domestic:"国内上游", up_group_foreign:"国外上游",
-    up_protocol:"协议", up_address:"上游地址", up_address_ph_doh:"https://dns.alidns.com/dns-query 或 dns.alidns.com", up_address_ph_dot:"例如 dns.alidns.com", up_address_help_doh:"支持完整 https:// URL，也可只填主机名（自动补全 https:// 与 /dns-query）。", up_address_help_dot:"填主机名即可，真实连接地址由引导 IP 决定；默认端口 853。",
+    up_protocol:"协议", up_address:"上游地址", up_address_ph_doh:"https://dns.alidns.com/dns-query 或 dns.alidns.com", up_address_ph_dot:"例如 dns.alidns.com", up_address_ph_plain:"例如 223.5.5.5:53 或 223.5.5.5", up_address_help_doh:"支持完整 https:// URL，也可只填主机名（自动补全 https:// 与 /dns-query）。", up_address_help_dot:"填主机名即可，真实连接地址由引导 IP 决定；默认端口 853。", up_address_help_plain:"填 IP 或 IP:端口（默认 53）；明文 DNS 直连，适合国内运营商/公共 DNS 获得最低延迟。",
     up_bootstrap:"引导 IP（bootstrap）", up_bootstrap_ph:"例如 223.5.5.5:443；留空自动解析", up_bootstrap_help:"固定上游 IP，避免依赖系统 DNS；留空自动选择可用节点，连不通时测试/保存会自动修正。",
+    up_proxy:"代理（可选）", up_proxy_ph:"socks5h://127.0.0.1:1070 或 http://127.0.0.1:1080", up_proxy_help:"每个上游可单独设置代理（目前仅 DoH 支持）；留空直连，代理失败不会回退直连。UDP/TCP 明文上游为直连。",
+    up_proxy_badge:"代理",
     up_ecs_label:"向上游发送 ECS（客户端子网）", up_presets:"常用预设", up_test_btn:"测试连接", up_save:"保存并生效", up_saving:"保存中…", up_testing:"测试中…",
-    up_foreign_proxy_hint:"国外 DoH 会自动使用 Windows 系统代理（如 Clash / v2rayN 开启系统代理即可）；若无法直连，请先在代理软件中开启系统代理。",
-    up_foreign_raw_hint:"DoT/DoQ 走直连，不使用系统代理；受限网络建议改用 DoH。",
+    up_foreign_proxy_hint:"国外 DoH 可在上方填写本上游专用代理（推荐，如 socks5h://127.0.0.1:1070）；留空在 Windows 上自动使用系统代理，Linux/OpenWrt 上直连。",
+    up_foreign_raw_hint:"DoT/DoQ 暂不支持单独代理，走直连；受限网络建议改用可填写代理的 DoH。",
     up_delete_title:"删除上游", up_delete_body:"确定要删除上游 {addr} 吗？删除后会立即触发热重载。", up_reset_title:"恢复默认上游", up_reset_body:"将把国内、国外上游列表恢复为内置默认预设（阿里/DNSPod 与 Cloudflare/Google），当前自定义上游会被覆盖。",
     cancel:"取消", confirm:"确认", close:"关闭",
     toast_saved:"已保存，正在热重载", toast_deleted:"已删除，正在热重载", toast_reset:"已恢复默认上游", toast_copied:"已复制",
@@ -1060,13 +1062,13 @@ const I18N = {
     err_unauthorized:"登录已过期，请重新登录", err_invalid_credentials:"用户名或密码错误", err_too_many_attempts:"尝试次数过多，请稍后再试",
     err_current_password_invalid:"当前密码不正确", err_invalid_new_password:"新密码不符合要求（至少 6 位）", err_same_password:"新密码不能与当前密码相同",
     err_last_in_group:"每个分组至少需要保留一个上游", err_invalid_address:"上游地址格式无效（DoH 必须为 https://）", err_invalid_bootstrap:"引导 IP 无效，请填写 IP 或 IP:端口",
-    err_invalid_group:"分组无效", err_invalid_protocol:"协议无效（支持 doh/doh3/dot/doq）", err_invalid_url:"更新清单地址无效", err_duplicate:"名称重复",
+    err_invalid_group:"分组无效", err_invalid_protocol:"协议无效（支持 doh/doh3/dot/doq/udp/tcp）", err_invalid_proxy:"代理地址无效（仅 DoH 支持；格式如 socks5h://127.0.0.1:1070）", err_invalid_url:"更新清单地址无效", err_duplicate:"名称重复",
     err_not_found:"未找到目标", err_update_check_failed:"检查更新失败", err_update_apply_failed:"安装更新失败", err_settings_invalid:"设置文件无效", err_save_failed:"保存设置失败", err_bad_json:"请求格式错误", err_bad_request:"请求无效", err_forbidden:"请求被拒绝",
     err_unknown:"操作失败，请重试", loading:"加载中…",
     unit_ms:"ms", unit_qps:"次/秒",
     days:"天", hours:"小时", minutes:"分", seconds:"秒",
     footer_basis:"统计基于最近 {n} 条内存查询记录与累计指标；查询日志不落盘。", uptime_prefix:"已运行 {d}",
-    protocol_doh:"DoH", protocol_doh3:"DoH3", protocol_dot:"DoT", protocol_doq:"DoQ",
+    protocol_doh:"DoH", protocol_doh3:"DoH3", protocol_dot:"DoT", protocol_doq:"DoQ", protocol_udp:"UDP", protocol_tcp:"TCP",
     group_domestic:"国内", group_foreign:"国外", preset_group_domestic:"国内预设", preset_group_foreign:"国外预设",
     unanswered:"—"
   },
@@ -1131,17 +1133,19 @@ const I18N = {
     query_no_log:"Query log is disabled: set enabled = true under [query_log] in config.toml and restart.",
     query_answers:"Answers", query_no_answers:"No answer records", query_error:"Error", query_truncated:"Too many answers; only first {n} shown", query_domain:"Domain", query_source:"Source", query_latency:"Latency",
     query_trace:"Decision trace", trace_rule:"Rule", trace_group:"Group", trace_upstream:"Upstream", trace_selection:"Selection", trace_hedge:"Hedge", trace_fallback:"Fallback", trace_cache_ms:"Cache", trace_upstream_ms:"Upstream", trace_total_ms:"Total",
-    up_intro:"Domestic domains (built-in 100k+ suffix list) use \"Domestic upstreams\"; everything else uses \"Foreign upstreams\". Add multiple DoH / DoH3 / DoT / DoQ servers per group; the fastest healthy one wins.",
+    up_intro:"Domestic domains (built-in 100k+ suffix list) use \"Domestic upstreams\"; everything else uses \"Foreign upstreams\". Add multiple DoH / DoH3 / DoT / DoQ / UDP / TCP servers per group; the fastest healthy one wins.",
     reset_defaults:"Restore defaults", add_upstream:"Add upstream", up_domestic:"Domestic upstreams", up_domestic_sub:"Used for China domain suffixes", up_foreign:"Foreign upstreams", up_foreign_sub:"Used for all other domains (default route)",
     up_hotreload:"Changes apply automatically within ~3 seconds without restarting; keep at least one upstream per group.",
     up_edit:"Edit", up_delete:"Delete", up_test:"Test", up_ecs:"ECS", up_bootstrap:"Bootstrap", up_waiting:"Waiting for first query", up_healthy:"Healthy", up_degraded:"Degraded", up_broken:"Circuit open",
     up_stats:"{ok} ok · {fail} fail · {ms} latency", up_health:"health {p}", up_throttled:"throttled after failures", up_no_stats:"No runtime stats yet",
     up_modal_add:"Add upstream", up_modal_edit:"Edit upstream", up_group:"Group", up_group_domestic:"Domestic upstream", up_group_foreign:"Foreign upstream",
-    up_protocol:"Protocol", up_address:"Upstream address", up_address_ph_doh:"https://dns.alidns.com/dns-query or dns.alidns.com", up_address_ph_dot:"e.g. dns.alidns.com", up_address_help_doh:"Accepts a full https:// URL or just a hostname (https:// and /dns-query are added automatically).", up_address_help_dot:"Enter the hostname only; the real endpoint comes from the bootstrap IP. Default port 853.",
+    up_protocol:"Protocol", up_address:"Upstream address", up_address_ph_doh:"https://dns.alidns.com/dns-query or dns.alidns.com", up_address_ph_dot:"e.g. dns.alidns.com", up_address_ph_plain:"e.g. 223.5.5.5:53 or 223.5.5.5", up_address_help_doh:"Accepts a full https:// URL or just a hostname (https:// and /dns-query are added automatically).", up_address_help_dot:"Enter the hostname only; the real endpoint comes from the bootstrap IP. Default port 853.", up_address_help_plain:"Enter IP or IP:port (default 53). Plaintext DNS direct — best latency for ISP or domestic public DNS.",
     up_bootstrap:"Bootstrap IP", up_bootstrap_ph:"e.g. 223.5.5.5:443; leave empty to resolve", up_bootstrap_help:"Pin the upstream IP to avoid relying on system DNS. If empty, the system resolver result is stored once.",
+    up_proxy:"Proxy (optional)", up_proxy_ph:"socks5h://127.0.0.1:1070 or http://127.0.0.1:1080", up_proxy_help:"Optional per-upstream proxy (supported for DoH only). Leave empty for direct; a failed proxy never falls back to direct. UDP/TCP plaintext upstreams connect directly.",
+    up_proxy_badge:"proxy",
     up_ecs_label:"Send ECS (client subnet) to upstream", up_presets:"Quick presets", up_test_btn:"Test connection", up_save:"Save & apply", up_saving:"Saving…", up_testing:"Testing…",
-    up_foreign_proxy_hint:"Foreign DoH uses the Windows system proxy automatically (enable System Proxy in Clash / v2rayN, etc.). If direct access is blocked, turn on the system proxy first.",
-    up_foreign_raw_hint:"DoT/DoQ connect directly and do not use the system proxy; use DoH on restricted networks.",
+    up_foreign_proxy_hint:"Foreign DoH can use a per-upstream proxy above (recommended, e.g. socks5h://127.0.0.1:1070); leave empty to use the Windows system proxy automatically, or direct on Linux/OpenWrt.",
+    up_foreign_raw_hint:"DoT/DoQ do not support a per-upstream proxy yet and connect directly; switch to DoH with a proxy on restricted networks.",
     up_delete_title:"Delete upstream", up_delete_body:"Delete upstream {addr}? It will trigger a hot reload immediately.", up_reset_title:"Restore default upstreams", up_reset_body:"Domestic and foreign lists will be reset to the built-in defaults (AliDNS/DNSPod and Cloudflare/Google). Custom upstreams will be overwritten.",
     cancel:"Cancel", confirm:"Confirm", close:"Close",
     toast_saved:"Saved — hot reloading", toast_deleted:"Deleted — hot reloading", toast_reset:"Default upstreams restored", toast_copied:"Copied",
@@ -1167,13 +1171,13 @@ const I18N = {
     err_unauthorized:"Session expired, please sign in again", err_invalid_credentials:"Incorrect username or password", err_too_many_attempts:"Too many attempts, try again later",
     err_current_password_invalid:"Current password is incorrect", err_invalid_new_password:"New password does not meet requirements (min 6 chars)", err_same_password:"New password must differ from current",
     err_last_in_group:"Each group must keep at least one upstream", err_invalid_address:"Invalid upstream address (DoH requires https://)", err_invalid_bootstrap:"Invalid bootstrap IP — use IP or IP:port",
-    err_invalid_group:"Invalid group", err_invalid_protocol:"Invalid protocol (doh/doh3/dot/doq)", err_invalid_url:"Invalid manifest URL", err_duplicate:"Duplicate name",
+    err_invalid_group:"Invalid group", err_invalid_protocol:"Invalid protocol (doh/doh3/dot/doq/udp/tcp)", err_invalid_proxy:"Invalid proxy (DoH only; e.g. socks5h://127.0.0.1:1070)", err_invalid_url:"Invalid manifest URL", err_duplicate:"Duplicate name",
     err_not_found:"Not found", err_update_check_failed:"Update check failed", err_update_apply_failed:"Update install failed", err_settings_invalid:"Settings file is invalid", err_save_failed:"Failed to save settings", err_bad_json:"Malformed request", err_bad_request:"Bad request", err_forbidden:"Request rejected",
     err_unknown:"Operation failed, please retry", loading:"Loading…",
     unit_ms:"ms", unit_qps:"qps",
     days:"d", hours:"h", minutes:"m", seconds:"s",
     footer_basis:"Stats are based on the latest {n} in-memory query records plus cumulative counters; logs are not persisted.", uptime_prefix:"Running for {d}",
-    protocol_doh:"DoH", protocol_doh3:"DoH3", protocol_dot:"DoT", protocol_doq:"DoQ",
+    protocol_doh:"DoH", protocol_doh3:"DoH3", protocol_dot:"DoT", protocol_doq:"DoQ", protocol_udp:"UDP", protocol_tcp:"TCP",
     group_domestic:"Domestic", group_foreign:"Foreign", preset_group_domestic:"Domestic presets", preset_group_foreign:"Foreign presets",
     unanswered:"—"
   }
@@ -1750,6 +1754,7 @@ function upstreamCard(u) {
     '<div class="up-card-meta">' +
       '<span>' + esc(t("up_bootstrap")) + ': <b>' + esc(u.bootstrap) + '</b></span>' +
       '<span>' + esc(t("up_ecs")) + ': <b>' + (u.ecs ? t("lan_ecs_on") : t("lan_ecs_off")) + '</b></span>' +
+      (u.proxy ? '<span>' + esc(t("up_proxy_badge")) + ': <b>' + esc(u.proxy) + '</b></span>' : '') +
       '<span class="badge ' + (h.cls || "gray") + '" style="margin-left:auto">' + esc(h.label) + '</span>' +
     '</div>' +
     '<div class="up-card-stats">' + stats + '</div>' +
@@ -1761,6 +1766,8 @@ const PROTOCOL_PRESETS = {
     { protocol:"doh", address:"https://doh.pub/dns-query", bootstrap:"1.12.12.12:443", label:"DNSPod DoH" },
     { protocol:"doh", address:"https://doh.360.cn/dns-query", bootstrap:"101.226.4.6:443", label:"360 DoH" },
     { protocol:"dot", address:"dns.alidns.com", bootstrap:"223.5.5.5:853", label:"AliDNS DoT" },
+    { protocol:"udp", address:"223.5.5.5:53", bootstrap:"223.5.5.5:53", label:"AliDNS UDP（直连）" },
+    { protocol:"udp", address:"119.29.29.29:53", bootstrap:"119.29.29.29:53", label:"DNSPod UDP（直连）" },
   ],
   foreign: [
     { protocol:"doh", address:"https://cloudflare-dns.com/dns-query", bootstrap:"1.1.1.1:443", label:"Cloudflare DoH" },
@@ -1772,7 +1779,7 @@ const PROTOCOL_PRESETS = {
 function openUpstreamModal(existing) {
   state.modalOpen = true;
   const edit = !!existing;
-  const u = existing || { group: "domestic", protocol: "doh", address: "", bootstrap: "", ecs: true };
+  const u = existing || { group: "domestic", protocol: "doh", address: "", bootstrap: "", ecs: true, proxy: "" };
   const modal = document.createElement("div");
   modal.className = "modal-overlay";
   modal.innerHTML =
@@ -1787,7 +1794,7 @@ function openUpstreamModal(existing) {
               '<button type="button" data-up-group="foreign" class="' + (u.group === "foreign" ? "active" : "") + '">' + esc(t("up_group_foreign")) + '</button>' +
             '</div></div>' +
             '<div class="form-row"><label for="upProtocol">' + esc(t("up_protocol")) + '</label><select class="input" id="upProtocol">' +
-              ['doh','doh3','dot','doq'].map(p => '<option value="' + p + '"' + (u.protocol === p ? " selected" : "") + '>' + esc(protoLabel(p)) + '</option>').join("") +
+              ['doh','doh3','dot','doq','udp','tcp'].map(p => '<option value="' + p + '"' + (u.protocol === p ? " selected" : "") + '>' + esc(protoLabel(p)) + '</option>').join("") +
             '</select></div>' +
           '</div>' +
           '<div class="form-row"><label for="upAddress">' + esc(t("up_address")) + '</label>' +
@@ -1795,9 +1802,13 @@ function openUpstreamModal(existing) {
             '<div class="help" id="upAddressHelp"></div>' +
             '<div class="preset-chips" id="upPresetChips"></div>' +
           '</div>' +
-          '<div class="form-row"><label for="upBootstrap">' + esc(t("up_bootstrap")) + '</label>' +
+          '<div class="form-row" id="upBootstrapRow"><label for="upBootstrap">' + esc(t("up_bootstrap")) + '</label>' +
             '<input class="input mono" id="upBootstrap" value="' + esc(u.bootstrap) + '" placeholder="' + esc(t("up_bootstrap_ph")) + '" spellcheck="false">' +
             '<div class="help">' + esc(t("up_bootstrap_help")) + '</div>' +
+          '</div>' +
+          '<div class="form-row" id="upProxyRow"><label for="upProxy">' + esc(t("up_proxy")) + '</label>' +
+            '<input class="input mono" id="upProxy" value="' + esc(u.proxy || "") + '" placeholder="' + esc(t("up_proxy_ph")) + '" spellcheck="false">' +
+            '<div class="help">' + esc(t("up_proxy_help")) + '</div>' +
           '</div>' +
           '<div class="setting-switch" style="border-bottom:0;padding-top:2px">' +
             '<div><b>' + esc(t("up_ecs_label")) + '</b></div>' +
@@ -1821,10 +1832,13 @@ function openUpstreamModal(existing) {
   const addrInput = $("#upAddress", modal), help = $("#upAddressHelp", modal), chips = $("#upPresetChips", modal);
   function refreshFormHints() {
     const isDoh = protocol === "doh" || protocol === "doh3";
-    addrInput.placeholder = t(isDoh ? "up_address_ph_doh" : "up_address_ph_dot");
-    let helpText = t(isDoh ? "up_address_help_doh" : "up_address_help_dot");
-    if (group === "foreign") helpText += " " + t(isDoh ? "up_foreign_proxy_hint" : "up_foreign_raw_hint");
+    const isPlain = protocol === "udp" || protocol === "tcp";
+    addrInput.placeholder = t(isPlain ? "up_address_ph_plain" : (isDoh ? "up_address_ph_doh" : "up_address_ph_dot"));
+    let helpText = t(isPlain ? "up_address_help_plain" : (isDoh ? "up_address_help_doh" : "up_address_help_dot"));
+    if (group === "foreign" && !isPlain) helpText += " " + t(isDoh ? "up_foreign_proxy_hint" : "up_foreign_raw_hint");
     help.textContent = helpText;
+    const bsRow = $("#upBootstrapRow", modal); if (bsRow) bsRow.style.display = isPlain ? "none" : "";
+    const proxyRow = $("#upProxyRow", modal); if (proxyRow) proxyRow.style.display = protocol === "doh" ? "" : "none";
     const presets = (PROTOCOL_PRESETS[group] || []).filter(p => p.protocol === protocol || (protocol === "doh3" && p.protocol === "doh"));
     chips.innerHTML = presets.length ? '<span class="muted small" style="margin-right:4px">' + esc(t("up_presets")) + ':</span>' + presets.map((p, i) =>
       '<button type="button" class="chip" data-preset="' + i + '">' + esc(p.label) + '</button>').join("") : "";
@@ -1845,14 +1859,18 @@ function openUpstreamModal(existing) {
   const close = () => closeModal();
   modal.querySelectorAll("[data-modal-close]").forEach(btn => btn.addEventListener("click", close));
   modal.addEventListener("mousedown", e => { if (e.target === modal) close(); });
-  const formData = () => ({
-    id: edit ? existing.id : undefined,
-    group: group,
-    protocol: protocol,
-    address: addrInput.value.trim(),
-    bootstrap: $("#upBootstrap", modal).value.trim(),
-    ecs: $("#upEcs", modal).checked,
-  });
+  const formData = () => {
+    const plain = protocol === "udp" || protocol === "tcp";
+    return {
+      id: edit ? existing.id : undefined,
+      group: group,
+      protocol: protocol,
+      address: addrInput.value.trim(),
+      bootstrap: plain ? "" : $("#upBootstrap", modal).value.trim(),
+      ecs: $("#upEcs", modal).checked,
+      proxy: protocol === "doh" ? ($("#upProxy", modal).value.trim()) : "",
+    };
+  };
   const testBox = $("#upTestResult", modal);
   $("#upTestBtn", modal).addEventListener("click", async () => {
     const body = formData();

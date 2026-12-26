@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # NSGoGoGo Home 安装脚本（独立软件；默认安装到 /usr/local/bin、/etc/nsgogogo-home、/var/lib/nsgogogo-home）。
-# 用法：sudo ./install.sh [--dns-port 53] [--panel-port 8080] [--no-start]
+# 用法：sudo ./install.sh [--dns-port 53] [--panel-port 3000] [--no-start]
 # 测试/沙箱：./install.sh --prefix /tmp/nsgg --no-systemd --dns-port 15353 --panel-port 18088
 set -euo pipefail
 
-VERSION="0.2.4"
+VERSION="0.2.5"
 BIN_NAME="NSGoGoGo-Home"
 SERVICE_NAME="nsgogogo-home"
 DNS_PORT=53
-PANEL_PORT=8080
+PANEL_PORT=3000
 PREFIX_RAW="/"
 PREFIX_SET=0
 NO_SYSTEMD=0
@@ -26,7 +26,7 @@ NSGoGoGo Home ${VERSION} 安装脚本
 
 选项:
   --dns-port <端口>       局域网 DNS 监听端口（默认 53，UDP+TCP）
-  --panel-port <端口>     管理面板端口（默认 8080，HTTP）
+  --panel-port <端口>     管理面板端口（默认 3000，HTTP）
   --data-dir <目录>       数据目录（默认 /var/lib/nsgogogo-home）
   --config-dir <目录>     配置目录（默认 /etc/nsgogogo-home）
   --bin-dir <目录>        二进制安装目录（默认 /usr/local/bin）
@@ -119,6 +119,10 @@ install -d -m 750 "$CONFIG_DIR" "$DATA_DIR"
 CONFIG_PATH="$CONFIG_DIR/config.toml"
 if [ -f "$CONFIG_PATH" ]; then
   info "保留已有配置: $CONFIG_PATH（如需修改端口/数据目录请手工编辑）"
+  if grep -q '^[[:space:]]*panel_port[[:space:]]*=[[:space:]]*8080[[:space:]]*$' "$CONFIG_PATH" 2>/dev/null; then
+    sed -i 's/^[[:space:]]*panel_port[[:space:]]*=[[:space:]]*8080[[:space:]]*$/panel_port = 3000/' "$CONFIG_PATH"
+    info "旧默认面板端口 8080 已迁移为 3000（如需保留请修改配置后重启服务）"
+  fi
 else
   info "生成默认配置: $CONFIG_PATH（DNS 端口 $DNS_PORT，面板端口 $PANEL_PORT，数据目录 $DATA_DIR）"
   # 转义 sed 替换分隔符与反斜杠
@@ -127,7 +131,7 @@ else
   sed \
     -e "s|/var/lib/nsgogogo-home|$DATA_ESC|g" \
     -e "s|^dns_port = 53$|dns_port = $DNS_PORT|" \
-    -e "s|^panel_port = 8080$|panel_port = $PANEL_PORT|" \
+    -e "s|^panel_port = .*|panel_port = $PANEL_PORT|" \
     "$TEMPLATE" > "$CONFIG_PATH"
   chmod 640 "$CONFIG_PATH"
 fi

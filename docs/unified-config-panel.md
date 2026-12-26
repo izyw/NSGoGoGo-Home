@@ -45,7 +45,7 @@
 - **配置校验**：`Config::parse_str(text, base, apply_saved_settings)` 与 `Config::load` 共用同一解析/路径解析/上游覆盖/校验流程（`false` 用于编辑器预检，避免套用 home-settings 覆盖造成误判）。Windows 分支强制关闭 update enabled/auto_install。
 - **原子写**：`secure::write_atomic`（Unix 保留 0600 原子 rename；Windows 先写临时文件再替换，沿用 0.2.0 跨平台补丁）。
 - **Windows 小窗口与网页协作**：端口/自启仍归小窗口；网页 API 对小窗口写的配置只读展示（实际端口由 `info.home.panel_port` 返回）；网页重启由启动器监督退出码 75，小窗口无需重启自身。
-- **OpenWrt**：与 Linux 相同二进制配置模型（`/etc/nsgogogo-home/config.toml`、面板 `0.0.0.0:8080`），`autostart::platform()` 读取 `/etc/openwrt_release` 返回 `openwrt`；页面显示 procd/dnsmasq 运行方式；日志环/配置编辑器/诊断全部可用，修改端口/监听后需重启 procd 服务（页面提示，不自带重启按钮）。
+- **OpenWrt**：与 Linux 相同二进制配置模型（`/etc/nsgogogo-home/config.toml`、面板 `0.0.0.0:3000`），`autostart::platform()` 读取 `/etc/openwrt_release` 返回 `openwrt`；页面显示 procd/dnsmasq 运行方式；日志环/配置编辑器/诊断全部可用，修改端口/监听后需重启 procd 服务（页面提示，不自带重启按钮）。
 
 ## 测试记录（Linux 0.2.1 构建，容器 4 vCPU）
 

@@ -1185,6 +1185,7 @@ fn upstreams_json(state: &HomePanelState, settings: &HomeSettings) -> Value {
                 "address": up.address,
                 "bootstrap": up.bootstrap,
                 "ecs": up.ecs,
+                "proxy": up.proxy,
                 "stats": live,
             })
         })
@@ -1202,6 +1203,8 @@ fn upstream_presets() -> Value {
         {"id": "dnspod_doh", "group": "domestic", "protocol": "doh", "address": "https://doh.pub/dns-query", "bootstrap": "1.12.12.12:443", "label": "DNSPod 腾讯 DoH"},
         {"id": "dns360_doh", "group": "domestic", "protocol": "doh", "address": "https://doh.360.cn/dns-query", "bootstrap": "101.226.4.6:443", "label": "360 安全 DNS DoH"},
         {"id": "alidns_dot", "group": "domestic", "protocol": "dot", "address": "dns.alidns.com", "bootstrap": "223.5.5.5:853", "label": "AliDNS 阿里 DoT"},
+        {"id": "alidns_udp", "group": "domestic", "protocol": "udp", "address": "223.5.5.5:53", "bootstrap": "223.5.5.5:53", "label": "AliDNS 阿里 UDP（明文直连）"},
+        {"id": "dnspod_udp", "group": "domestic", "protocol": "udp", "address": "119.29.29.29:53", "bootstrap": "119.29.29.29:53", "label": "DNSPod 腾讯 UDP（明文直连）"},
         {"id": "cloudflare_doh", "group": "foreign", "protocol": "doh", "address": "https://cloudflare-dns.com/dns-query", "bootstrap": "1.1.1.1:443", "label": "Cloudflare DoH"},
         {"id": "google_doh", "group": "foreign", "protocol": "doh", "address": "https://dns.google/dns-query", "bootstrap": "8.8.8.8:443", "label": "Google DoH"},
         {"id": "quad9_doh", "group": "foreign", "protocol": "doh", "address": "https://dns.quad9.net/dns-query", "bootstrap": "9.9.9.9:443", "label": "Quad9 DoH"},
@@ -1228,6 +1231,8 @@ fn settings_error_code(err: &str) -> &'static str {
         "duplicate"
     } else if err.contains("引导") || err.contains("bootstrap") {
         "invalid_bootstrap"
+    } else if err.contains("代理") {
+        "invalid_proxy"
     } else if err.contains("地址")
         || err.contains("主机名")
         || err.contains("URL")
@@ -1267,6 +1272,8 @@ async fn handle_upstream_save(req: &Req, state: &HomePanelState) -> HttpResponse
         bootstrap: Option<String>,
         #[serde(default)]
         ecs: Option<bool>,
+        #[serde(default)]
+        proxy: Option<String>,
     }
     let body: SaveReq = match req.json() {
         Ok(body) => body,
@@ -1280,6 +1287,7 @@ async fn handle_upstream_save(req: &Req, state: &HomePanelState) -> HttpResponse
         address: body.address.trim().to_string(),
         bootstrap: body.bootstrap.unwrap_or_default().trim().to_string(),
         ecs: body.ecs.unwrap_or(true),
+        proxy: body.proxy.unwrap_or_default().trim().to_string(),
     };
     if !matches!(candidate.group.as_str(), "domestic" | "foreign") {
         return api_error(
@@ -1460,6 +1468,11 @@ async fn probe_upstream_query(
         bootstrap: bootstrap.to_string(),
         ecs: candidate.ecs,
         timeout_ms: 2500,
+        proxy: if candidate.proxy.trim().is_empty() {
+            None
+        } else {
+            Some(candidate.proxy.trim().to_string())
+        },
     };
     let groups = crate::config::GroupsConfig {
         domestic: vec![name.clone()],
@@ -1520,6 +1533,8 @@ async fn handle_upstream_test(req: &Req, state: &HomePanelState) -> HttpResponse
         bootstrap: Option<String>,
         #[serde(default)]
         ecs: Option<bool>,
+        #[serde(default)]
+        proxy: Option<String>,
     }
     let body: TestReq = match req.json() {
         Ok(body) => body,
@@ -1538,6 +1553,7 @@ async fn handle_upstream_test(req: &Req, state: &HomePanelState) -> HttpResponse
         address: body.address.trim().to_string(),
         bootstrap: body.bootstrap.unwrap_or_default().trim().to_string(),
         ecs: body.ecs.unwrap_or(true),
+        proxy: body.proxy.unwrap_or_default().trim().to_string(),
     };
     candidate = match normalize_upstream(&candidate) {
         Ok(up) => up,

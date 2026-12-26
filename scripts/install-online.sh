@@ -20,12 +20,12 @@ NSGoGoGo Home Linux 一键在线安装脚本
 
   # 透传安装参数（示例）：
   curl -fsSL https://raw.githubusercontent.com/izyw/NSGoGoGo-Home/main/scripts/install-online.sh | \
-    sudo bash -s -- --dns-port 5353 --panel-port 8080
+    sudo bash -s -- --dns-port 5353 --panel-port 3000
 
 本脚本会自动识别 x86_64 / aarch64，下载最新发布包并校验 SHA-256，随后执行包内 install.sh。
 常用安装选项（原样传给 install.sh）：
   --dns-port <端口>       局域网 DNS 端口（默认 53，UDP+TCP）
-  --panel-port <端口>     管理面板端口（默认 8080，HTTP）
+  --panel-port <端口>     管理面板端口（默认 3000，HTTP）
   --data-dir <目录>       数据目录（默认 /var/lib/nsgogogo-home）
   --config-dir <目录>     配置目录（默认 /etc/nsgogogo-home）
   --bin-dir <目录>        二进制目录（默认 /usr/local/bin）

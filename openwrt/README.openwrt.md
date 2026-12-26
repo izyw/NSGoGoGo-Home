@@ -1,6 +1,6 @@
 # NSGoGoGo Home · OpenWrt 版
 
-同一套 NSGoGoGo Home 内核（LAN 明文 DNS 入口 → 国内/国外分流 → DoH/DoH3/DoT/DoQ 加密上游 + 可视化管理面板）
+同一套 NSGoGoGo Home 内核（LAN 明文 DNS 入口 → 国内/国外分流 → DoH/DoH3/DoT/DoQ 加密上游或 UDP/TCP 明文上游 + 可视化管理面板）
 的 OpenWrt 打包版本：包含 procd 服务脚本、dnsmasq 自动集成/还原、OpenWrt 默认配置、
 按架构打包的 `.ipk` 与通用安装 tar.gz。
 
@@ -15,7 +15,7 @@
 > **不支持 MIPS / MIPSel（如 MT7621 的 mipsel_24kc）**：程序使用 rustls + ring 作为 TLS/加密后端，
 > `ring` 不提供 MIPS 后端，无法交叉编译出可用的 MIPS 二进制。若你的路由器是 mipsel 平台，
 > 可考虑在局域网内另一台 x86_64 / ARM64 设备（NAS、小主机、软路由）上运行 NSGoGoGo Home。
-> 另：本版本不提供 LuCI 应用，直接使用内置 Web 面板（默认 `:8080`）；不包含广告过滤/DHCP 服务。
+> 另：本版本不提供 LuCI 应用，直接使用内置 Web 面板（默认 `:3000`）；不包含广告过滤/DHCP 服务。
 
 > 0.2.1 起网页面板与 Windows/Linux 版共用同一个**“配置与调试”**页（`assets/home.html` 内嵌）：可查看运行诊断、实时日志、修改完整 `config.toml`（保存前校验并热重载；监听地址/端口、缓存、查询日志等修改会提示重启），并保留原有上游/查询日志/更新/设置页面。OpenWrt 下不显示 Windows 专用的开机自启与网页重启按钮；修改监听/网页端口后请执行 `/etc/init.d/nsgogogo-home restart`。
 
@@ -48,6 +48,51 @@ DoH / DoH3 / DoT / DoQ 加密上游（固定 bootstrap IP）
 - 原配置备份在 `/etc/nsgogogo-home/backup/`；卸载时 `prerm` / `--uninstall` 会恢复。
 - 程序只监听 `127.0.0.1:5335`，外部无法直接访问；dnsmasq 继续监听 LAN 53 并负责 DHCP/本地域名。
 - 若 dnsmasq 不支持 add-subnet 或未生效，DNS 解析仍正常，只是面板「查询日志/客户端排行」中的客户端 IP 会显示为 `127.0.0.1`。
+
+## 可选：直连模式（Home 直接监听 LAN 53，配合 Passwall / Clash Meta 等）
+
+默认模式（方法一）是 `dnsmasq:53 → Home:5335`，兼容性最好但多一层转发，而且 Passwall 等代理软件的 DNS 劫持规则会先截走 LAN 的 53 端口。
+如果路由器已经运行 Passwall（或 OpenClash / Clash Meta 等透明代理），希望 **Home 成为唯一的 DNS 查询出口**、国内直连运营商/公共 UDP/TCP DNS、国外经透明代理走加密上游，可使用直连模式（方法二）：
+
+```
+局域网设备/路由器本机 → Home（路由器 LAN IP:53，直接接收）
+        │  .lan / home.arpa / 私有 PTR → local_forward → 127.0.0.1:53（dnsmasq 本地解析）
+        │  国内域名 → 国内上游（可加 UDP/TCP 明文运营商 DNS，直连最快）
+        │  国外域名 → 国外加密上游（Home 的出站流量被 Passwall 本机透明代理接管）
+```
+
+执行与恢复：
+
+```sh
+nsgogogo-home-setup apply-direct    # 启用直连模式
+nsgogogo-home-setup status          # 查看 nft 表 / 监听 / 备份状态
+nsgogogo-home-setup revert-direct   # 恢复执行前的配置
+```
+
+脚本会自动完成并备份原配置（`/etc/nsgogogo-home/backup/direct/`）：
+
+1. `config.toml`：`[home] listen` 改为路由器 LAN IP，`dns_port = 53`，写入 `[local_forward]`（默认 `.lan`、`home.arpa`、`local`、私网 IPv4/ULA 反向 PTR，转发到 `127.0.0.1:53`）；
+2. dnsmasq：只监听 `127.0.0.1:53`（继续提供 DHCP），上游设为 `<LAN_IP>#53`，并用 `local=/.../` 避免本地域名被再次转回；
+3. nftables 两条 `priority -2` 规则（比 Passwall 的 `dstnat -101` / `output -1` 更早）：
+   - LAN 接口 `dport 53` → `redirect to :53`：LAN 的 DNS 直接落到 Home，不再被 Passwall 劫持到 11400；
+   - 本机 `oif lo dport 53` → `redirect to :53`：避免 Passwall 的 `nat_output` 把本机对 LAN IP:53 的查询改端口到 11400；
+4. 写入 fw4 include（`firewall.nsgg_dns_preempt`），重启防火墙后规则仍然生效。
+
+**Passwall 配合要点**（不同版本界面略有差异，核心是不要抢 53）：
+
+- 基本设置：开启透明代理和 **本机代理（localhost_proxy，允许代理路由器自身出站流量）**；TCP/UDP 代理模式都选「代理」（国外 DoH3/DoQ 走 UDP，若不代理 UDP 会直连失败；只用 DoH/DoT 时 TCP 代理即可）。
+- DNS 设置：**关闭「DNS 重定向」**（`dns_redirect=0`）；DNS 分流保持 `dnsmasq` 即可。若界面允许把直连 DNS / 远程 DNS 改成自定义地址，可统一填 `<路由器LAN IP>:53`（或 `<路由器LAN IP>`，端口 53）；若远程 DNS 只接受公网 IP，保留默认也不影响——DNS 重定向关闭后 LAN 与路由器实际都经 dnsmasq → Home 解析，Passwall 自带的 11400 端口不再被使用。
+- 不要同时开启其他「DNS 劫持 / 覆盖 dnsmasq 上游」选项；若使用 OpenClash/AdGuardHome 等其他 DNS 组件，同样关闭其 53 劫持，必要时把上游指向 `<路由器LAN IP>#53`。
+- 开启后可用 `nsgogogo-home-setup status` 查看 `nft` 表 `nsgg_dns_preempt`、`dnsmasq server` 和 `mode`；升级插件/重载防火墙后 fw4 include 会自动重建规则。
+- 说明：本模式会修改 DNS 监听与防火墙规则，建议先在可回退环境验证；直连模式启用后，后续 `opkg` 升级/卸载脚本会自动沿用/恢复该模式（备份目录存在时 `apply` 会重新应用直连模式）。
+
+### 上游支持 UDP / TCP 明文 DNS 与独立代理
+
+- 每个上游的 `protocol` 支持 `doh`、`doh3`、`dot`、`doq`，以及新增的 **`udp`**、**`tcp`** 明文协议；国内上游可填运营商/公共 DNS，如 `223.5.5.5:53`、`119.29.29.29:53`，省去 TLS 握手，延迟最低。
+- 配置写法：`protocol = "udp"` 或 `"tcp"`，`host = "223.5.5.5:53"`（也可以是 `IP` 带默认 53 端口；UDP 返回 TC 截断响应时会自动用 TCP 重试）。
+- Web 面板「上游」页可直接新增 UDP/TCP 上游，协议下拉已包含 UDP/TCP；明文上游只支持直连。
+- **每个上游独立代理**：DoH 上游支持 `proxy` 字段/面板「代理（可选）」，格式 `socks5h://127.0.0.1:1070`、`socks5://...`、`http://...`、`https://...`；配置该字段后该上游只走代理解析/连接（不会回退直连或系统代理）。当前仅 DoH 上游支持代理，UDP/TCP/DoT/DoQ 暂不支持。
+- 配置示例：国内加入运营商 UDP 直连 + 保留一个 DoH 兜底；国外 DoH 可分别填写各自的 `proxy`（例如 Passwall 本地 SOCKS 端口 `socks5h://127.0.0.1:1070`），也可以在 Passwall 开启本机透明代理时留空直连，由 Passwall 在出口接管。
 
 ## 安装
 
@@ -85,7 +130,8 @@ opkg install nsgogogo-home_0.1.1-1_aarch64_cortex-a53.ipk
 3. 调用 `nsgogogo-home-setup apply` 配置 dnsmasq 转发并备份原配置；
 4. 打印面板地址。
 
-安装后打开 `http://<路由器IP>:8080/`，默认账号 **admin / admin**，登录后请立即在「设置」修改密码。
+安装后打开 `http://<路由器IP>:3000/`，默认账号 **admin / admin**，登录后请立即在「设置」修改密码。
+> 0.2.5 起所有平台面板默认端口统一为 `3000`；升级时旧默认值 `8080` 会自动迁移为 `3000`（如需保留请在配置中改回并重启服务）。
 查看服务日志：`logread -e nsgogogo-home` 或 `logread | grep nsgogogo`。
 
 卸载（会自动恢复 dnsmasq 原配置并停止服务）：
@@ -133,7 +179,7 @@ uci commit dhcp
 | `/usr/bin/nsgogogo-home` | 静态 musl 二进制（约 9.4 MB，安装后占用 flash） |
 | `/usr/bin/nsgogogo-home-setup` | dnsmasq 集成脚本：`apply` / `revert` / `status` |
 | `/etc/init.d/nsgogogo-home` | procd 服务（`respawn` 自动拉起，`start/stop/restart/reload/enable`） |
-| `/etc/nsgogogo-home/config.toml` | 主配置（OpenWrt 默认：`127.0.0.1:5335`、面板 `0.0.0.0:8080`、`trust_ecs_client=true`） |
+| `/etc/nsgogogo-home/config.toml` | 主配置（OpenWrt 默认：`127.0.0.1:5335`、面板 `0.0.0.0:3000`、`trust_ecs_client=true`） |
 | `/etc/nsgogogo-home/data/` | 持久数据：`admin.json`（0600，账号）、`home-settings.json`（0600/640，面板保存的上游/更新设置） |
 | `/etc/nsgogogo-home/backup/` | dnsmasq 原配置备份（安装后存在；恢复后移除） |
 | `/usr/share/doc/nsgogogo-home/` | 本说明与 LICENSE |
@@ -188,7 +234,7 @@ uci commit dhcp
 | 现象 | 排查 |
 | --- | --- |
 | 局域网无法解析 | `/etc/init.d/nsgogogo-home status`、`logread -e nsgogogo`、`/usr/bin/nsgogogo-home-setup status`；确认 dnsmasq 已配置 `server=127.0.0.1#5335`、`noresolv=1`；`nslookup example.com 127.0.0.1` 与 `nslookup -port=5335 example.com 127.0.0.1` 对比 |
-| 面板打不开 | 确认 `http://<路由器IP>:8080/`、防火墙 LAN 区放行 8080（默认 LAN 内可访问）；不要在 WAN 区放行面板端口；检查 `config.toml` 的 `panel_listen/panel_port` |
+| 面板打不开 | 确认 `http://<路由器IP>:3000/`、防火墙 LAN 区放行 3000（默认 LAN 内可访问）；不要在 WAN 区放行面板端口；检查 `config.toml` 的 `panel_listen/panel_port` |
 | 查询日志客户端全是 127.0.0.1 | dnsmasq 未发送 ECS：`/usr/bin/nsgogogo-home-setup status` 查看 `addsubnet` 或 `/etc/dnsmasq.conf` 的 `add-subnet=32,128`；执行 `apply` 重新配置；确认 `config.toml` 中 `trust_ecs_client=true`；dnsmasq 版本需 ≥ 2.56 |
 | 53 端口冲突/被劫持 | 停用其它 DNS 方案（AdGuard Home、https-dns-proxy、smartdns、PassWall 的 DNS 劫持等）；`netstat -lntup | grep :53` 查看占用 |
 | 安装后 DNS 异常想回退 | `/etc/init.d/nsgogogo-home stop && /usr/bin/nsgogogo-home-setup revert`（恢复安装前 dnsmasq 配置）；或直接 `opkg remove nsgogogo-home` |

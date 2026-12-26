@@ -34,7 +34,7 @@
 | 实现语言 | Rust（tokio、hickory、rustls、mimalloc） | Go |
 | 许可证 | MIT | GPL-3.0-only |
 | 发布时间/状态 | 2026-12；独立项目、独立二进制/配置/服务/发布包 | 2026-12-21；成熟广泛部署 |
-| 默认面板 | `http://<IP>:8080`，默认 `admin/admin` | `http://<IP>:3000`（首次启动安装向导创建账号） |
+| 默认面板 | `http://<IP>:3000`，默认 `admin/admin` | `http://<IP>:3000`（首次启动安装向导创建账号） |
 | 配置方式 | TOML + 面板保存的 `home-settings.json`；部分高级项仅配置文件 | YAML（`AdGuardHome.yaml`）+ 面板/HTTP API |
 | 默认 DNS 入口 | 明文 UDP/TCP 53（可配置） | 明文 UDP/TCP 53；可选 DoH/DoT/DoQ/DNSCrypt 服务端 |
 
