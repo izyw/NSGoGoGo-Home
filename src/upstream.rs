@@ -230,6 +230,16 @@ impl UpstreamPool {
         names
     }
 
+    /// 诊断工具：按配置顺序返回指定分组的上游列表。
+    pub(crate) fn group_upstreams(&self, group: &str) -> Option<Vec<Arc<Upstream>>> {
+        self.groups.get(group).cloned()
+    }
+
+    /// 诊断工具：按名称取单个上游。
+    pub(crate) fn upstream_by_name(&self, name: &str) -> Option<Arc<Upstream>> {
+        self.upstreams.get(name).cloned()
+    }
+
     pub fn stats(&self) -> Vec<UpstreamStat> {
         let mut stats: Vec<UpstreamStat> = self.upstreams.values().map(|u| u.stat()).collect();
         stats.sort_by(|a, b| a.name.cmp(&b.name));
@@ -916,6 +926,25 @@ impl Upstream {
         ecs: &EcsSettings,
     ) -> Result<Message> {
         self.query_with_policy(original, src, ecs, false).await
+    }
+
+    pub(crate) fn protocol_name(&self) -> &str {
+        &self.protocol
+    }
+
+    pub(crate) fn display_name(&self) -> &str {
+        &self.name
+    }
+
+    /// 诊断用只读查询：走真实上游传输（含代理/ECS/超时/响应校验），
+    /// 但不更新 successes/failures、EWMA、熔断器或延迟直方图。
+    pub(crate) async fn diagnose(
+        &self,
+        original: &Message,
+        src: IpAddr,
+        ecs: &EcsSettings,
+    ) -> Result<Message> {
+        self.query_inner(original, src, ecs, false).await
     }
 
     pub async fn query_preserving_ecs(
@@ -1968,4 +1997,21 @@ mod tests {
         assert!(Upstream::new(&cfg).is_ok());
     }
 
+    #[tokio::test]
+    async fn diagnose_queries_without_touching_health_counters() {
+        let up = mock_upstream("diag", 0, ResponseCode::NoError, a_answer("192.0.2.9"));
+        let q = query_a();
+        let src: IpAddr = "127.0.0.1".parse().unwrap();
+        let ecs = EcsSettings::from_config(&crate::config::EcsConfig::default()).unwrap();
+        let before = up.stat();
+        let resp = up.diagnose(&q, src, &ecs).await.expect("diagnose query");
+        assert_eq!(resp.metadata.response_code, ResponseCode::NoError);
+        assert_eq!(resp.answers.len(), 1);
+        let after = up.stat();
+        assert_eq!(after.successes, before.successes);
+        assert_eq!(after.failures, before.failures);
+        assert_eq!(after.consecutive_failures, before.consecutive_failures);
+        assert_eq!(after.ewma_rtt_ms, before.ewma_rtt_ms);
+        assert_eq!(after.successes, before.successes);
+    }
 }

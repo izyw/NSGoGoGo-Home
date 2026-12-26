@@ -79,7 +79,7 @@ for ARCH in "$@"; do
   [ -f "$ROOT/CHANGELOG.md" ] && install -m 644 "$ROOT/CHANGELOG.md" "$STAGE/CHANGELOG.md"
   install -m 644 "$ROOT/LICENSE" "$STAGE/LICENSE"
   install -m 644 "$ROOT/assets/logo.svg" "$STAGE/docs/logo.svg"
-  for doc in design.md verification.md dependency-patches.md performance-cache-wire-0.2.0.md windows.md unified-config-panel.md; do
+  for doc in design.md verification.md dependency-patches.md performance-cache-wire-0.2.0.md windows.md unified-config-panel.md diagnostics-and-cache.md; do
     [ -f "$ROOT/docs/$doc" ] && install -m 644 "$ROOT/docs/$doc" "$STAGE/docs/$doc"
   done
 

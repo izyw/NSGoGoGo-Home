@@ -14,6 +14,7 @@ mod cache_bench;
 mod cert;
 mod config;
 mod dashboard;
+mod diagnostics;
 mod ecs;
 mod fastpath;
 mod health;

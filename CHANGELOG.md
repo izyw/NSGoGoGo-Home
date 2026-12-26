@@ -1,5 +1,20 @@
 # NSGoGoGo Home 更新日志
 
+## 0.3.5 - 2026-12-26
+
+- **高级 DNS 诊断工具箱**（「设置 → 高级 DNS 诊断工具箱」，按需使用，默认不改变任何解析行为）：
+  - 支持 `A / AAAA / HTTPS / TXT / MX / CNAME / SVCB / NS / SOA / SRV / CAA / PTR`；PTR 可直接填 IPv4/IPv6，自动转为 `in-addr.arpa`/`ip6.arpa`。
+  - 三种方式：「按当前分流（不读缓存）」走真实路由/响应选择（含 hosts、本地条件转发、hedge、fallback；不读不写缓存、不写查询日志）；「并发对比对应分组的全部上游」（Tokio `JoinSet` 并发查询各上游，最多 64 个，按配置顺序展示并标记最快）和「指定一个上游」。
+  - 对比/指定模式走新增只读诊断通道 `Upstream::diagnose`：真实传输/代理/ECS/超时/响应校验，**不更新 successes/failures、EWMA、熔断器或延迟直方图**，不读不写缓存，不写查询日志。
+  - 结构化 JSON API `POST /api/dns/diagnose`，应答最多返回前 64 条并在 `answers_total` 保留总数；错误码 400（`invalid_domain`/`invalid_type`/`invalid_mode`/`invalid_upstream`/`diagnose_unavailable`）；面板逐上游显示 RCODE/耗时/应答并支持复制纯文本结果。
+- **缓存条目单条管理**（「设置 → DNS 缓存 / 乐观缓存 → 缓存条目管理」）：
+  - 面板按域名搜索、记录类型筛选、每页 50 条并可「加载更多」（单页上限 200）；显示域名/类型/有效或乐观过期状态/DNSSEC OK/ECS/View/剩余 TTL/已存时间/命中次数/近似字节数/负缓存标记。
+  - 服务端 `DnsCache::list_entries` 一次遍历完成筛选与排序（命中次数降序、域名升序），**不逐条解码 wire**；分页返回 JSON。
+  - `POST /api/cache/delete` 按精确缓存键（域名+qtype+qclass+DO+ECS+View）删除单条并清对应失败短缓存；同域名其它类型/ECS 分片不受影响，下次查询重新回源。
+  - `GET /api/cache` 原统计字段保持不变；仅当 `list=1` 时附带 `items/matched/limit/offset/has_more`。
+- **文档**：新增 `docs/diagnostics-and-cache.md`；README 功能表与设置页说明同步（徽章 tests 126）。
+- **验证**：`cargo test --locked` **126 passed**（新增缓存列表/筛选/分页/单条删除、乐观过期状态分类、`Upstream::diagnose` 不改健康计数、记录类型/PTR 转换测试）；Linux clippy `-D warnings` 零警告。真实进程 E2E：诊断 auto 不产生缓存条目、compare 并发返回 2 个国外上游且 successes/failures 不变、指定上游 HTTPS/PTR 正常、非法输入返回 400；缓存列表/搜索/过滤/单条删除/重复删除/非法 key 400 均符合预期；headless Chromium 验证中文/英文界面、缓存列表与删除、高级诊断三种模式、复制按钮、0 JS 错误；390px 手机宽度无页面横向溢出（`scrollWidth=390`）。真实 OpenWrt/Windows 真机仍非本机验证范围。
+
 ## 0.3.4 - 2026-12-26
 
 - **按实际插件源码逐项校正代理操作指南（修正 0.3.3 的界面路径/按钮错误）**：

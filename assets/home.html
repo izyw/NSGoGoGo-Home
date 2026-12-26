@@ -447,6 +447,36 @@ details.card>summary{outline:none}
 .restart-hint code{word-break:break-all}
 .trace-box summary{cursor:pointer}
 .cfg-launch-diag{white-space:pre-wrap;word-break:break-all;font-size:11.5px;line-height:1.55;margin-top:8px;max-height:190px;overflow:auto;background:var(--surface-2);padding:8px;border-radius:8px;border:1px solid var(--border)}
+/* ---------- Advanced diagnostics & cache manager ---------- */
+.adv-diag-summary{cursor:pointer;list-style:revert}
+.adv-diag-summary h3{display:inline;margin:0;font-size:15px}
+.adv-diag-summary .sub{display:block;margin-top:3px;font-weight:400}
+.adv-diag-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px}
+.adv-diag-grid>div{min-width:0}
+.adv-diag-grid label{display:block;font-size:12px;font-weight:600;color:var(--text-2);margin-bottom:5px}
+.adv-diag-summary-line{margin-top:10px;font-size:12.5px;color:var(--text-2);line-height:1.6;word-break:break-word}
+.diag-results{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.diag-result{padding:9px 11px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);border-left:3px solid var(--border-strong);min-width:0}
+.diag-result.ok{border-left-color:var(--ok)}
+.diag-result.bad{border-left-color:var(--danger)}
+.diag-result.neutral{border-left-color:var(--muted)}
+.diag-result.warn{border-left-color:var(--warn)}
+.diag-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;min-width:0}
+.diag-up-name{font-weight:700;color:var(--text-strong);word-break:break-all}
+.diag-latency{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--muted);white-space:nowrap}
+.diag-answers{margin-top:6px;display:flex;flex-direction:column;gap:3px;font-size:12px;line-height:1.55}
+.diag-answers>div{word-break:break-all}
+.diag-error{margin-top:6px;font-size:12px;color:var(--danger);word-break:break-word;line-height:1.5}
+.cache-list{display:flex;flex-direction:column;gap:7px;margin-top:10px}
+.cache-row{display:flex;align-items:flex-start;gap:10px;padding:9px 11px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);min-width:0}
+.cache-row-main{flex:1;min-width:0}
+.cache-row-title{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;font-weight:650;word-break:break-all}
+.cache-row-meta{margin-top:4px;font-size:11.5px;color:var(--muted);line-height:1.55;word-break:break-word}
+.cache-del{flex:none}
+@media (max-width:560px){
+  .cache-row{flex-direction:column;align-items:stretch}
+  .cache-del{align-self:flex-end}
+}
 </style>
 </head>
 <body>
@@ -1105,6 +1135,34 @@ details.card>summary{outline:none}
             <button type="button" class="btn btn-primary btn-sm" id="cfgOptimisticSave" data-i18n="cfg_optimistic_save">保存缓存设置</button>
             <span class="sub" id="cfgOptimisticMsg"></span>
           </div>
+          <details class="advanced-details" id="cfgCacheManager">
+            <summary data-i18n="cache_mgr_title">缓存条目管理（搜索 / 查看 / 删除单条）</summary>
+            <div class="cfg-toolbar" style="justify-content:flex-start;margin-top:10px">
+              <input class="input mono" id="cfgCacheSearch" type="search" data-i18n-placeholder="cache_mgr_search_ph" placeholder="按域名搜索，如 example.com" style="flex:1;min-width:190px;max-width:360px" spellcheck="false" autocomplete="off">
+              <select class="input" id="cfgCacheType" style="width:auto;min-width:130px" title="记录类型">
+                <option value="" data-i18n="cache_mgr_type_all">全部类型</option>
+                <option value="A">A</option>
+                <option value="AAAA">AAAA</option>
+                <option value="CNAME">CNAME</option>
+                <option value="MX">MX</option>
+                <option value="TXT">TXT</option>
+                <option value="HTTPS">HTTPS</option>
+                <option value="SVCB">SVCB</option>
+                <option value="NS">NS</option>
+                <option value="SOA">SOA</option>
+                <option value="SRV">SRV</option>
+                <option value="CAA">CAA</option>
+                <option value="PTR">PTR</option>
+              </select>
+              <button type="button" class="btn btn-primary btn-sm" id="cfgCacheQuery" data-i18n="cache_mgr_query">查询</button>
+            </div>
+            <div class="help" style="margin-top:8px" data-i18n="cache_mgr_help">显示当前有效以及乐观缓存窗口内的条目，按命中次数从高到低排列。删除单条后，下一次查询会重新访问上游。</div>
+            <div class="cache-list" id="cfgCacheList"></div>
+            <div class="cfg-toolbar" style="justify-content:space-between;margin-top:8px">
+              <span class="sub" id="cfgCacheMeta"></span>
+              <button type="button" class="btn btn-ghost btn-sm" id="cfgCacheMore" hidden data-i18n="cache_mgr_more">加载更多</button>
+            </div>
+          </details>
         </div>
 
         <div class="card" id="cfgDnsTestCard">
@@ -1115,6 +1173,57 @@ details.card>summary{outline:none}
           </div>
           <div class="test-result" id="cfgDnsTestResult" style="margin-top:10px"></div>
         </div>
+
+        <details class="card" id="cfgAdvDiagCard" style="padding:14px 18px">
+          <summary class="adv-diag-summary">
+            <h3 data-i18n="adv_diag_title">高级 DNS 诊断工具箱</h3>
+            <span class="sub" data-i18n="adv_diag_sub">支持多种记录类型、按当前分流测试或并发对比全部上游；不读缓存、不写查询日志</span>
+          </summary>
+          <div style="margin-top:12px">
+            <div class="adv-diag-grid">
+              <div>
+                <label for="diagName" data-i18n="adv_diag_name">域名（PTR 可直接填 IP）</label>
+                <input class="input mono" id="diagName" data-i18n-placeholder="adv_diag_name_ph" placeholder="例如 example.com 或 1.1.1.1" spellcheck="false" autocomplete="off">
+              </div>
+              <div>
+                <label for="diagType" data-i18n="adv_diag_type">记录类型</label>
+                <select class="input" id="diagType">
+                  <option value="A">A</option>
+                  <option value="AAAA">AAAA</option>
+                  <option value="HTTPS">HTTPS</option>
+                  <option value="TXT">TXT</option>
+                  <option value="MX">MX</option>
+                  <option value="CNAME">CNAME</option>
+                  <option value="SVCB">SVCB</option>
+                  <option value="NS">NS</option>
+                  <option value="SOA">SOA</option>
+                  <option value="SRV">SRV</option>
+                  <option value="CAA">CAA</option>
+                  <option value="PTR">PTR</option>
+                </select>
+              </div>
+              <div>
+                <label for="diagMode" data-i18n="adv_diag_mode">查询方式</label>
+                <select class="input" id="diagMode">
+                  <option value="auto" data-i18n="adv_diag_mode_auto">按当前分流（不读缓存）</option>
+                  <option value="compare" data-i18n="adv_diag_mode_compare">并发对比对应分组的全部上游</option>
+                  <option value="upstream" data-i18n="adv_diag_mode_upstream">指定一个上游</option>
+                </select>
+              </div>
+              <div id="diagUpstreamWrap" hidden>
+                <label for="diagUpstream" data-i18n="adv_diag_upstream">选择上游</label>
+                <select class="input" id="diagUpstream"></select>
+              </div>
+            </div>
+            <div class="cfg-toolbar" style="justify-content:flex-start;margin-top:12px">
+              <button type="button" class="btn btn-primary btn-sm" id="diagRun" data-i18n="adv_diag_run">开始诊断</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="diagCopy" hidden data-i18n="adv_diag_copy">复制结果</button>
+            </div>
+            <div class="help" style="margin-top:8px" data-i18n="adv_diag_help">诊断不读取也不写入 DNS 缓存、不写入查询日志；“并发对比”不会改动上游健康统计。代理与 ECS 按当前配置生效。</div>
+            <div id="diagSummary" class="adv-diag-summary-line"></div>
+            <div id="diagResults" class="diag-results"></div>
+          </div>
+        </details>
 
         <div class="card">
           <div class="card-head">
@@ -1257,6 +1366,56 @@ const I18N = {
     set_show_password:"显示密码",
     rf_home_listen:"DNS 监听地址", rf_home_dns_port:"DNS 端口", rf_home_panel_listen:"面板监听地址", rf_home_panel_port:"面板端口", rf_home_data_dir:"数据目录", rf_home_trust_ecs_client:"信任 ECS 客户端 IP", rf_home_udp_workers:"UDP 线程数", rf_home_settings_file:"面板设置文件", rf_cache:"DNS 缓存设置", rf_query_log:"查询日志设置",
     up_proxy_guide_none:"选这个就是直连，不用设置代理软件；直接点「测试连接」即可。",
+    adv_diag_title:"高级 DNS 诊断工具箱",
+    adv_diag_sub:"支持多种记录类型、按当前分流测试或并发对比全部上游；不读缓存、不写查询日志",
+    adv_diag_name:"域名（PTR 可直接填 IP）",
+    adv_diag_name_ph:"例如 example.com 或 1.1.1.1",
+    adv_diag_type:"记录类型",
+    adv_diag_mode:"查询方式",
+    adv_diag_mode_auto:"按当前分流（不读缓存）",
+    adv_diag_mode_compare:"并发对比对应分组的全部上游",
+    adv_diag_mode_upstream:"指定一个上游",
+    adv_diag_upstream:"选择上游",
+    adv_diag_run:"开始诊断",
+    adv_diag_running:"正在诊断…",
+    adv_diag_copy:"复制结果",
+    adv_diag_copied:"诊断结果已复制",
+    adv_diag_help:"诊断不读取也不写入 DNS 缓存、不写入查询日志；“并发对比”不会改动上游健康统计。代理与 ECS 按当前配置生效。",
+    adv_diag_empty:"没有返回诊断结果",
+    adv_diag_failed:"诊断失败",
+    adv_diag_rule:"规则",
+    adv_diag_group:"分组",
+    adv_diag_selection:"选择",
+    adv_diag_total:"总耗时",
+    adv_diag_fastest:"最快",
+    adv_diag_no_answer:"NOERROR，但没有应答记录",
+    adv_diag_more:"另有 {n} 条未显示",
+    adv_diag_name_invalid:"请输入有效的域名（PTR 可填 IP）",
+    adv_diag_upstream_missing:"请选择要诊断的上游",
+    adv_diag_local_hosts:"本机 hosts",
+    adv_diag_local_forward:"本机条件转发",
+    adv_diag_hedge:"已启用跨组对冲",
+    adv_diag_fallback:"使用了备用分组",
+    cache_mgr_title:"缓存条目管理（搜索 / 查看 / 删除单条）",
+    cache_mgr_search_ph:"按域名搜索，如 example.com",
+    cache_mgr_type_all:"全部类型",
+    cache_mgr_query:"查询",
+    cache_mgr_help:"显示当前有效以及乐观缓存窗口内的条目，按命中次数从高到低排列。删除单条后，下一次查询会重新访问上游。",
+    cache_mgr_loading:"正在读取缓存…",
+    cache_mgr_empty:"没有匹配的缓存条目",
+    cache_mgr_meta:"匹配 {matched} 条，已显示 {shown} 条（全库 {total} 条）",
+    cache_mgr_more:"加载更多",
+    cache_mgr_delete:"删除",
+    cache_mgr_deleted:"已删除该缓存条目",
+    cache_mgr_gone:"该条目已不存在（可能已过期或被清理）",
+    cache_mgr_fresh:"有效",
+    cache_mgr_stale:"已过期（乐观缓存）",
+    cache_mgr_ttl:"剩余 TTL {ttl}s / 原始 {orig}s",
+    cache_mgr_keep:"已过期，仍保留 {s}s",
+    cache_mgr_age:"已存 {s}s",
+    cache_mgr_hits:"命中 {n}",
+    cache_mgr_negative:"负缓存",
+    cache_mgr_view:"视图 {id}",
     up_proxy_guide_passwall:"在 OpenWrt 的 Passwall 里按顺序设置：\n1. 节点列表导入节点；基本设置 → 主要：打开主开关、选代理节点，节点 Socks 监听端口保持 1070；\n2. 基本设置 → 模式：代理模式选「中国列表以外（大陆白名单，推荐）」，勾选「路由器本机代理」；\n3. 基本设置 → DNS：保留「DNS 重定向」勾选（不要取消），保存并应用；\n4. SSH 执行 nsgogogo-home-setup apply-direct；\n5. 回到这里点「测试连接」，成功就保存。完整步骤见本页《分步操作指南》。",
     up_proxy_guide_openclash:"在 OpenWrt 的 OpenClash 里按顺序设置：\n1. 配置文件选好可用配置并应用，确认运行正常；\n2. 插件设置 → 模式设置：切到 Redir-Host（兼容）模式，保存配置 → 应用配置；\n3. 插件设置 → DNS 设置：本地 DNS 劫持改为「禁用」，保存配置 → 应用配置；\n4. 覆写设置 → 常规设置：HTTP(S)&SOCKS5 混合代理端口保持 7893；\n5. SSH 执行 nsgogogo-home-setup apply（不是 apply-direct）；\n6. 回到这里点「测试连接」，成功就保存。完整步骤见本页《分步操作指南》。",
     up_proxy_guide_clash:"FlClash / Clash / Mihomo / CMFA 这样设置：\n1. 确认已选中可用节点并在运行；\n2. 混合/复合端口保持默认 7890（Clash Verge 是 7897）；\n3. 回到这里点「测试连接」，成功就保存。\nOpenClash 的混合端口是 7893，用 OpenClash 请改选「用 OpenClash」。",
@@ -1356,6 +1515,13 @@ const I18N = {
     err_last_in_group:"每个分组至少需要保留一个上游", err_invalid_address:"上游地址格式无效（DoH 必须为 https://）", err_invalid_bootstrap:"引导 IP 无效，请填写 IP 或 IP:端口",
     err_invalid_group:"分组无效", err_invalid_protocol:"协议无效（支持 doh/doh3/dot/doq/udp/tcp）", err_invalid_proxy:"代理地址无效（仅 DoH 支持；格式如 socks5h://127.0.0.1:1070）", err_invalid_url:"更新清单地址无效", err_duplicate:"名称重复",
     err_not_found:"未找到目标", err_update_check_failed:"检查更新失败", err_update_apply_failed:"安装更新失败", err_settings_invalid:"设置文件无效", err_save_failed:"保存设置失败", err_bad_json:"请求格式错误", err_bad_request:"请求无效", err_forbidden:"请求被拒绝",
+    err_invalid_domain:"请输入有效的域名（PTR 可直接填 IP）",
+    err_invalid_type:"不支持的记录类型",
+    err_invalid_mode:"不支持的诊断方式",
+    err_invalid_upstream:"未知的上游",
+    err_invalid_cache_key:"缓存键无效",
+    err_invalid_search:"搜索内容不能超过 128 个字符",
+    err_diagnose_unavailable:"当前无法执行该诊断（例如分组由双机隧道转发）",
     err_unknown:"操作失败，请重试", loading:"加载中…",
     unit_ms:"ms", unit_qps:"次/秒",
     days:"天", hours:"小时", minutes:"分", seconds:"秒",
@@ -1461,6 +1627,56 @@ const I18N = {
     set_show_password:"Show password",
     rf_home_listen:"DNS listen address", rf_home_dns_port:"DNS port", rf_home_panel_listen:"Panel listen address", rf_home_panel_port:"Panel port", rf_home_data_dir:"Data directory", rf_home_trust_ecs_client:"Trust ECS client IP", rf_home_udp_workers:"UDP workers", rf_home_settings_file:"Panel settings file", rf_cache:"DNS cache settings", rf_query_log:"Query log settings",
     up_proxy_guide_none:"Direct connection — no proxy software needed. Click Test connection.",
+    adv_diag_title:"Advanced DNS diagnostics",
+    adv_diag_sub:"Multiple record types, current-routing test or concurrent comparison of every upstream; skips cache and query log",
+    adv_diag_name:"Domain (or IP for PTR)",
+    adv_diag_name_ph:"e.g. example.com or 1.1.1.1",
+    adv_diag_type:"Record type",
+    adv_diag_mode:"Mode",
+    adv_diag_mode_auto:"Current routing (skip cache)",
+    adv_diag_mode_compare:"Compare all upstreams in routed group concurrently",
+    adv_diag_mode_upstream:"One specific upstream",
+    adv_diag_upstream:"Upstream",
+    adv_diag_run:"Run diagnostics",
+    adv_diag_running:"Diagnosing…",
+    adv_diag_copy:"Copy result",
+    adv_diag_copied:"Diagnostics copied",
+    adv_diag_help:"Diagnostics neither read nor write the DNS cache or query log; Compare mode does not change upstream health stats. Proxy and ECS settings apply as configured.",
+    adv_diag_empty:"No diagnostic results returned",
+    adv_diag_failed:"Diagnostics failed",
+    adv_diag_rule:"Rule",
+    adv_diag_group:"Group",
+    adv_diag_selection:"Selection",
+    adv_diag_total:"Total",
+    adv_diag_fastest:"Fastest",
+    adv_diag_no_answer:"NOERROR, but no answer records",
+    adv_diag_more:"{n} more not shown",
+    adv_diag_name_invalid:"Enter a valid domain (or an IP for PTR)",
+    adv_diag_upstream_missing:"Select an upstream to diagnose",
+    adv_diag_local_hosts:"Local hosts",
+    adv_diag_local_forward:"Local conditional forwarder",
+    adv_diag_hedge:"Cross-group hedge used",
+    adv_diag_fallback:"Fallback group used",
+    cache_mgr_title:"Cache entry manager (search / inspect / delete)",
+    cache_mgr_search_ph:"Search domain, e.g. example.com",
+    cache_mgr_type_all:"All types",
+    cache_mgr_query:"Search",
+    cache_mgr_help:"Shows fresh entries and entries still inside the optimistic window, hottest first. After deleting one entry, the next query goes upstream again.",
+    cache_mgr_loading:"Loading cache…",
+    cache_mgr_empty:"No matching cache entries",
+    cache_mgr_meta:"{matched} matched, showing {shown} (cache total {total})",
+    cache_mgr_more:"Load more",
+    cache_mgr_delete:"Delete",
+    cache_mgr_deleted:"Cache entry deleted",
+    cache_mgr_gone:"Entry no longer exists (expired or cleared)",
+    cache_mgr_fresh:"Fresh",
+    cache_mgr_stale:"Expired (optimistic)",
+    cache_mgr_ttl:"TTL left {ttl}s / original {orig}s",
+    cache_mgr_keep:"Expired, kept {s}s more",
+    cache_mgr_age:"Age {s}s",
+    cache_mgr_hits:"{n} hits",
+    cache_mgr_negative:"Negative",
+    cache_mgr_view:"View {id}",
     up_proxy_guide_passwall:"In OpenWrt Passwall, follow this order:\n1. Node List: import/add nodes; Basic Settings → Main: turn on Main switch, select Proxy Node, keep Node Socks Listen Port at 1070;\n2. Basic Settings → Mode: choose Not China List (Mainland Whitelist, Recommended) as Proxy Mode, and keep Localhost Proxy checked;\n3. Basic Settings → DNS: keep DNS Redirect checked (do not turn it off), then Save & Apply;\n4. Run nsgogogo-home-setup apply-direct over SSH;\n5. Back here click Test connection and save. See the full step-by-step guide on this page.",
     up_proxy_guide_openclash:"In OpenWrt OpenClash, follow this order:\n1. Config: select a working profile and apply it; confirm it runs;\n2. Plugin Settings → Operation Mode: switch to Redir-Host (compatible) and click Commit Settings → Apply Settings;\n3. Plugin Settings → DNS Settings: set Redirect Local DNS Setting to Disable, then Commit Settings → Apply Settings;\n4. Overwrite Settings → General Settings: keep HTTP(S)&SOCKS5 Mixed Proxy Port at 7893;\n5. Run nsgogogo-home-setup apply over SSH (not apply-direct);\n6. Back here click Test connection and save. See the full step-by-step guide on this page.",
     up_proxy_guide_clash:"For FlClash / Clash / Mihomo / CMFA:\n1. Make sure a working node is selected and running;\n2. Keep the mixed/complex port at 7890 (Clash Verge uses 7897);\n3. Back here, click Test connection and save.\nOpenClash uses mixed port 7893 — choose OpenClash instead when using OpenClash.",
@@ -1560,6 +1776,13 @@ const I18N = {
     err_last_in_group:"Each group must keep at least one upstream", err_invalid_address:"Invalid upstream address (DoH requires https://)", err_invalid_bootstrap:"Invalid bootstrap IP — use IP or IP:port",
     err_invalid_group:"Invalid group", err_invalid_protocol:"Invalid protocol (doh/doh3/dot/doq/udp/tcp)", err_invalid_proxy:"Invalid proxy (DoH only; e.g. socks5h://127.0.0.1:1070)", err_invalid_url:"Invalid manifest URL", err_duplicate:"Duplicate name",
     err_not_found:"Not found", err_update_check_failed:"Update check failed", err_update_apply_failed:"Update install failed", err_settings_invalid:"Settings file is invalid", err_save_failed:"Failed to save settings", err_bad_json:"Malformed request", err_bad_request:"Bad request", err_forbidden:"Request rejected",
+    err_invalid_domain:"Enter a valid domain (or an IP for PTR)",
+    err_invalid_type:"Unsupported record type",
+    err_invalid_mode:"Unsupported diagnostics mode",
+    err_invalid_upstream:"Unknown upstream",
+    err_invalid_cache_key:"Invalid cache key",
+    err_invalid_search:"Search must be at most 128 characters",
+    err_diagnose_unavailable:"This diagnostics mode is unavailable (for example, the group is forwarded through the tunnel)",
     err_unknown:"Operation failed, please retry", loading:"Loading…",
     unit_ms:"ms", unit_qps:"qps",
     days:"d", hours:"h", minutes:"m", seconds:"s",
@@ -1595,6 +1818,12 @@ const state = {
   configDirty: false,
   configNeedsRestart: [],
   logs: null,
+  diagReport: null,
+  diagUpstreams: null,
+  cacheEntries: [],
+  cacheMatched: 0,
+  cacheHasMore: false,
+  cacheLoaded: false,
 };
 
 function dict() { return I18N[state.lang] || I18N["zh-CN"]; }
@@ -1642,6 +1871,8 @@ function setLang(lang) {
   applyI18nStatic();
   if (state.session) {
     renderDashboard(); renderQueries(); renderUpstreams(); renderUpdate(); renderSettings(); renderConfig();
+    if (state.diagReport) renderDiagReport();
+    if (state.cacheLoaded) renderCacheList();
     if (state.modalOpen) closeModal();
   } else {
     updateLoginHint();
@@ -2857,6 +3088,98 @@ async function refreshCacheStats() {
   state.cacheInfo = c;
   renderCacheStats();
 }
+function renderCacheList() {
+  const box = $("#cfgCacheList"), meta = $("#cfgCacheMeta"), more = $("#cfgCacheMore");
+  if (!box) return;
+  const items = state.cacheEntries || [];
+  if (meta) {
+    meta.textContent = state.cacheLoaded
+      ? t("cache_mgr_meta", { matched: fmtNum(state.cacheMatched), shown: fmtNum(items.length), total: fmtNum((state.cacheInfo && state.cacheInfo.entries) || 0) })
+      : "";
+  }
+  if (more) more.hidden = !state.cacheHasMore;
+  if (!items.length) {
+    box.innerHTML = state.cacheLoaded ? '<div class="empty-mini" style="padding:14px 8px">' + esc(t("cache_mgr_empty")) + '</div>' : "";
+    return;
+  }
+  box.innerHTML = items.map((e, i) => {
+    const badges = [];
+    badges.push('<span class="badge ' + (e.fresh ? "green" : "amber") + '">' + esc(t(e.fresh ? "cache_mgr_fresh" : "cache_mgr_stale")) + '</span>');
+    badges.push('<span class="badge gray">' + esc(e.type || "?") + '</span>');
+    if (e.negative) badges.push('<span class="badge gray">' + esc(t("cache_mgr_negative")) + '</span>');
+    if (e.dnssec_ok) badges.push('<span class="badge gray">DNSSEC</span>');
+    if (e.ecs) badges.push('<span class="badge blue">ECS ' + esc(e.ecs) + '</span>');
+    if (e.view_id) badges.push('<span class="badge gray">' + esc(t("cache_mgr_view", { id: e.view_id })) + '</span>');
+    const bits = [];
+    if (e.fresh) bits.push(t("cache_mgr_ttl", { ttl: e.remaining_ttl, orig: e.original_ttl }));
+    else bits.push(t("cache_mgr_keep", { s: e.keep_secs }));
+    bits.push(t("cache_mgr_age", { s: e.age_secs }));
+    bits.push(t("cache_mgr_hits", { n: fmtNum(e.hits) }));
+    bits.push(fmtBytes(e.bytes));
+    return '<div class="cache-row"><div class="cache-row-main"><div class="cache-row-title"><span class="mono">' + esc(e.domain) + '</span>' + badges.join("") + '</div><div class="cache-row-meta">' + esc(bits.join(" · ")) + '</div></div>' +
+      '<button type="button" class="btn btn-ghost btn-sm cache-del" data-cache-del="' + i + '">' + esc(t("cache_mgr_delete")) + '</button></div>';
+  }).join("");
+}
+async function loadCacheEntries(reset) {
+  const box = $("#cfgCacheList");
+  if (!box) return;
+  const searchEl = $("#cfgCacheSearch"), typeEl = $("#cfgCacheType");
+  const search = searchEl ? searchEl.value.trim() : "";
+  const type = typeEl ? typeEl.value : "";
+  if (reset) {
+    state.cacheEntries = [];
+    state.cacheMatched = 0;
+    state.cacheHasMore = false;
+    state.cacheLoaded = false;
+    box.innerHTML = '<div class="empty-mini" style="padding:14px 8px">' + esc(t("cache_mgr_loading")) + '</div>';
+    const meta = $("#cfgCacheMeta"); if (meta) meta.textContent = "";
+    const more = $("#cfgCacheMore"); if (more) more.hidden = true;
+  }
+  const offset = reset ? 0 : state.cacheEntries.length;
+  const q = new URLSearchParams({ list: "1", limit: "50", offset: String(offset) });
+  if (search) q.set("search", search);
+  if (type) q.set("type", type);
+  try {
+    const res = await api("/api/cache?" + q.toString());
+    const incoming = Array.isArray(res.items) ? res.items : [];
+    state.cacheEntries = reset ? incoming : state.cacheEntries.concat(incoming);
+    state.cacheMatched = Number(res.matched) || 0;
+    state.cacheHasMore = !!res.has_more;
+    state.cacheLoaded = true;
+    state.cacheInfo = res;
+    renderCacheStats();
+    renderCacheList();
+  } catch (err) {
+    if (reset) {
+      state.cacheLoaded = true;
+      box.innerHTML = '<div class="empty-mini" style="padding:14px 8px">' + esc(errText(err)) + '</div>';
+      renderCacheList();
+    }
+    throw err;
+  }
+}
+async function deleteCacheEntry(index) {
+  const entry = (state.cacheEntries || [])[index];
+  if (!entry) return;
+  const btn = document.querySelector('[data-cache-del="' + index + '"]');
+  setBusy(btn, true, t("cache_mgr_delete"));
+  try {
+    const res = await api("/api/cache/delete", { method: "POST", body: { key: entry.key } });
+    if (res.removed) {
+      state.cacheEntries.splice(index, 1);
+      state.cacheMatched = Math.max(0, (state.cacheMatched || 0) - 1);
+      toast(t("cache_mgr_deleted"), "ok");
+    } else {
+      toast(t("cache_mgr_gone"), "info");
+      await loadCacheEntries(true);
+    }
+    await refreshCacheStats();
+    renderCacheList();
+  } catch (err) {
+    setBusy(btn, false);
+    toast(errText(err), "err");
+  }
+}
 function clearDnsCache() {
   openConfirmModal(t("cfg_cache_clear_confirm_title"), t("cfg_cache_clear_confirm_body"), t("cfg_cache_clear"), true, async () => {
     try {
@@ -2864,6 +3187,14 @@ function clearDnsCache() {
       closeModal();
       toast(t("cfg_cache_cleared", { n: fmtNum(res.cleared) }), "ok");
       await refreshCacheStats();
+      if (state.cacheLoaded) {
+        state.cacheEntries = [];
+        state.cacheMatched = 0;
+        state.cacheHasMore = false;
+        renderCacheList();
+        const mgr = $("#cfgCacheManager");
+        if (mgr && mgr.open) loadCacheEntries(true).catch(() => {});
+      }
       if (state.page === "dashboard") refreshOverview().catch(() => {});
     } catch (err) { closeModal(); toast(errText(err), "err"); }
   });
@@ -2945,6 +3276,150 @@ async function runDnsTest() {
   } catch (err) {
     box.className = "test-result show bad"; box.textContent = errText(err);
   } finally { setBusy(btn, false); }
+}
+function diagAttemptName(attempt) {
+  if (attempt && attempt.protocol === "local") {
+    if (attempt.upstream === "hosts") return t("adv_diag_local_hosts");
+    return t("adv_diag_local_forward") + " · " + (attempt.upstream || "");
+  }
+  return (attempt && attempt.upstream) || "—";
+}
+function syncDiagModeUI() {
+  const mode = ($("#diagMode") || {}).value || "auto";
+  const wrap = $("#diagUpstreamWrap");
+  if (wrap) wrap.hidden = mode !== "upstream";
+  if (mode === "upstream") populateDiagUpstreams(true).catch(() => {});
+}
+async function populateDiagUpstreams(force) {
+  if (!force && state.diagUpstreams) return;
+  try {
+    const data = await api("/api/upstreams");
+    state.diagUpstreams = data.upstreams || [];
+  } catch (err) {
+    if (err.status !== 401) toast(errText(err), "err");
+    return;
+  }
+  const sel = $("#diagUpstream");
+  if (!sel) return;
+  const prev = sel.value;
+  sel.innerHTML = state.diagUpstreams.map(u => {
+    const group = u.group === "domestic" ? t("group_domestic") : (u.group === "foreign" ? t("group_foreign") : u.group);
+    return '<option value="' + esc(u.name) + '">' + esc(u.name) + ' · ' + esc(String(u.protocol || "").toUpperCase()) + ' · ' + esc(group) + '</option>';
+  }).join("");
+  if (prev && state.diagUpstreams.some(u => u.name === prev)) sel.value = prev;
+}
+function renderDiagReport() {
+  const box = $("#diagResults"), summary = $("#diagSummary"), copy = $("#diagCopy");
+  if (!box) return;
+  const data = state.diagReport;
+  if (!data) {
+    box.innerHTML = "";
+    if (summary) summary.textContent = "";
+    if (copy) copy.hidden = true;
+    return;
+  }
+  const report = data.report || {};
+  const attempts = Array.isArray(report.attempts) ? report.attempts : [];
+  const meta = [t("adv_diag_mode_" + (report.mode || "auto"))];
+  if (report.rule) meta.push(t("adv_diag_rule") + ": " + report.rule);
+  if (report.group) meta.push(t("adv_diag_group") + ": " + report.group);
+  if (report.selection) meta.push(t("adv_diag_selection") + ": " + report.selection);
+  if (report.hedge) meta.push(t("adv_diag_hedge"));
+  if (report.fallback) meta.push(t("adv_diag_fallback"));
+  if (report.total_ms !== undefined && report.total_ms !== null) meta.push(t("adv_diag_total") + ": " + fmtMs(report.total_ms));
+  if (summary) summary.textContent = String(data.name || "") + " · " + String(data.type || "") + " · " + meta.join(" · ");
+  const okLatencies = attempts.filter(a => a.ok).map(a => Number(a.latency_ms) || 0).filter(n => Number.isFinite(n));
+  const fastest = okLatencies.length > 1 ? Math.min.apply(null, okLatencies) : null;
+  box.innerHTML = attempts.map(a => {
+    const ok = !!a.ok;
+    const rcode = String(a.rcode || (ok ? "NOERROR" : "ERROR")).toUpperCase();
+    const cls = !ok ? "bad" : (rcode === "NOERROR" ? "ok" : (rcode === "NXDOMAIN" ? "neutral" : "warn"));
+    const badge = !ok ? "red" : (rcode === "NOERROR" ? "green" : (rcode === "NXDOMAIN" ? "gray" : "amber"));
+    let head = '<span class="diag-up-name">' + esc(diagAttemptName(a)) + '</span>';
+    if (a.protocol) head += ' <span class="badge gray">' + esc(String(a.protocol).toUpperCase()) + '</span>';
+    head += ' <span class="badge ' + badge + '">' + esc(rcode) + '</span>';
+    const lat = Number(a.latency_ms);
+    if (fastest !== null && ok && Number.isFinite(lat) && Math.abs(lat - fastest) < 1e-6) {
+      head += ' <span class="badge green">' + esc(t("adv_diag_fastest")) + '</span>';
+    }
+    head += '<span class="diag-latency">' + esc(fmtMs(Number.isFinite(lat) ? lat : 0)) + '</span>';
+    let body = "";
+    if (!ok) {
+      body = '<div class="diag-error">' + esc(a.error || t("adv_diag_failed")) + '</div>';
+    } else {
+      const answers = Array.isArray(a.answers) ? a.answers : [];
+      const total = Number(a.answers_total) || answers.length;
+      if (answers.length) {
+        body = '<div class="diag-answers">' + answers.map(x =>
+          '<div><span class="badge gray">' + esc(x.type) + '</span> <span class="mono">' + esc(x.value) + '</span> <span class="muted small">TTL ' + esc(x.ttl) + 's</span></div>'
+        ).join("") + '</div>';
+        if (total > answers.length) body += '<div class="muted small" style="margin-top:4px">' + esc(t("adv_diag_more", { n: total - answers.length })) + '</div>';
+      } else {
+        body = '<div class="muted small" style="margin-top:5px">' + esc(t("adv_diag_no_answer")) + '</div>';
+      }
+    }
+    return '<div class="diag-result ' + cls + '"><div class="diag-head">' + head + '</div>' + body + '</div>';
+  }).join("") || '<div class="empty-mini" style="padding:14px 8px">' + esc(t("adv_diag_empty")) + '</div>';
+  if (copy) copy.hidden = false;
+}
+function diagReportPlainText() {
+  const data = state.diagReport;
+  if (!data) return "";
+  const report = data.report || {};
+  const lines = [];
+  lines.push(String(data.name || "") + " " + String(data.type || "") + " · " + t("adv_diag_mode_" + (report.mode || "auto")));
+  const meta = [];
+  if (report.rule) meta.push(t("adv_diag_rule") + ": " + report.rule);
+  if (report.group) meta.push(t("adv_diag_group") + ": " + report.group);
+  if (report.selection) meta.push(t("adv_diag_selection") + ": " + report.selection);
+  if (report.hedge) meta.push("hedge");
+  if (report.fallback) meta.push("fallback");
+  if (report.total_ms !== undefined && report.total_ms !== null) meta.push(t("adv_diag_total") + ": " + fmtMs(report.total_ms));
+  if (meta.length) lines.push(meta.join(" · "));
+  for (const a of (report.attempts || [])) {
+    const head = diagAttemptName(a) + (a.protocol ? " [" + String(a.protocol).toUpperCase() + "]" : "") + " " + (a.rcode || "") + " " + fmtMs(Number(a.latency_ms) || 0);
+    lines.push(head + (!a.ok && a.error ? " — " + a.error : ""));
+    for (const x of (a.answers || [])) lines.push("  " + x.type + " " + x.value + " (TTL " + x.ttl + "s)");
+    const shown = (a.answers || []).length, total = Number(a.answers_total) || shown;
+    if (total > shown) lines.push("  ... +" + (total - shown));
+  }
+  return lines.join("\n");
+}
+async function copyDiagReport() {
+  const text = diagReportPlainText();
+  if (!text) return;
+  await copyPlainText(text, t("adv_diag_copied"));
+}
+async function runAdvancedDiagnose() {
+  const input = $("#diagName"), type = $("#diagType"), modeSel = $("#diagMode"), btn = $("#diagRun"), box = $("#diagResults"), summary = $("#diagSummary"), copy = $("#diagCopy");
+  if (!input || !modeSel || !box) return;
+  const name = input.value.trim();
+  if (!name) { toast(t("adv_diag_name_invalid"), "err"); input.focus(); return; }
+  const mode = modeSel.value || "auto";
+  let upstream = "";
+  if (mode === "upstream") {
+    await populateDiagUpstreams(false);
+    const upSel = $("#diagUpstream");
+    upstream = upSel ? upSel.value : "";
+    if (!upstream) { toast(t("adv_diag_upstream_missing"), "err"); return; }
+  }
+  const body = { name: name, type: (type && type.value) || "A", mode: mode };
+  if (upstream) body.upstream = upstream;
+  setBusy(btn, true, t("adv_diag_running"));
+  if (copy) copy.hidden = true;
+  if (summary) summary.textContent = "";
+  box.innerHTML = '<div class="diag-result neutral"><div class="diag-head"><span class="spinner"></span>' + esc(t("adv_diag_running")) + '</div></div>';
+  try {
+    const res = await api("/api/dns/diagnose", { method: "POST", body: body });
+    state.diagReport = res;
+    renderDiagReport();
+  } catch (err) {
+    state.diagReport = null;
+    box.innerHTML = '<div class="diag-result bad"><div class="diag-head">' + esc(t("adv_diag_failed")) + '</div><div class="diag-error">' + esc(errText(err)) + '</div></div>';
+    if (copy) copy.hidden = true;
+  } finally {
+    setBusy(btn, false);
+  }
 }
 function downloadConfigBackup() {
   const tab = $("#cfgToml");
@@ -3313,13 +3788,43 @@ function bindEvents() {
   const cfgOptimisticSave = $("#cfgOptimisticSave");
   if (cfgOptimisticSave) cfgOptimisticSave.addEventListener("click", saveOptimisticConfig);
   const cfgCacheRefresh = $("#cfgCacheRefresh");
-  if (cfgCacheRefresh) cfgCacheRefresh.addEventListener("click", () => refreshCacheStats().catch(err => toast(errText(err), "err")));
+  if (cfgCacheRefresh) cfgCacheRefresh.addEventListener("click", () => {
+    refreshCacheStats().catch(err => toast(errText(err), "err"));
+    const mgr = $("#cfgCacheManager");
+    if (mgr && mgr.open) loadCacheEntries(true).catch(err => { if (err.status !== 401) toast(errText(err), "err"); });
+  });
   const cfgCacheClear = $("#cfgCacheClear");
   if (cfgCacheClear) cfgCacheClear.addEventListener("click", clearDnsCache);
+  const cfgCacheQuery = $("#cfgCacheQuery");
+  if (cfgCacheQuery) cfgCacheQuery.addEventListener("click", () => loadCacheEntries(true).catch(err => { if (err.status !== 401) toast(errText(err), "err"); }));
+  const cfgCacheMore = $("#cfgCacheMore");
+  if (cfgCacheMore) cfgCacheMore.addEventListener("click", () => { if (state.cacheHasMore) loadCacheEntries(false).catch(err => { if (err.status !== 401) toast(errText(err), "err"); }); });
+  const cfgCacheSearch = $("#cfgCacheSearch");
+  if (cfgCacheSearch) cfgCacheSearch.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); loadCacheEntries(true).catch(err => { if (err.status !== 401) toast(errText(err), "err"); }); } });
+  const cfgCacheType = $("#cfgCacheType");
+  if (cfgCacheType) cfgCacheType.addEventListener("change", () => { const mgr = $("#cfgCacheManager"); if (mgr && mgr.open) loadCacheEntries(true).catch(err => { if (err.status !== 401) toast(errText(err), "err"); }); });
+  const cfgCacheManager = $("#cfgCacheManager");
+  if (cfgCacheManager) cfgCacheManager.addEventListener("toggle", () => {
+    if (cfgCacheManager.open) loadCacheEntries(true).catch(err => { if (err.status !== 401) toast(errText(err), "err"); });
+  });
+  document.addEventListener("click", e => {
+    const btn = e.target.closest("[data-cache-del]");
+    if (btn) deleteCacheEntry(Number(btn.dataset.cacheDel));
+  });
   const cfgDnsTestBtn = $("#cfgDnsTestBtn");
   if (cfgDnsTestBtn) cfgDnsTestBtn.addEventListener("click", runDnsTest);
   const cfgDnsTestInput = $("#cfgDnsTestInput");
   if (cfgDnsTestInput) cfgDnsTestInput.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); runDnsTest(); } });
+  const diagRun = $("#diagRun");
+  if (diagRun) diagRun.addEventListener("click", runAdvancedDiagnose);
+  const diagName = $("#diagName");
+  if (diagName) diagName.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); runAdvancedDiagnose(); } });
+  const diagMode = $("#diagMode");
+  if (diagMode) diagMode.addEventListener("change", syncDiagModeUI);
+  const diagCopy = $("#diagCopy");
+  if (diagCopy) diagCopy.addEventListener("click", copyDiagReport);
+  const cfgAdvDiagCard = $("#cfgAdvDiagCard");
+  if (cfgAdvDiagCard) cfgAdvDiagCard.addEventListener("toggle", () => { if (cfgAdvDiagCard.open) syncDiagModeUI(); });
   const cfgConfigDownload = $("#cfgConfigDownload");
   if (cfgConfigDownload) cfgConfigDownload.addEventListener("click", downloadConfigBackup);
   const cfgConfigImportBtn = $("#cfgConfigImportBtn"), cfgConfigImport = $("#cfgConfigImport");

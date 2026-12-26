@@ -3,12 +3,15 @@
 //! 使用轻量 HTTP/1.1 服务（与 NSGoGoGo 面板同样零框架依赖），默认监听 0.0.0.0:8080。
 
 use std::collections::{HashMap, VecDeque};
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::path::{Path, PathBuf};
+use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
+use hickory_server::proto::op::{Message, MessageType, OpCode, Query};
+use hickory_server::proto::rr::{Name, RecordType};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
@@ -17,8 +20,9 @@ use tokio::sync::{Mutex as AsyncMutex, Notify};
 use tracing::{debug, info, warn};
 
 use crate::auth::{AdminStore, random_token, validate_new_password};
+use crate::cache::{CacheKey, CacheListEntry};
 use crate::config::Config;
-use crate::ecs::EcsSettings;
+use crate::ecs::{EcsKey, EcsSettings};
 use crate::home_settings::{
     HomeSettings, HomeUpdateSettings, HomeUpstream, bootstrap_candidates, default_upstreams,
     normalize_upstream, preset_bootstrap, resolve_bootstrap,
@@ -749,9 +753,11 @@ async fn route(req: &Req, state: &HomePanelState, peer: IpAddr) -> HttpResponse 
         ("GET", "/api/history") => handle_history(req, state),
         ("GET", "/api/queries") => handle_queries(req, state),
         ("GET", "/api/queries/export") => handle_queries_export(req, state),
-        ("GET", "/api/cache") => handle_cache_get(state),
+        ("GET", "/api/cache") => handle_cache_get(req, state),
         ("POST", "/api/cache/clear") => handle_cache_clear(state),
+        ("POST", "/api/cache/delete") => handle_cache_delete(req, state).await,
         ("POST", "/api/dns/test") => handle_dns_test(req, state).await,
+        ("POST", "/api/dns/diagnose") => handle_dns_diagnose(req, state).await,
         ("GET", "/api/upstreams") => handle_upstreams(state),
         ("POST", "/api/upstreams") => handle_upstream_save(req, state).await,
         ("POST", "/api/upstreams/delete") => handle_upstream_delete(req, state).await,
@@ -1126,24 +1132,171 @@ fn query_entry_matches(entry: &QueryEntry, f: &QueryFilter) -> bool {
         && (f.4.is_empty() || entry.source.eq_ignore_ascii_case(&f.4))
 }
 
-fn handle_cache_get(state: &HomePanelState) -> HttpResponse {
+fn cache_key_json(key: &CacheKey) -> Value {
+    let (kind, addr, prefix) = match key.ecs {
+        EcsKey::None => ("none", String::new(), 0u8),
+        EcsKey::V4(addr, prefix) => ("v4", Ipv4Addr::from(addr).to_string(), prefix),
+        EcsKey::V6(addr, prefix) => ("v6", Ipv6Addr::from(addr).to_string(), prefix),
+    };
+    json!({
+        "name": key.name.to_ascii(),
+        "qtype": key.qtype,
+        "qclass": key.qclass,
+        "dnssec_ok": key.dnssec_ok,
+        "ecs_kind": kind,
+        "ecs_addr": addr,
+        "ecs_prefix": prefix,
+        "view_id": key.view_id,
+    })
+}
+
+fn cache_entry_row_json(row: &CacheListEntry) -> Value {
+    let key = &row.key;
+    let ecs_text = match key.ecs {
+        EcsKey::None => String::new(),
+        EcsKey::V4(addr, prefix) => format!("{}/{prefix}", Ipv4Addr::from(addr)),
+        EcsKey::V6(addr, prefix) => format!("{}/{prefix}", Ipv6Addr::from(addr)),
+    };
+    json!({
+        "key": cache_key_json(key),
+        "domain": key.name.to_ascii().trim_end_matches('.').to_ascii_lowercase(),
+        "type": RecordType::from(key.qtype).to_string(),
+        "qtype": key.qtype,
+        "class": if key.qclass == 1 { "IN".to_string() } else { key.qclass.to_string() },
+        "qclass": key.qclass,
+        "dnssec_ok": key.dnssec_ok,
+        "view_id": key.view_id,
+        "ecs": ecs_text,
+        "fresh": row.fresh,
+        "remaining_ttl": row.remaining_ttl,
+        "original_ttl": row.original_ttl,
+        "keep_secs": row.keep_secs,
+        "age_secs": row.age_secs,
+        "hits": row.hits,
+        "negative": row.negative,
+        "bytes": row.bytes,
+    })
+}
+
+fn handle_cache_get(req: &Req, state: &HomePanelState) -> HttpResponse {
     let cache = &state.resolver.cache;
     let cfg = &state.base_config.cache;
-    json_resp(
-        200,
-        &json!({
-            "ok": true,
-            "entries": cache.entry_count(),
-            "bytes": cache.approx_bytes(),
-            "max_entries": cfg.max_entries,
-            "max_bytes": cfg.max_bytes,
-            "min_ttl_secs": cfg.min_ttl_secs,
-            "max_ttl_secs": cfg.max_ttl_secs,
-            "optimistic": cfg.optimistic,
-            "stale_secs": cfg.stale_secs,
-            "stale_reply_ttl_secs": cfg.stale_reply_ttl_secs,
-        }),
-    )
+    let mut body = json!({
+        "ok": true,
+        "entries": cache.entry_count(),
+        "bytes": cache.approx_bytes(),
+        "max_entries": cfg.max_entries,
+        "max_bytes": cfg.max_bytes,
+        "min_ttl_secs": cfg.min_ttl_secs,
+        "max_ttl_secs": cfg.max_ttl_secs,
+        "optimistic": cfg.optimistic,
+        "stale_secs": cfg.stale_secs,
+        "stale_reply_ttl_secs": cfg.stale_reply_ttl_secs,
+    });
+    if req.query_param("list").as_deref() == Some("1") {
+        let search = req
+            .query_param("search")
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase();
+        if search.chars().count() > 128 {
+            return api_error(400, "invalid_search", "搜索内容不能超过 128 个字符");
+        }
+        let type_filter = match req.query_param("type") {
+            None => None,
+            Some(raw) if raw.trim().is_empty() || raw.eq_ignore_ascii_case("all") => None,
+            Some(raw) => match parse_panel_record_type(&raw) {
+                Some(qtype) => Some(u16::from(qtype)),
+                None => return api_error(400, "invalid_type", "不支持的记录类型"),
+            },
+        };
+        let limit = req
+            .query_param("limit")
+            .and_then(|v| v.parse::<usize>().ok())
+            .unwrap_or(50)
+            .clamp(1, 200);
+        let offset = req
+            .query_param("offset")
+            .and_then(|v| v.parse::<usize>().ok())
+            .unwrap_or(0)
+            .min(1_000_000);
+        let (matched, rows) = cache.list_entries(&search, type_filter, limit, offset);
+        let items: Vec<Value> = rows.iter().map(cache_entry_row_json).collect();
+        let has_more = offset.saturating_add(items.len()) < matched;
+        body["items"] = json!(items);
+        body["matched"] = json!(matched);
+        body["limit"] = json!(limit);
+        body["offset"] = json!(offset);
+        body["has_more"] = json!(has_more);
+    }
+    json_resp(200, &body)
+}
+
+async fn handle_cache_delete(req: &Req, state: &HomePanelState) -> HttpResponse {
+    #[derive(Deserialize)]
+    struct KeyReq {
+        name: String,
+        qtype: u16,
+        qclass: u16,
+        #[serde(default)]
+        dnssec_ok: bool,
+        #[serde(default)]
+        ecs_kind: String,
+        #[serde(default)]
+        ecs_addr: String,
+        #[serde(default)]
+        ecs_prefix: u8,
+        #[serde(default)]
+        view_id: u32,
+    }
+    #[derive(Deserialize)]
+    struct DeleteReq {
+        key: KeyReq,
+    }
+    let body: DeleteReq = match req.json() {
+        Ok(body) => body,
+        Err(resp) => return resp,
+    };
+    let key = &body.key;
+    let Ok(name) = Name::from_ascii(key.name.trim()) else {
+        return api_error(400, "invalid_cache_key", "缓存键域名无效");
+    };
+    let name = name.to_lowercase();
+    let ecs = match key.ecs_kind.as_str() {
+        "" | "none" => EcsKey::None,
+        "v4" => {
+            if key.ecs_prefix > 32 {
+                return api_error(400, "invalid_cache_key", "缓存键 ECS 前缀无效");
+            }
+            match Ipv4Addr::from_str(key.ecs_addr.trim()) {
+                Ok(addr) => EcsKey::V4(u32::from(addr), key.ecs_prefix),
+                Err(_) => return api_error(400, "invalid_cache_key", "缓存键 ECS 地址无效"),
+            }
+        }
+        "v6" => {
+            if key.ecs_prefix > 128 {
+                return api_error(400, "invalid_cache_key", "缓存键 ECS 前缀无效");
+            }
+            match Ipv6Addr::from_str(key.ecs_addr.trim()) {
+                Ok(addr) => EcsKey::V6(u128::from(addr), key.ecs_prefix),
+                Err(_) => return api_error(400, "invalid_cache_key", "缓存键 ECS 地址无效"),
+            }
+        }
+        _ => return api_error(400, "invalid_cache_key", "缓存键 ECS 类型无效"),
+    };
+    let key = CacheKey {
+        name,
+        qtype: key.qtype,
+        qclass: key.qclass,
+        dnssec_ok: key.dnssec_ok,
+        ecs,
+        view_id: key.view_id,
+    };
+    let removed = state.resolver.cache.remove_key(&key);
+    if removed {
+        info!(domain = %key.name, qtype = key.qtype, "panel deleted one DNS cache entry");
+    }
+    json_resp(200, &json!({ "ok": true, "removed": removed }))
 }
 
 fn handle_cache_clear(state: &HomePanelState) -> HttpResponse {
@@ -1234,6 +1387,138 @@ async fn handle_dns_test(req: &Req, state: &HomePanelState) -> HttpResponse {
                 "trace": trace,
             }),
         ),
+    }
+}
+
+fn parse_panel_record_type(input: &str) -> Option<RecordType> {
+    match input.trim().to_ascii_uppercase().as_str() {
+        "A" => Some(RecordType::A),
+        "AAAA" => Some(RecordType::AAAA),
+        "CAA" => Some(RecordType::CAA),
+        "CNAME" => Some(RecordType::CNAME),
+        "HTTPS" => Some(RecordType::HTTPS),
+        "MX" => Some(RecordType::MX),
+        "NS" => Some(RecordType::NS),
+        "PTR" => Some(RecordType::PTR),
+        "SOA" => Some(RecordType::SOA),
+        "SRV" => Some(RecordType::SRV),
+        "SVCB" => Some(RecordType::SVCB),
+        "TXT" => Some(RecordType::TXT),
+        _ => None,
+    }
+}
+
+fn reverse_dns_name(ip: IpAddr) -> String {
+    match ip {
+        IpAddr::V4(v4) => {
+            let o = v4.octets();
+            format!("{}.{}.{}.{}.in-addr.arpa.", o[3], o[2], o[1], o[0])
+        }
+        IpAddr::V6(v6) => {
+            let mut labels = Vec::with_capacity(32);
+            for byte in v6.octets().iter().rev() {
+                labels.push(format!("{:x}", byte & 0x0f));
+                labels.push(format!("{:x}", byte >> 4));
+            }
+            format!("{}.ip6.arpa.", labels.join("."))
+        }
+    }
+}
+
+fn normalize_panel_query_name(input: &str, qtype: RecordType) -> Option<Name> {
+    let trimmed = input.trim();
+    if qtype == RecordType::PTR
+        && let Ok(ip) = IpAddr::from_str(trimmed)
+    {
+        return Name::from_ascii(reverse_dns_name(ip)).ok();
+    }
+    let raw = trimmed.trim_end_matches('.').to_ascii_lowercase();
+    if raw.is_empty()
+        || raw.len() > 253
+        || !raw
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.' || b == b'_')
+        || raw.split('.').any(|label| label.is_empty() || label.len() > 63)
+    {
+        return None;
+    }
+    Name::from_ascii(format!("{raw}.")).ok()
+}
+
+async fn handle_dns_diagnose(req: &Req, state: &HomePanelState) -> HttpResponse {
+    #[derive(Deserialize)]
+    struct DiagReq {
+        name: String,
+        #[serde(rename = "type", default)]
+        qtype: Option<String>,
+        #[serde(default)]
+        mode: Option<String>,
+        #[serde(default)]
+        upstream: Option<String>,
+    }
+    let body: DiagReq = match req.json() {
+        Ok(body) => body,
+        Err(resp) => return resp,
+    };
+    let type_name = body
+        .qtype
+        .unwrap_or_else(|| "A".to_string())
+        .trim()
+        .to_ascii_uppercase();
+    let Some(qtype) = parse_panel_record_type(&type_name) else {
+        return api_error(400, "invalid_type", "不支持的记录类型");
+    };
+    let Some(qname) = normalize_panel_query_name(&body.name, qtype) else {
+        return api_error(400, "invalid_domain", "请输入有效的域名（PTR 可直接填 IP）");
+    };
+    let mode = body
+        .mode
+        .unwrap_or_else(|| "auto".to_string())
+        .trim()
+        .to_ascii_lowercase();
+    if !matches!(mode.as_str(), "auto" | "compare" | "upstream") {
+        return api_error(400, "invalid_mode", "不支持的诊断方式");
+    }
+    let upstream = body
+        .upstream
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty());
+    if mode == "upstream" {
+        let Some(name) = upstream.as_deref() else {
+            return api_error(400, "invalid_upstream", "请选择一个上游");
+        };
+        let pool = state.resolver.pool.load_full();
+        if pool.upstream_by_name(name).is_none() {
+            return api_error(400, "invalid_upstream", &format!("未知的上游: {name}"));
+        }
+    }
+    let mut msg = Message::new(rand::random::<u16>(), MessageType::Query, OpCode::Query);
+    msg.add_query(Query::query(qname.clone(), qtype));
+    msg.metadata.recursion_desired = true;
+    let started = Instant::now();
+    match state
+        .resolver
+        .diagnose(
+            &msg,
+            IpAddr::V4(Ipv4Addr::LOCALHOST),
+            &mode,
+            upstream.as_deref(),
+        )
+        .await
+    {
+        Ok(report) => json_resp(
+            200,
+            &json!({
+                "ok": true,
+                "name": body.name.trim(),
+                "query": qname.to_ascii(),
+                "type": type_name,
+                "mode": mode,
+                "elapsed_ms": (started.elapsed().as_secs_f64() * 1000.0 * 10.0).round() / 10.0,
+                "report": report,
+            }),
+        ),
+        Err(err) => api_error(400, "diagnose_unavailable", &format!("{err:#}")),
     }
 }
 
@@ -2577,5 +2862,30 @@ mod tests {
         let (local, others) = split_client_dns_addresses("192.168.1.17", "linux", lan);
         assert!(local.is_empty());
         assert_eq!(others, vec!["192.168.1.17"]);
+    }
+
+    #[test]
+    fn panel_record_types_and_ptr_names() {
+        assert_eq!(
+            parse_panel_record_type("https").unwrap().to_string(),
+            "HTTPS"
+        );
+        assert_eq!(parse_panel_record_type(" mx ").unwrap().to_string(), "MX");
+        assert!(parse_panel_record_type("ANY").is_none());
+        assert!(parse_panel_record_type("bogus").is_none());
+        assert_eq!(
+            reverse_dns_name("1.2.3.4".parse().unwrap()),
+            "4.3.2.1.in-addr.arpa."
+        );
+        let v6 = reverse_dns_name("2001:db8::1".parse().unwrap());
+        assert!(v6.starts_with("1.0.0.0."));
+        assert!(v6.ends_with(".ip6.arpa."));
+        assert!(Name::from_ascii(&v6).is_ok());
+        let ptr = normalize_panel_query_name("9.9.9.9", RecordType::PTR).unwrap();
+        assert_eq!(ptr.to_ascii(), "9.9.9.9.in-addr.arpa.");
+        let txt = normalize_panel_query_name("_dmarc.example.com.", RecordType::TXT).unwrap();
+        assert_eq!(txt.to_ascii(), "_dmarc.example.com.");
+        assert!(normalize_panel_query_name("bad domain", RecordType::A).is_none());
+        assert!(normalize_panel_query_name("", RecordType::A).is_none());
     }
 }

@@ -254,6 +254,21 @@ impl EntryExpiry {
     }
 }
 
+/// 缓存管理页的一行条目（只读快照；不含解析后的应答，避免面板遍历时逐条解码）。
+#[derive(Debug, Clone)]
+pub struct CacheListEntry {
+    pub key: CacheKey,
+    pub fresh: bool,
+    pub remaining_ttl: u32,
+    /// 距离 Moka 自动清除还剩的秒数（= 原始 TTL + 乐观缓存窗口 - 年龄）。
+    pub keep_secs: u64,
+    pub original_ttl: u32,
+    pub age_secs: u64,
+    pub hits: u32,
+    pub negative: bool,
+    pub bytes: u32,
+}
+
 #[derive(Debug, Clone)]
 pub struct DnsCache {
     inner: Cache<CacheKey, Arc<CachedEntry>>,
@@ -660,6 +675,78 @@ impl DnsCache {
             }
         }
         None
+    }
+
+    /// 面板缓存管理：单次遍历筛选仍有效/乐观窗口内的条目，按命中次数降序、域名升序排序后分页。
+    /// `search_lower` 必须是已转小写并 trim 的域名子串；`qtype` 为 None 表示全部类型。
+    /// 返回（匹配总数, 当前页）。热路径不调用本方法。
+    pub fn list_entries(
+        &self,
+        search_lower: &str,
+        qtype: Option<u16>,
+        limit: usize,
+        offset: usize,
+    ) -> (usize, Vec<CacheListEntry>) {
+        self.inner.run_pending_tasks();
+        let mut rows: Vec<CacheListEntry> = Vec::new();
+        for (key, entry) in self.inner.iter() {
+            let elapsed = entry.inserted.elapsed().as_secs();
+            let ttl = u64::from(entry.ttl);
+            let keep_until = ttl.saturating_add(self.stale_secs);
+            if elapsed >= keep_until {
+                continue;
+            }
+            if qtype.is_some_and(|want| key.qtype != want) {
+                continue;
+            }
+            if !search_lower.is_empty() {
+                let domain = key.name.to_ascii().to_ascii_lowercase();
+                if !domain.contains(search_lower) {
+                    continue;
+                }
+            }
+            let fresh = elapsed < ttl;
+            rows.push(CacheListEntry {
+                key: key.as_ref().clone(),
+                fresh,
+                remaining_ttl: if fresh { (ttl - elapsed) as u32 } else { 0 },
+                keep_secs: keep_until - elapsed,
+                original_ttl: entry.ttl,
+                age_secs: elapsed,
+                hits: entry.hits.load(Ordering::Relaxed),
+                negative: entry.negative,
+                bytes: entry_weight(&key, &entry),
+            });
+        }
+        rows.sort_by(|a, b| {
+            b.hits
+                .cmp(&a.hits)
+                .then_with(|| a.key.name.cmp(&b.key.name))
+                .then_with(|| a.key.qtype.cmp(&b.key.qtype))
+                .then_with(|| a.key.qclass.cmp(&b.key.qclass))
+                .then_with(|| a.key.to_string().cmp(&b.key.to_string()))
+        });
+        let matched = rows.len();
+        let items = rows.into_iter().skip(offset).take(limit).collect();
+        (matched, items)
+    }
+
+    /// 删除精确匹配的单条缓存键（同时清掉对应失败短缓存）；返回是否删到了条目。
+    pub fn remove_key(&self, key: &CacheKey) -> bool {
+        let existed = self.inner.get(key).is_some();
+        if existed {
+            self.inner.invalidate(key);
+        }
+        let failure_removed = self
+            .failures
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .remove(key)
+            .is_some();
+        if existed {
+            self.inner.run_pending_tasks();
+        }
+        existed || failure_removed
     }
 
     /// 按域名清空所有类型/ECS/DO 位组合的缓存与失败短缓存。
@@ -1205,6 +1292,96 @@ mod tests {
         cache.insert(&key, &msg);
         assert_eq!(cache.clear_all(), 1);
         assert!(cache.peek_fresh(&key).is_none());
+    }
+
+    #[test]
+    fn list_entries_filters_sorts_pages_and_removes_single_key() {
+        let cache = DnsCache::new(100, 1, 300, 60);
+        let make_msg = |name: &str| {
+            let fqdn = format!("{name}.");
+            let mut msg = Message::new(1, MessageType::Response, OpCode::Query);
+            msg.add_query(Query::query(Name::from_str(&fqdn).unwrap(), RecordType::A));
+            msg.add_answer(Record::from_rdata(
+                Name::from_str(&fqdn).unwrap(),
+                100,
+                RData::A("198.51.100.34".parse().unwrap()),
+            ));
+            msg
+        };
+        let msg_a = make_msg("example.com");
+        let msg_b = make_msg("api.example.com");
+        let msg_c = make_msg("sample.org");
+        let key_a = DnsCache::make_key(&msg_a, EcsKey::None).unwrap();
+        let key_b = DnsCache::make_key(&msg_b, EcsKey::None).unwrap();
+        let key_c = DnsCache::make_key(&msg_c, EcsKey::None).unwrap();
+        cache.insert(&key_a, &msg_a);
+        cache.insert(&key_b, &msg_b);
+        cache.insert(&key_c, &msg_c);
+        assert!(cache.get_fresh(&key_a).is_some());
+        assert!(cache.get_fresh(&key_a).is_some());
+        assert!(cache.get_fresh(&key_b).is_some());
+
+        let (matched, items) = cache.list_entries("", None, 50, 0);
+        assert_eq!(matched, 3);
+        assert_eq!(items[0].key.name.to_ascii(), "example.com.");
+        assert_eq!(items[0].hits, 2);
+        assert!(items[0].fresh);
+        assert!(items[0].remaining_ttl <= 100);
+        assert!(items[0].keep_secs > 100);
+        assert!(items[0].bytes > 0);
+
+        let (matched, items) = cache.list_entries("example.com", None, 50, 0);
+        assert_eq!(matched, 2);
+        assert_eq!(items.len(), 2);
+        let (matched, page) = cache.list_entries("example.com", None, 1, 1);
+        assert_eq!(matched, 2);
+        assert_eq!(page.len(), 1);
+        assert_eq!(page[0].key.name.to_ascii(), "api.example.com.");
+        let (matched, _) = cache.list_entries("example.com", Some(28), 50, 0);
+        assert_eq!(matched, 0);
+        let (matched, _) = cache.list_entries("missing.invalid", None, 50, 0);
+        assert_eq!(matched, 0);
+
+        assert!(cache.remove_key(&key_a));
+        assert!(cache.get_fresh(&key_a).is_none());
+        assert!(!cache.remove_key(&key_a));
+        let (matched, _) = cache.list_entries("example.com", None, 50, 0);
+        assert_eq!(matched, 1, "只应删除精确匹配的一条键");
+        assert!(cache.get_fresh(&key_b).is_some());
+    }
+
+    #[test]
+    fn list_entries_marks_optimistic_stale_and_skips_when_expired() {
+        let msg = response(30);
+        let key = DnsCache::make_key(&msg, EcsKey::None).unwrap();
+        let cache = DnsCache::new(100, 1, 300, 60);
+        let entry = make_cached_entry_at(
+            &msg,
+            1,
+            false,
+            Instant::now() - Duration::from_secs(2),
+        )
+        .unwrap();
+        cache.inner.insert(key.clone(), Arc::new(entry));
+        let (matched, items) = cache.list_entries("example.com", Some(1), 50, 0);
+        assert_eq!(matched, 1);
+        assert!(!items[0].fresh);
+        assert_eq!(items[0].remaining_ttl, 0);
+        assert_eq!(items[0].original_ttl, 1);
+        assert_eq!(items[0].age_secs, 2);
+        assert_eq!(items[0].keep_secs, 59);
+
+        let no_stale = DnsCache::new(100, 1, 300, 0);
+        let entry = make_cached_entry_at(
+            &msg,
+            1,
+            false,
+            Instant::now() - Duration::from_secs(2),
+        )
+        .unwrap();
+        no_stale.inner.insert(key, Arc::new(entry));
+        let (matched, _) = no_stale.list_entries("", None, 50, 0);
+        assert_eq!(matched, 0, "关闭乐观缓存后不应列出已过期条目");
     }
 
     #[test]

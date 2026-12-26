@@ -9,10 +9,14 @@ use hickory_server::proto::op::{Message, MessageType, ResponseCode};
 use hickory_server::proto::rr::rdata::opt::EdnsCode;
 use hickory_server::proto::rr::{Record, RecordType};
 use tokio::sync::{Mutex as TokioMutex, Semaphore};
+use tokio::task::JoinSet;
 
 use crate::acl::{AccessControl, RateDecision};
 use crate::cache::{CacheKey, DnsCache};
 use crate::config::{FastestIpConfig, PerformanceConfig, StalePolicy};
+use crate::diagnostics::{
+    DiagnoseAnswer, DiagnoseAttempt, DiagnoseReport, MAX_DIAGNOSE_ANSWERS, MAX_DIAGNOSE_UPSTREAMS,
+};
 use crate::ecs::{EcsKey, EcsSettings};
 use crate::fastpath::{build_fast_reply_into, build_fast_reply_into_limit, parse_fast_query};
 use crate::hosts::LocalHosts;
@@ -60,6 +64,58 @@ impl QueryPlan {
 
 fn elapsed_ms(d: Duration) -> f64 {
     (d.as_secs_f64() * 1000.0 * 100.0).round() / 100.0
+}
+
+fn diagnose_rcode(response: &Message) -> String {
+    format!("{:?}", response.metadata.response_code).to_ascii_uppercase()
+}
+
+fn attempt_from_result(
+    upstream: &str,
+    protocol: &str,
+    latency_ms: f64,
+    result: Result<Message>,
+) -> DiagnoseAttempt {
+    match result {
+        Ok(response) => {
+            let mut answers = Vec::new();
+            let mut answers_total = 0usize;
+            for record in &response.answers {
+                if record.record_type() == RecordType::OPT {
+                    continue;
+                }
+                answers_total += 1;
+                if answers.len() < MAX_DIAGNOSE_ANSWERS {
+                    answers.push(DiagnoseAnswer {
+                        name: record.name.to_string(),
+                        record_type: record.record_type().to_string(),
+                        ttl: record.ttl,
+                        value: record.data.to_string(),
+                    });
+                }
+            }
+            DiagnoseAttempt {
+                upstream: upstream.to_string(),
+                protocol: protocol.to_string(),
+                ok: true,
+                rcode: diagnose_rcode(&response),
+                error: None,
+                latency_ms,
+                answers,
+                answers_total,
+            }
+        }
+        Err(err) => DiagnoseAttempt {
+            upstream: upstream.to_string(),
+            protocol: protocol.to_string(),
+            ok: false,
+            rcode: "ERROR".to_string(),
+            error: Some(format!("{err:#}")),
+            latency_ms,
+            answers: Vec::new(),
+            answers_total: 0,
+        },
+    }
 }
 
 fn local_trace(rule: &str, selection: &str, elapsed: Duration) -> QueryTrace {
@@ -443,6 +499,183 @@ impl Resolver {
     ) -> (Result<Message>, bool, QueryTrace) {
         let view = self.view_for(src);
         self.resolve_tracked_inner(request, src, view).await
+    }
+
+    /// 面板高级 DNS 诊断：不读取/写入缓存、不写查询日志。
+    ///
+    /// - `mode = "auto"`：按当前分流规则测一次（含 hosts / 本地条件转发 / 隧道 / fallback），
+    ///   不读缓存；
+    /// - `mode = "compare"`：按当前路由分组的全部上游并发查询，逐个返回 RCODE/耗时/应答；
+    ///   每个上游走只读诊断通道，不改变 successes/failures、EWMA 或熔断状态；
+    /// - `mode = "upstream"`：只查询 `upstream_name` 指定的上游（同样走只读诊断通道）。
+    pub async fn diagnose(
+        &self,
+        request: &Message,
+        src: IpAddr,
+        mode: &str,
+        upstream_name: Option<&str>,
+    ) -> Result<DiagnoseReport> {
+        let started = Instant::now();
+        let Some(query) = request.queries.first() else {
+            return Err(anyhow!("请求缺少问题段"));
+        };
+        let pool = self.pool.load_full();
+        let view = self.view_for(src);
+        let plan = self.plan_for_request(request, view.as_ref());
+        let mode_norm = mode.trim().to_ascii_lowercase();
+        let (rule, group, selection, hedge, fallback, attempts) = match mode_norm.as_str() {
+            "auto" => {
+                if let Some(response) = self.hosts.load().resolve(request) {
+                    (
+                        "hosts".to_string(),
+                        "local".to_string(),
+                        Some("hosts".to_string()),
+                        false,
+                        false,
+                        vec![attempt_from_result(
+                            "hosts",
+                            "local",
+                            elapsed_ms(started.elapsed()),
+                            Ok(response),
+                        )],
+                    )
+                } else {
+                    let local_forward = self.local_forward.load_full();
+                    if local_forward.matches_name(query.name()) {
+                        let local_started = Instant::now();
+                        let result = local_forward.query(request).await.map(|mut response| {
+                            finalize_response(&mut response, request);
+                            response
+                        });
+                        (
+                            "local_forward".to_string(),
+                            "local".to_string(),
+                            Some("local_forward".to_string()),
+                            false,
+                            false,
+                            vec![attempt_from_result(
+                                &local_forward.address().to_string(),
+                                "local",
+                                elapsed_ms(local_started.elapsed()),
+                                result,
+                            )],
+                        )
+                    } else {
+                        let query_started = Instant::now();
+                        let (result, decision) =
+                            self.query_upstreams_traced(&plan, request, src).await;
+                        let latency_ms = elapsed_ms(query_started.elapsed());
+                        let upstream = decision
+                            .upstream
+                            .clone()
+                            .unwrap_or_else(|| "上游".to_string());
+                        let protocol = pool
+                            .upstream_by_name(&upstream)
+                            .map(|up| up.protocol_name().to_string())
+                            .unwrap_or_default();
+                        let group = decision
+                            .group
+                            .clone()
+                            .unwrap_or_else(|| plan.primary_group.clone());
+                        (
+                            plan.rule.clone(),
+                            group,
+                            Some(decision.selection.clone()),
+                            decision.hedge,
+                            decision.fallback,
+                            vec![attempt_from_result(&upstream, &protocol, latency_ms, result)],
+                        )
+                    }
+                }
+            }
+            "compare" => {
+                if plan.primary_forwarded {
+                    return Err(anyhow!(
+                        "该域名分组由双机隧道转发，本机无法逐个上游对比；请改用“按当前分流”诊断"
+                    ));
+                }
+                let members = pool
+                    .group_upstreams(&plan.primary_group)
+                    .filter(|members| !members.is_empty())
+                    .ok_or_else(|| anyhow!("分组 {} 没有可用上游", plan.primary_group))?;
+                if members.len() > MAX_DIAGNOSE_UPSTREAMS {
+                    return Err(anyhow!(
+                        "该分组上游超过 {} 个，请改用“指定一个上游”诊断",
+                        MAX_DIAGNOSE_UPSTREAMS
+                    ));
+                }
+                let ecs = plan.effective_ecs.clone();
+                let mut set = JoinSet::new();
+                for (index, upstream) in members.into_iter().enumerate() {
+                    let request = request.clone();
+                    let ecs = ecs.clone();
+                    set.spawn(async move {
+                        let query_started = Instant::now();
+                        let result = upstream.diagnose(&request, src, &ecs).await;
+                        let attempt = attempt_from_result(
+                            upstream.display_name(),
+                            upstream.protocol_name(),
+                            elapsed_ms(query_started.elapsed()),
+                            result,
+                        );
+                        (index, attempt)
+                    });
+                }
+                let mut collected: Vec<(usize, DiagnoseAttempt)> = Vec::new();
+                while let Some(joined) = set.join_next().await {
+                    match joined {
+                        Ok(item) => collected.push(item),
+                        Err(err) => tracing::warn!(%err, "diagnostic upstream task failed"),
+                    }
+                }
+                collected.sort_by_key(|(index, _)| *index);
+                let attempts = collected.into_iter().map(|(_, attempt)| attempt).collect();
+                (
+                    plan.rule.clone(),
+                    plan.primary_group.clone(),
+                    Some("compare_all".to_string()),
+                    false,
+                    false,
+                    attempts,
+                )
+            }
+            "upstream" => {
+                let name = upstream_name
+                    .map(str::trim)
+                    .filter(|name| !name.is_empty())
+                    .ok_or_else(|| anyhow!("未指定上游"))?;
+                let upstream = pool
+                    .upstream_by_name(name)
+                    .ok_or_else(|| anyhow!("未知的上游: {name}"))?;
+                let query_started = Instant::now();
+                let result = upstream.diagnose(request, src, &plan.effective_ecs).await;
+                let attempt = attempt_from_result(
+                    upstream.display_name(),
+                    upstream.protocol_name(),
+                    elapsed_ms(query_started.elapsed()),
+                    result,
+                );
+                (
+                    plan.rule.clone(),
+                    plan.primary_group.clone(),
+                    Some("specific".to_string()),
+                    false,
+                    false,
+                    vec![attempt],
+                )
+            }
+            _ => return Err(anyhow!("不支持的诊断方式: {mode}")),
+        };
+        Ok(DiagnoseReport {
+            mode: mode_norm,
+            rule,
+            group,
+            selection,
+            hedge,
+            fallback,
+            attempts,
+            total_ms: elapsed_ms(started.elapsed()),
+        })
     }
 
     pub async fn resolve_tracked(

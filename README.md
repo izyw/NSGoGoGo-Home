@@ -8,14 +8,14 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MITNC--1.0%20(No%20Claude)-red.svg" alt="License: MITNC-1.0"></a>
   <img src="https://img.shields.io/badge/Rust-1.88%2B-orange.svg" alt="Rust 1.88+">
   <img src="https://img.shields.io/badge/platform-Linux%20%7C%20OpenWrt%20%7C%20Windows-lightgrey.svg" alt="Linux / OpenWrt / Windows">
-  <img src="https://img.shields.io/badge/tests-122%20passed-brightgreen.svg" alt="122 tests passed">
+  <img src="https://img.shields.io/badge/tests-126%20passed-brightgreen.svg" alt="126 tests passed">
 </p>
 
 面向家庭与小型局域网的 DNS 转发网关：局域网设备把 DNS 指向本机（UDP/TCP 53），
 本机按国内 / 国外域名分流，默认通过 **DoH / DoH3 / DoT / DoQ** 加密转发，也支持显式添加 **UDP / TCP** 明文上游（国内运营商 DNS 直连最快），
 并提供带账号登录、中英文切换、查询统计、查询日志和自动更新的可视化管理面板。
 
-- 版本：0.3.4
+- 版本：0.3.5
 - 可执行文件：`NSGoGoGo-Home`
 - 配置文件：`/etc/nsgogogo-home/config.toml`
 - 数据目录：`/var/lib/nsgogogo-home`
@@ -67,6 +67,8 @@ NSGoGoGo Home 运行在局域网里的一台常开设备（软路由、NAS、树
 | 国内规则更新 | 「更新」页显示当前规则数量与来源；规则来源下拉可选官方仓库、dnsmasq-china-list（社区高频更新）、Loyalsoldier 每日构建（china-list）或自定义 URL，点「更新规则」下载校验后写回配置并热重载；也支持每行一个域名、dnsmasq `server=/…` 与 `domain:…` 文本格式 |
 | 上游管理 | 面板自由增删改国内/国外上游：协议（DoH/DoH3/DoT/DoQ/UDP/TCP）、地址、引导 IP（可自动解析一次；UDP/TCP 不需要）、ECS 开关、DoH 独立代理、常用预设、在线测试连接；原子写入并热重载 |
 | 缓存 | 内存缓存（默认 100,000 条 / 64 MB），TTL 与负缓存；**乐观缓存（0.3.0 起，手动开关，默认关闭，对齐 AdGuard Home）**：可在「设置 → DNS 缓存 / 乐观缓存」开启；开启后新鲜 TTL 过期仍默认保留 **12 小时**（`stale_secs=43200`），命中立即回旧值（TTL 10 秒）并后台刷新，后台刷新同键 5 秒去重；可选 `verify`/`failure`；TTL 尾段预取、失败短缓存；**0.3.1 起面板显示缓存条目/内存占用并可一键清空缓存**；快照持久化保存乐观窗口内的过期条目（重启后仍可秒回，旧 C02 快照兼容）；0.1.7 起 A/AAAA 命中走 **wire 模板快路径**；0.1.8 起 UDP 为 **共享阻塞 socket + OS 线程 + recvmmsg/sendmmsg 批 16**；0.1.9 起 TCP 为 **阻塞连接线程 + BufReader + TCP_NODELAY**；**0.2.0 起缓存 wire-only 存储** |
+| 高级 DNS 诊断 | 「设置 → 高级 DNS 诊断工具箱」：A/AAAA/HTTPS/TXT/MX/CNAME/SVCB/NS/SOA/SRV/CAA/PTR（PTR 可直接填 IP）；「按当前分流（不读缓存）」、用 Tokio `JoinSet` **并发对比路由分组的全部上游**、或指定单个上游；对比/指定模式走只读诊断通道，不改变上游健康统计、不读不写缓存、不写查询日志；逐上游显示 RCODE/耗时/最快标记/应答，可复制结果；API `POST /api/dns/diagnose` 返回 JSON；详见 [`docs/diagnostics-and-cache.md`](docs/diagnostics-and-cache.md) |
+| 缓存条目管理 | 0.3.5 起「设置 → 缓存条目管理」支持按域名搜索、记录类型筛选、分页加载；显示 TTL/已存时间/命中次数/近似大小/ECS/View/负缓存/乐观过期状态；可**按精确缓存键删除单条**（同时清失败短缓存），下一次查询重新回源；列表不逐条解码 wire，服务端一次遍历筛选排序 |
 | 账号登录 | 默认 `admin` / `admin`，PBKDF2-HMAC-SHA256 加盐哈希（100,000 次迭代）存于 `admin.json`（0600）；HttpOnly + SameSite=Lax 会话 Cookie（内存会话，重启失效）；登录失败节流；修改密码后其他会话失效 |
 | 面板安全 | 所有写操作要求 `X-Requested-With: nsgogogo-home` 头（CSRF 防护）；CSP、X-Frame-Options、nosniff 等响应头；面板与 DNS 端口分离 |
 | 中英文切换 | 登录页与整个管理面板均支持简体中文 / English，随时切换并记忆在浏览器；登录页默认语言可由 `home.language` 指定 |
@@ -82,7 +84,7 @@ NSGoGoGo Home 运行在局域网里的一台常开设备（软路由、NAS、树
 | 跨架构 | x86_64 / aarch64 静态 musl 发布包，不依赖目标机 glibc；另提供 OpenWrt 版（`.ipk` / tar.gz，支持 x86_64、aarch64、armv7） |
 | OpenWrt 集成 |  `openwrt/` 打包：procd 服务、dnsmasq 自动转发与还原、真实客户端 IP 还原（`add-subnet` ECS）、OpenWrt 默认配置；详见 [`openwrt/README.openwrt.md`](openwrt/README.openwrt.md) |
 | Windows 版 | 单 exe：默认打开 580×448 现代卡片式 Win32 小型启动窗口（状态、网页地址/打开网页、网页端口默认 `127.0.0.1:3000` 占用自动顺延、开机自启、启动时隐藏到托盘、重启服务）；后台无窗口子进程跑 DNS/面板；网页端口可在小窗口或网页「设置」修改并双向同步，开机自启写入 Run 项 + 启动文件夹备用脚本；其余全部在网页配置；详见 [`docs/windows.md`](docs/windows.md) |
-| 设置页（全平台统一） | 所有版本共用网页面板：启动与访问（网页端口、开机自启与 Windows 自启自检）、运行诊断、账号与语言外观、DNS 缓存/乐观缓存（统计/清空/容量）、测试域名解析、实时日志、高级完整 `config.toml`；页面版本变化自动刷新；详见 [`docs/unified-config-panel.md`](docs/unified-config-panel.md) |
+| 设置页（全平台统一） | 所有版本共用网页面板：启动与访问（网页端口、开机自启与 Windows 自启自检）、运行诊断、账号与语言外观、DNS 缓存/乐观缓存（统计/清空/容量/**缓存条目搜索与单条删除**）、测试域名解析、**高级 DNS 诊断工具箱**、实时日志、高级完整 `config.toml`；页面版本变化自动刷新；详见 [`docs/unified-config-panel.md`](docs/unified-config-panel.md) 与 [`docs/diagnostics-and-cache.md`](docs/diagnostics-and-cache.md) |
 
 ## 性能实测（0.2.1，五方同轮）
 
