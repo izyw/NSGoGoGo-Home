@@ -573,6 +573,10 @@ pub struct PerformanceConfig {
     /// EDNS Padding 对齐块大小（64..=468，默认 468；仅在 edns_padding=true 时生效）。
     #[serde(default = "default_edns_padding_block")]
     pub edns_padding_block_size: usize,
+    /// IPv6 不可用/不稳定时过滤 AAAA（默认关闭）：AAAA 查询直接返回 NOERROR 空应答；
+    /// HTTPS/SVCB 应答移除 ipv6hint 参数并清除 AD 位。开启前请阅读面板/文档的 DNSSEC 提示。
+    #[serde(default)]
+    pub filter_aaaa: bool,
 }
 
 impl Default for PerformanceConfig {
@@ -597,6 +601,7 @@ impl Default for PerformanceConfig {
             upstream_consensus_votes: default_upstream_consensus_votes(),
             edns_padding: true,
             edns_padding_block_size: default_edns_padding_block(),
+            filter_aaaa: false,
         }
     }
 }
@@ -2440,6 +2445,18 @@ mod windows_config_tests {
         assert_eq!(cfg.home.udp_workers, 0);
         let resolved = cfg.home.data_dir.to_string_lossy();
         assert!(resolved.contains("NSGoGoGo Home") && resolved.ends_with("data"), "resolved={resolved}");
+    }
+
+    #[test]
+    fn filter_aaaa_defaults_false_and_roundtrips_true() {
+        assert!(!PerformanceConfig::default().filter_aaaa);
+        let text = std::fs::read_to_string(Path::new("config/home.toml.example")).unwrap();
+        let cfg = Config::parse_str(&text, Path::new("."), false).unwrap();
+        assert!(!cfg.performance.filter_aaaa);
+        assert!(text.contains("filter_aaaa = false"));
+        let enabled = text.replace("filter_aaaa = false", "filter_aaaa = true");
+        let reparsed = Config::parse_str(&enabled, Path::new("."), false).unwrap();
+        assert!(reparsed.performance.filter_aaaa);
     }
 
     #[test]

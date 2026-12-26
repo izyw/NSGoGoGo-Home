@@ -1,5 +1,17 @@
 # NSGoGoGo Home 更新日志
 
+## 0.3.8 - 2026-12-26
+
+- **IPv6 优化 / AAAA 过滤（默认关闭，面板手动开关）**：
+  - 新增 `[performance].filter_aaaa`（默认 `false`）与面板「设置 → IPv6 优化 / AAAA 过滤」开关，保存后约 3 秒热重载，无需重启。
+  - 开启后：AAAA 查询在 hosts/本地转发/缓存/上游之前直接返回合成 NODATA（NOERROR、空应答、保留问题段与 EDNS 基本字段、AD=0），不查上游；快路径对 AAAA 主动回退慢路径，开启前缓存的旧 AAAA 也不会漏出。HTTPS/SVCB 应答（含缓存命中与面板测试）移除 `ipv6hint`（SVCB key 6）并清除 AD，保留 `alpn`/`ipv4hint` 等参数；缓存的原始应答不被改写，关闭开关立即恢复。
+  - 面板帮助与文档明确提示：DNSSEC 严格校验客户端请勿开启；诊断工具箱保持展示上游原始应答。配置模板（Linux/OpenWrt/Windows 共用）与热重载测试同步。
+- **体验体检新增「整页资源近似」（可选，`full_page=true`）**：
+  - 面板体验体检新增复选框「附加：测首页与同源静态资源加载（不执行 JS，最多 8 个资源）」；在最快 IPv4 上读取首页 HTML（上限 512KB），解析同源 `<script src>`/`<link rel=stylesheet>`/`<img src>`，并发读取（每个上限 256KB、4 秒超时），返回 `html_ms`、`page_ms`、同源资源成功/失败/字节数、截断标记与 HTTP 状态；单站点兜底超时提升至 15 秒。
+  - 面板结果卡片、复制报告与中英 i18n 显示整页近似行；新增提取器单测覆盖同源/跨域过滤、`data:` 与 rel 过滤。
+- **真实浏览器整页测速配套脚本**：新增 `scripts/experience-browser.mjs`（Node 22+、零 npm 依赖、内置 CDP 客户端），在 DNS 指向 Home 的客户端上启动无头 Chromium/Chrome/Edge，测 DNS/TCP/TLS/TTFB/DCL/load、资源数与传输字节、最慢资源，支持 `--json`；已加入 Linux 发布包 `scripts/`。Chromium 156 实测 baidu/cloudflare 脚本运行正常（数据见 `docs/experience-check.md`）。
+- **验证**：`cargo test --locked` **134 passed**（新增 AAAA 合成应答、HTTPS/SVCB 移除 ipv6hint、同源资源提取、`filter_aaaa` 模板默认/解析测试）；Linux clippy 零警告；真实二进制 UDP 实测：开启过滤后 `cloudflare.com AAAA` 空应答（已有旧缓存也过滤）、A 正常、`HTTPS` 保留 alpn+ipv4hint 且移除 ipv6hint，关闭后恢复；`full_page` 实测 baidu/cloudflare/apple 返回资源加载指标；浏览器面板实测 IPv6 开关（44×25）保存、体检整页行显示、0 JS 错误。仍未有真实 OpenWrt/Windows 硬件与真实运营商 IPv6/ISP 环境。
+
 ## 0.3.7 - 2026-12-26
 
 - **新增「打开网页体验体检」**（「设置 → 打开网页体验体检」，手动触发，不改变默认解析/缓存/上游行为）：

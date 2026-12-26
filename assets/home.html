@@ -1189,6 +1189,26 @@ details.card>summary{outline:none}
           </details>
         </div>
 
+        <div class="card" id="cfgIpv6Card">
+          <div class="card-head">
+            <div><h3 data-i18n="cfg_ipv6_title">IPv6 优化 / AAAA 过滤</h3><span class="sub" data-i18n="cfg_ipv6_sub">解决 IPv6 不通导致浏览器等待 AAAA、网页打开慢的问题</span></div>
+          </div>
+          <div class="cfg-switch-row">
+            <div>
+              <b data-i18n="cfg_filter_aaaa">过滤 AAAA 记录（不返回 IPv6 地址）</b>
+              <div class="help" data-i18n="cfg_filter_aaaa_help">默认关闭。开启后 AAAA 查询直接返回空应答，并从 HTTPS/SVCB 记录中移除 ipv6hint，不向上游查询、不写缓存；保存后约 3 秒热重载。DNSSEC 严格校验的客户端请勿开启（过滤后的应答不再带完整签名）。</div>
+            </div>
+            <label class="switch" title="过滤 AAAA">
+              <input type="checkbox" id="cfgFilterAaaa">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="cfg-toolbar" style="margin-top:10px;justify-content:flex-start">
+            <button type="button" class="btn btn-primary btn-sm" id="cfgFilterAaaaSave" data-i18n="cfg_filter_aaaa_save">保存 IPv6 设置</button>
+            <span class="sub" id="cfgFilterAaaaMsg"></span>
+          </div>
+        </div>
+
         <div class="card" id="cfgDnsTestCard">
           <div class="card-head"><div><h3 data-i18n="cfg_dns_test_title">测试域名解析</h3><span class="sub" data-i18n="cfg_dns_test_sub">马上验证分流、上游与缓存是否正常（不会写入查询日志）</span></div></div>
           <div class="cfg-toolbar" style="justify-content:flex-start;flex-wrap:wrap">
@@ -1210,6 +1230,9 @@ details.card>summary{outline:none}
               <button class="btn btn-primary btn-sm" id="expRun" data-i18n="exp_run">开始体检</button>
               <button class="btn btn-ghost btn-sm" id="expCopy" hidden data-i18n="exp_copy">复制报告</button>
             </div>
+            <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:var(--muted);cursor:pointer">
+              <input type="checkbox" id="expFullPage"> <span data-i18n="exp_full_page_label">附加：测首页与同源静态资源加载（近似整页，不执行 JS，最多 8 个资源）</span>
+            </label>
             <div class="help" style="margin-top:8px" data-i18n="exp_help">DNS 走当前真实分流但不读缓存；TCP / TLS / 首字节从运行 NSGoGoGo Home 的设备直连测试（不走代理），需要客户端代理才能访问的国外站点可能显示连接失败，这属于正常结果。</div>
             <div id="expSummary" class="adv-diag-summary-line"></div>
             <div id="expVerdict" class="exp-verdict" hidden></div>
@@ -1447,6 +1470,17 @@ const I18N = {
     exp_advice_ipv6_issue:"AAAA 存在但 IPv6 连接失败",
     exp_advice_timeout:"体检超时",
     up_lat_line:"P50 {p50} · P95 {p95} · P99 {p99} · 失败率 {fail}% · 样本 {n}",
+    cfg_ipv6_title:"IPv6 优化 / AAAA 过滤",
+    cfg_ipv6_sub:"解决 IPv6 不通导致浏览器等待 AAAA、网页打开慢的问题",
+    cfg_filter_aaaa:"过滤 AAAA 记录（不返回 IPv6 地址）",
+    cfg_filter_aaaa_help:"默认关闭。开启后 AAAA 查询直接返回空应答，并从 HTTPS/SVCB 记录中移除 ipv6hint，不向上游查询、不写缓存；保存后约 3 秒热重载。DNSSEC 严格校验的客户端请勿开启（过滤后的应答不再带完整签名）。",
+    cfg_filter_aaaa_save:"保存 IPv6 设置",
+    cfg_filter_aaaa_saved:"IPv6 设置已保存",
+    exp_full_page_label:"附加：测首页与同源静态资源加载（近似整页，不执行 JS，最多 8 个资源）",
+    exp_page_label:"整页资源近似",
+    exp_page_html:"HTML {ms}",
+    exp_page_total:"全部完成 {ms}",
+    exp_page_res:"同源资源 {ok}/{total}",
     adv_diag_title:"高级 DNS 诊断工具箱",
     adv_diag_sub:"支持多种记录类型、按当前分流测试或并发对比全部上游；不读缓存、不写查询日志",
     adv_diag_name:"域名（PTR 可直接填 IP）",
@@ -1746,6 +1780,17 @@ const I18N = {
     exp_advice_ttfb_slow:"TTFB over 1.5 s",
     exp_advice_ipv6_issue:"AAAA exists but IPv6 connect failed",
     exp_advice_timeout:"Check timed out",
+    cfg_ipv6_title:"IPv6 optimization / AAAA filtering",
+    cfg_ipv6_sub:"Fix slow page loads when broken IPv6 makes browsers wait for AAAA answers",
+    cfg_filter_aaaa:"Filter AAAA records (do not return IPv6 addresses)",
+    cfg_filter_aaaa_help:"Off by default. When enabled, AAAA queries get an empty NOERROR reply and ipv6hint is removed from HTTPS/SVCB answers, without querying upstream or caching. Applies after about 3 seconds. Do not enable with strict DNSSEC-validating clients (filtered answers are no longer fully signed).",
+    cfg_filter_aaaa_save:"Save IPv6 settings",
+    cfg_filter_aaaa_saved:"IPv6 settings saved",
+    exp_full_page_label:"Also probe home page + same-origin static resources (approximate, no JS, up to 8 resources)",
+    exp_page_label:"Page approximation",
+    exp_page_html:"HTML {ms}",
+    exp_page_total:"all done {ms}",
+    exp_page_res:"same-origin resources {ok}/{total}",
     adv_diag_title:"Advanced DNS diagnostics",
     adv_diag_sub:"Multiple record types, current-routing test or concurrent comparison of every upstream; skips cache and query log",
     adv_diag_name:"Domain (or IP for PTR)",
@@ -3188,6 +3233,90 @@ function setOptimisticCacheToml(content, optimistic, staleSecs, replyTtl, maxEnt
   if (hadTrailing) out += "\n";
   return out;
 }
+function performanceSection(lines) {
+  let start = -1;
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].trim() === "[performance]") { start = i; break; }
+  }
+  if (start < 0) return { start: -1, end: -1 };
+  let end = lines.length;
+  for (let j = start + 1; j < lines.length; j++) {
+    if (/^\s*\[/.test(lines[j])) { end = j; break; }
+  }
+  return { start, end };
+}
+function readFilterAaaaConfig(content) {
+  const lines = String(content || "").replace(/\r\n/g, "\n").split("\n");
+  const sec = performanceSection(lines);
+  if (sec.start < 0) return false;
+  for (let i = sec.start + 1; i < sec.end; i++) {
+    const m = lines[i].match(/^\s*filter_aaaa\s*=\s*(.*)$/);
+    if (!m) continue;
+    let raw = m[1];
+    const hash = raw.indexOf("#");
+    if (hash >= 0) raw = raw.slice(0, hash);
+    raw = raw.trim().replace(/^["']|["']$/g, "").toLowerCase();
+    return raw === "true" || raw === "1";
+  }
+  return false;
+}
+function setFilterAaaaToml(content, enabled) {
+  const hadTrailing = /\r?\n$/.test(content || "");
+  const lines = String(content || "").replace(/\r\n/g, "\n").split("\n");
+  if (hadTrailing) lines.pop();
+  let sec = performanceSection(lines);
+  if (sec.start < 0) {
+    if (lines.length && lines[lines.length - 1].trim() !== "") lines.push("");
+    lines.push("[performance]");
+    sec = { start: lines.length - 1, end: lines.length };
+  }
+  const value = enabled ? "true" : "false";
+  let replaced = false;
+  for (let i = sec.start + 1; i < sec.end; i++) {
+    const m = lines[i].match(/^(\s*)filter_aaaa(\s*)=/);
+    if (m && !replaced) {
+      lines[i] = m[1] + "filter_aaaa" + m[2] + "= " + value;
+      replaced = true;
+    }
+  }
+  if (!replaced) lines.splice(sec.end, 0, "filter_aaaa = " + value);
+  let out = lines.join("\n");
+  if (hadTrailing) out += "\n";
+  return out;
+}
+function syncFilterAaaaFromConfig() {
+  const cb = $("#cfgFilterAaaa");
+  if (!cb || !state.config || typeof state.config.content !== "string") return;
+  cb.checked = readFilterAaaaConfig(state.config.content);
+  const msg = $("#cfgFilterAaaaMsg"); if (msg) msg.textContent = "";
+}
+async function saveFilterAaaaConfig() {
+  const cb = $("#cfgFilterAaaa"), btn = $("#cfgFilterAaaaSave"), msg = $("#cfgFilterAaaaMsg");
+  if (!cb || !btn) return;
+  const tab = $("#cfgToml");
+  let content = (state.configDirty && tab && tab.value) ? tab.value : ((state.config && typeof state.config.content === "string") ? state.config.content : (tab ? tab.value : ""));
+  if (!content.trim()) { toast(t("err_config_empty"), "err"); return; }
+  const updated = setFilterAaaaToml(content, !!cb.checked);
+  setBusy(btn, true, t("saving"));
+  if (msg) msg.textContent = "";
+  try {
+    const res = await api("/api/config", { method: "POST", body: { content: updated } });
+    state.config = Object.assign({}, state.config || {}, { content: updated });
+    state.configDirty = false;
+    state.configNeedsRestart = res.restart_required ? (res.restart_required_fields || []) : [];
+    if (tab) tab.value = updated;
+    renderConfig();
+    syncOptimisticFromConfig();
+    const m = $("#cfgFilterAaaaMsg"); if (m) m.textContent = t("cfg_filter_aaaa_saved");
+    toast(res.restart_required ? t("cfg_config_saved_restart") : t("cfg_config_saved"), "ok");
+    if (res.restart_required) scrollToRestartNotice();
+  } catch (err) {
+    if (msg) msg.textContent = errText(err);
+    toast(errText(err), "err");
+  } finally {
+    setBusy(btn, false);
+  }
+}
 function syncOptimisticControls() {
   const cb = $("#cfgOptimistic");
   if (!cb) return;
@@ -3207,6 +3336,7 @@ function syncOptimisticFromConfig() {
   const maxt = $("#cfgCacheMaxTtl"); if (maxt) maxt.value = c.maxTtl;
   const msg = $("#cfgOptimisticMsg"); if (msg) msg.textContent = "";
   syncOptimisticControls();
+  syncFilterAaaaFromConfig();
 }
 function fmtBytes(bytes) {
   const n = Math.max(0, Number(bytes || 0));
@@ -3602,11 +3732,24 @@ function expTargetHtml(tgt) {
     return '<span class="exp-ip ' + (ip.ok ? "ok" : "bad") + '">' + esc(bits.join(" · ")) + '</span>';
   }).join("");
   const noIp = tgt.dns_ok && !(tgt.ips || []).length ? '<div class="exp-meta">' + esc(t("exp_no_ip")) + '</div>' : "";
+  let pageHtml = "";
+  if (tgt.page) {
+    const p = tgt.page;
+    const bits = [];
+    if (p.html_ms != null) bits.push(t("exp_page_html", { ms: fmtMs(p.html_ms) }));
+    if (p.page_ms != null) bits.push(t("exp_page_total", { ms: fmtMs(p.page_ms) }));
+    bits.push(t("exp_page_res", { ok: p.resources_ok || 0, total: p.resources_total || 0 }));
+    if (p.resource_bytes > 0) bits.push(fmtBytes(p.resource_bytes));
+    if (p.status != null) bits.push("HTTP " + p.status);
+    if (p.error) bits.push(p.error);
+    pageHtml = '<div class="exp-meta">' + esc(t("exp_page_label") + ": " + bits.join(" · ")) + '</div>';
+  }
   const advice = (tgt.advice || []).map(code => '<span class="badge ' + (["ttfb_slow", "dns_slow", "ipv6_issue"].includes(code) ? "amber" : "red") + '">' + esc(expAdviceText(code)) + '</span>').join("");
   return '<div class="exp-item ' + cls + '"><div class="exp-head"><span class="exp-domain">' + esc(tgt.domain) + '</span>' + chips.join("") +
     (tgt.ttfb_ms != null && tgt.best_ip ? '<span class="exp-best">' + esc(t("exp_best_ip") + ": " + tgt.best_ip) + '</span>' : "") + '</div>' +
     (meta.length ? '<div class="exp-meta">' + esc(meta.join(" · ")) + '</div>' : "") +
     (ips ? '<div class="exp-ips">' + ips + '</div>' : noIp) +
+    pageHtml +
     (advice ? '<div class="exp-advice">' + advice + '</div>' : "") + '</div>';
 }
 function renderExperienceReport() {
@@ -3639,6 +3782,16 @@ function experienceReportText() {
       const bits = [ip.ip]; if (ip.connect_ms != null) bits.push("TCP " + fmtMs(ip.connect_ms)); if (ip.ttfb_ms != null) bits.push(t("exp_ttfb_short") + " " + fmtMs(ip.ttfb_ms)); if (ip.status != null) bits.push("HTTP " + ip.status); if (!ip.ok && ip.error) bits.push(ip.error);
       lines.push("  - " + bits.join(" · "));
     }
+    if (tgt.page) {
+      const p = tgt.page;
+      const bits = [];
+      if (p.html_ms != null) bits.push(t("exp_page_html", { ms: fmtMs(p.html_ms) }));
+      if (p.page_ms != null) bits.push(t("exp_page_total", { ms: fmtMs(p.page_ms) }));
+      bits.push(t("exp_page_res", { ok: p.resources_ok || 0, total: p.resources_total || 0 }));
+      if (p.resource_bytes > 0) bits.push(fmtBytes(p.resource_bytes) + " " + (p.truncated ? "(truncated)" : ""));
+      if (p.error) bits.push(p.error);
+      lines.push("  " + t("exp_page_label") + ": " + bits.join(" · "));
+    }
     for (const code of tgt.advice || []) lines.push("  ! " + expAdviceText(code));
   }
   return lines.join("\n");
@@ -3653,13 +3806,16 @@ async function runExperienceCheck() {
   const raw = input ? input.value.trim() : "";
   const domains = raw ? raw.split(/[\s,，;；]+/).filter(Boolean) : [];
   if (domains.length > 12) { toast(t("exp_too_many"), "err"); return; }
+  const fullPage = !!($("#expFullPage") && $("#expFullPage").checked);
+  const body = { full_page: fullPage };
+  if (domains.length) body.domains = domains;
   setBusy(btn, true, t("exp_running"));
   if (copy) copy.hidden = true;
   if (summaryEl) summaryEl.textContent = "";
   if (verdict) { verdict.hidden = true; verdict.textContent = ""; }
   box.innerHTML = '<div class="exp-item"><div class="exp-head"><span class="spinner"></span>' + esc(t("exp_loading")) + '</div></div>';
   try {
-    const res = await api("/api/experience/check", { method: "POST", body: domains.length ? { domains } : {} });
+    const res = await api("/api/experience/check", { method: "POST", body });
     state.experienceReport = res.report;
     renderExperienceReport();
   } catch (err) {
@@ -4081,6 +4237,8 @@ function bindEvents() {
   if (expDomains) expDomains.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); runExperienceCheck(); } });
   const expCopy = $("#expCopy");
   if (expCopy) expCopy.addEventListener("click", copyExperienceReport);
+  const filterAaaaSave = $("#cfgFilterAaaaSave");
+  if (filterAaaaSave) filterAaaaSave.addEventListener("click", saveFilterAaaaConfig);
   const cfgAdvDiagCard = $("#cfgAdvDiagCard");
   if (cfgAdvDiagCard) cfgAdvDiagCard.addEventListener("toggle", () => { if (cfgAdvDiagCard.open) syncDiagModeUI(); });
   const cfgConfigDownload = $("#cfgConfigDownload");

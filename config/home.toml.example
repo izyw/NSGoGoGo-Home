@@ -123,6 +123,9 @@ geo_enabled = false
 [performance]
 # 局域网明文 DNS 响应不做 EDNS Padding（减少无谓字节）；上游连接仍按需使用。
 edns_padding = false
+# IPv6 优化：过滤 AAAA 记录（默认关闭，可在面板「设置 → IPv6 优化」开关）。
+# 开启后 AAAA 查询直接返回空应答，并从 HTTPS/SVCB 应答中移除 ipv6hint；DNSSEC 严格校验客户端请勿开启。
+filter_aaaa = false
 # 并发上游响应选择策略：fastest（第一个有效响应）/ balanced（正向立即返回，负向短暂等待正向）
 # / prefer_positive（优先等待正向应答）/ consensus（负向需同类票数）。默认 balanced。
 upstream_selection = "balanced"

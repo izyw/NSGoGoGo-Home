@@ -1528,6 +1528,8 @@ async fn handle_experience_check(req: &Req, state: &HomePanelState) -> HttpRespo
     struct ExperienceReq {
         #[serde(default)]
         domains: Option<Vec<String>>,
+        #[serde(default)]
+        full_page: bool,
     }
     let body: ExperienceReq = match req.json() {
         Ok(body) => body,
@@ -1537,7 +1539,8 @@ async fn handle_experience_check(req: &Req, state: &HomePanelState) -> HttpRespo
         Ok(domains) => domains,
         Err(message) => return api_error(400, "invalid_domains", &message),
     };
-    let report = crate::experience::run_experience(state.resolver.clone(), domains).await;
+    let report =
+        crate::experience::run_experience(state.resolver.clone(), domains, body.full_page).await;
     json_resp(200, &json!({"ok": true, "report": report}))
 }
 

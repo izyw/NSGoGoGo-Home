@@ -88,6 +88,9 @@ geo_enabled = false
 [performance]
 # 路由器 CPU 有限，关闭响应 EDNS Padding（出站上游连接仍加密）。
 edns_padding = false
+# IPv6 优化：过滤 AAAA 记录（默认关闭，可在面板「设置 → IPv6 优化」开关）。
+# 开启后 AAAA 查询直接返回空应答，并从 HTTPS/SVCB 应答中移除 ipv6hint；DNSSEC 严格校验客户端请勿开启。
+filter_aaaa = false
 
 [fastest_ip]
 # 可选最快 IP 测速选路（默认关闭；openwrt 上开启会增加路由器的 TCP 探测连接）

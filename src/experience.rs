@@ -37,7 +37,11 @@ pub const MAX_DOMAINS: usize = 12;
 const MAX_IPV4_PROBES: usize = 4;
 const MAX_IPV6_PROBES: usize = 2;
 const TARGET_CONCURRENCY: usize = 4;
-const TARGET_TIMEOUT_SECS: u64 = 9;
+const TARGET_TIMEOUT_SECS: u64 = 15;
+const MAX_PAGE_HTML_BYTES: usize = 512 * 1024;
+const MAX_PAGE_RESOURCES: usize = 8;
+const MAX_PAGE_RESOURCE_BYTES: usize = 256 * 1024;
+const PAGE_RESOURCE_TIMEOUT_MS: u64 = 4000;
 const TCP_TIMEOUT_MS: u64 = 1500;
 const IPV6_TCP_TIMEOUT_MS: u64 = 1200;
 const HTTP_TIMEOUT_MS: u64 = 3500;
@@ -56,6 +60,27 @@ pub struct ExperienceIpResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub status: Option<u16>,
     pub ok: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ExperiencePageResult {
+    pub ok: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub status: Option<u16>,
+    /// 从发起首页请求到 HTML 读取完成（含首字节/TLS，最多读 512KB）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub html_ms: Option<f64>,
+    /// 从发起首页请求到所有同源静态资源读取完成（不执行 JS）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub page_ms: Option<f64>,
+    pub html_bytes: usize,
+    pub resources_total: usize,
+    pub resources_ok: usize,
+    pub resources_failed: usize,
+    pub resource_bytes: usize,
+    pub truncated: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }
@@ -80,6 +105,9 @@ pub struct ExperienceTargetResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub best_ip: Option<String>,
     pub ips: Vec<ExperienceIpResult>,
+    /// 仅当请求 full_page=true 时返回：首页与同源静态资源加载近似（不执行 JS）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub page: Option<ExperiencePageResult>,
     pub ipv6_answers: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ipv6_ok: Option<bool>,
@@ -367,7 +395,11 @@ async fn probe_ipv6_connect(ip: Ipv6Addr) -> (bool, f64, Option<String>, bool) {
     }
 }
 
-async fn probe_target(resolver: Arc<Resolver>, domain: String) -> ExperienceTargetResult {
+async fn probe_target(
+    resolver: Arc<Resolver>,
+    domain: String,
+    full_page: bool,
+) -> ExperienceTargetResult {
     let (a, aaaa) = tokio::join!(
         dns_lookup(&resolver, &domain, RecordType::A),
         dns_lookup(&resolver, &domain, RecordType::AAAA)
@@ -452,6 +484,18 @@ async fn probe_target(resolver: Arc<Resolver>, domain: String) -> ExperienceTarg
         ipv6_timed_out,
     );
 
+    let page = if full_page {
+        match best.as_ref() {
+            Some((_, best_ip)) => match best_ip.parse::<Ipv4Addr>() {
+                Ok(ip) => Some(probe_page(&domain, ip).await),
+                Err(_) => None,
+            },
+            None => None,
+        }
+    } else {
+        None
+    };
+
     ExperienceTargetResult {
         domain,
         group: a.group.clone(),
@@ -464,6 +508,7 @@ async fn probe_target(resolver: Arc<Resolver>, domain: String) -> ExperienceTarg
         ttfb_ms: best.as_ref().map(|(ttfb, _)| *ttfb),
         best_ip: best.map(|(_, ip)| ip),
         ips,
+        page,
         ipv6_answers,
         ipv6_ok,
         ipv6_connect_ms,
@@ -509,7 +554,11 @@ fn classify_advice(
     advice
 }
 
-pub async fn run_experience(resolver: Arc<Resolver>, domains: Vec<String>) -> ExperienceReport {
+pub async fn run_experience(
+    resolver: Arc<Resolver>,
+    domains: Vec<String>,
+    full_page: bool,
+) -> ExperienceReport {
     let started = Instant::now();
     let semaphore = Arc::new(Semaphore::new(TARGET_CONCURRENCY));
     let mut set = JoinSet::new();
@@ -524,7 +573,7 @@ pub async fn run_experience(resolver: Arc<Resolver>, domains: Vec<String>) -> Ex
             let _permit = permit;
             let result = match tokio::time::timeout(
                 Duration::from_secs(TARGET_TIMEOUT_SECS),
-                probe_target(resolver, domain),
+                probe_target(resolver, domain, full_page),
             )
             .await
             {
@@ -541,6 +590,7 @@ pub async fn run_experience(resolver: Arc<Resolver>, domains: Vec<String>) -> Ex
                     ttfb_ms: None,
                     best_ip: None,
                     ips: Vec::new(),
+                    page: None,
                     ipv6_answers: 0,
                     ipv6_ok: None,
                     ipv6_connect_ms: None,
@@ -640,6 +690,336 @@ fn truncate(value: &str, max_chars: usize) -> String {
     out
 }
 
+fn html_attr(tag: &str, name: &str) -> Option<String> {
+    let lower = tag.to_ascii_lowercase();
+    let bytes = lower.as_bytes();
+    let mut i = 0usize;
+    while i < bytes.len() {
+        while i < bytes.len()
+            && (bytes[i].is_ascii_whitespace() || bytes[i] == b'/' || bytes[i] == b'>')
+        {
+            i += 1;
+        }
+        let key_start = i;
+        while i < bytes.len()
+            && !bytes[i].is_ascii_whitespace()
+            && bytes[i] != b'='
+            && bytes[i] != b'/'
+            && bytes[i] != b'>'
+        {
+            i += 1;
+        }
+        if key_start == i {
+            i += 1;
+            continue;
+        }
+        let key = &lower[key_start..i];
+        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        let mut value: Option<&str> = None;
+        if i < bytes.len() && bytes[i] == b'=' {
+            i += 1;
+            while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+                i += 1;
+            }
+            if i < bytes.len() {
+                let quote = bytes[i];
+                if quote == b'"' || quote == b'\'' {
+                    i += 1;
+                    let value_start = i;
+                    while i < bytes.len() && bytes[i] != quote {
+                        i += 1;
+                    }
+                    value = Some(&tag[value_start..i]);
+                    if i < bytes.len() {
+                        i += 1;
+                    }
+                } else {
+                    let value_start = i;
+                    while i < bytes.len()
+                        && !bytes[i].is_ascii_whitespace()
+                        && bytes[i] != b'>'
+                    {
+                        i += 1;
+                    }
+                    value = Some(&tag[value_start..i]);
+                }
+            }
+        }
+        if key == name {
+            return value.map(|v| v.to_string());
+        }
+    }
+    None
+}
+
+/// 提取同源静态资源（script src、link rel=stylesheet href、img src），用于 HTML 近似整页加载探测。
+fn extract_same_origin_resources(
+    html: &str,
+    base: &reqwest::Url,
+    domain: &str,
+) -> Vec<reqwest::Url> {
+    let lower = html.to_ascii_lowercase();
+    let mut out = Vec::new();
+    let mut seen = HashSet::new();
+    for tag_name in ["script", "link", "img"] {
+        let needle = format!("<{tag_name}");
+        let needle_len = needle.len();
+        let mut search = 0usize;
+        while let Some(rel) = lower[search..].find(&needle) {
+            let start = search + rel;
+            let after = start + needle_len;
+            let next_byte = lower.as_bytes().get(after).copied();
+            if next_byte.is_some_and(|b| b.is_ascii_alphanumeric()) {
+                search = after;
+                continue;
+            }
+            let Some(end_rel) = lower[after..].find('>') else {
+                break;
+            };
+            let end = after + end_rel;
+            let tag_text = &html[after..end];
+            let raw = if tag_name == "link" {
+                let is_stylesheet = html_attr(tag_text, "rel").is_some_and(|rel| {
+                    rel.split_whitespace()
+                        .any(|part| part.eq_ignore_ascii_case("stylesheet"))
+                });
+                if !is_stylesheet {
+                    search = end + 1;
+                    continue;
+                }
+                html_attr(tag_text, "href")
+            } else {
+                html_attr(tag_text, "src")
+            };
+            if let Some(raw) = raw {
+                let raw = raw.trim();
+                if !raw.is_empty()
+                    && !raw.starts_with("data:")
+                    && !raw.starts_with("javascript:")
+                    && let Ok(url) = base.join(raw)
+                    && url.scheme() == "https"
+                    && url
+                        .host_str()
+                        .is_some_and(|host| host.eq_ignore_ascii_case(domain))
+                    && seen.insert(url.to_string())
+                {
+                    out.push(url);
+                    if out.len() >= MAX_PAGE_RESOURCES {
+                        return out;
+                    }
+                }
+            }
+            search = end + 1;
+        }
+    }
+    out
+}
+
+async fn fetch_page_resource(
+    client: &reqwest::Client,
+    url: reqwest::Url,
+) -> (bool, usize, Option<String>) {
+    let response = match client
+        .get(url)
+        .timeout(Duration::from_millis(PAGE_RESOURCE_TIMEOUT_MS))
+        .header(
+            reqwest::header::ACCEPT,
+            "text/css,application/javascript,image/*,*/*;q=0.8",
+        )
+        .send()
+        .await
+    {
+        Ok(response) => response,
+        Err(err) => return (false, 0, Some(truncate(&format!("{err}"), 120))),
+    };
+    let status = response.status();
+    let mut response = response;
+    let mut total = 0usize;
+    loop {
+        match response.chunk().await {
+            Ok(Some(chunk)) => {
+                total = (total + chunk.len()).min(MAX_PAGE_RESOURCE_BYTES);
+                if total >= MAX_PAGE_RESOURCE_BYTES {
+                    break;
+                }
+            }
+            Ok(None) => break,
+            Err(err) => {
+                return (false, total, Some(truncate(&format!("{err}"), 120)));
+            }
+        }
+    }
+    if status.as_u16() >= 400 {
+        return (false, total, Some(format!("HTTP {}", status.as_u16())));
+    }
+    (true, total, None)
+}
+
+/// 首页与同源静态资源的近似整页加载（不执行 JS、不渲染页面）：选最快 IPv4 直接建立连接，
+/// 读取 HTML（最多 512KB）后并发读取最多 8 个同源 script/stylesheet/img（每个最多 256KB）。
+async fn probe_page(domain: &str, ip: Ipv4Addr) -> ExperiencePageResult {
+    let base = match reqwest::Url::parse(&format!("https://{domain}/")) {
+        Ok(url) => url,
+        Err(err) => {
+            return ExperiencePageResult {
+                ok: false,
+                status: None,
+                html_ms: None,
+                page_ms: None,
+                html_bytes: 0,
+                resources_total: 0,
+                resources_ok: 0,
+                resources_failed: 0,
+                resource_bytes: 0,
+                truncated: false,
+                error: Some(format!("URL 无效: {err}")),
+            };
+        }
+    };
+    let addr = SocketAddr::new(IpAddr::V4(ip), 443);
+    let builder = reqwest::Client::builder()
+        .https_only(true)
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_millis(8000))
+        .connect_timeout(Duration::from_millis(1500))
+        .resolve(domain, addr)
+        .user_agent("NSGoGoGo-Home-Experience/1.0");
+    let client = match builder.build() {
+        Ok(client) => client,
+        Err(err) => {
+            return ExperiencePageResult {
+                ok: false,
+                status: None,
+                html_ms: None,
+                page_ms: None,
+                html_bytes: 0,
+                resources_total: 0,
+                resources_ok: 0,
+                resources_failed: 0,
+                resource_bytes: 0,
+                truncated: false,
+                error: Some(truncate(&format!("HTTPS 客户端失败: {err}"), 160)),
+            };
+        }
+    };
+    let started = Instant::now();
+    let response = match client
+        .get(base.clone())
+        .header(
+            reqwest::header::ACCEPT,
+            "text/html,application/xhtml+xml,*/*;q=0.8",
+        )
+        .send()
+        .await
+    {
+        Ok(response) => response,
+        Err(err) => {
+            return ExperiencePageResult {
+                ok: false,
+                status: None,
+                html_ms: None,
+                page_ms: None,
+                html_bytes: 0,
+                resources_total: 0,
+                resources_ok: 0,
+                resources_failed: 0,
+                resource_bytes: 0,
+                truncated: false,
+                error: Some(truncate(&format!("首页请求失败: {err}"), 180)),
+            };
+        }
+    };
+    let status = response.status().as_u16();
+    let mut response = response;
+    let mut body: Vec<u8> = Vec::new();
+    let mut truncated = false;
+    loop {
+        match response.chunk().await {
+            Ok(Some(chunk)) => {
+                let remaining = MAX_PAGE_HTML_BYTES.saturating_sub(body.len());
+                if chunk.len() > remaining {
+                    body.extend_from_slice(&chunk[..remaining]);
+                    truncated = true;
+                    break;
+                }
+                body.extend_from_slice(&chunk);
+                if body.len() >= MAX_PAGE_HTML_BYTES {
+                    truncated = true;
+                    break;
+                }
+            }
+            Ok(None) => break,
+            Err(err) => {
+                return ExperiencePageResult {
+                    ok: false,
+                    status: Some(status),
+                    html_ms: Some(round_ms(started.elapsed().as_secs_f64() * 1000.0)),
+                    page_ms: None,
+                    html_bytes: body.len(),
+                    resources_total: 0,
+                    resources_ok: 0,
+                    resources_failed: 0,
+                    resource_bytes: 0,
+                    truncated,
+                    error: Some(truncate(&format!("读取 HTML 失败: {err}"), 160)),
+                };
+            }
+        }
+    }
+    let html_ms = round_ms(started.elapsed().as_secs_f64() * 1000.0);
+    let html = String::from_utf8_lossy(&body);
+    let urls = extract_same_origin_resources(&html, &base, domain);
+    let resources_total = urls.len();
+    let mut resources_ok = 0usize;
+    let mut resources_failed = 0usize;
+    let mut resource_bytes = 0usize;
+    let mut set = JoinSet::new();
+    for url in urls {
+        let client = client.clone();
+        set.spawn(async move { fetch_page_resource(&client, url).await });
+    }
+    while let Some(joined) = set.join_next().await {
+        match joined {
+            Ok((true, bytes, _)) => {
+                resources_ok += 1;
+                resource_bytes += bytes;
+            }
+            Ok((false, _, err)) => {
+                resources_failed += 1;
+                if let Some(err) = err {
+                    tracing::debug!(%domain, %err, "page resource probe failed");
+                }
+            }
+            Err(err) => {
+                resources_failed += 1;
+                tracing::debug!(%domain, %err, "page resource probe task failed");
+            }
+        }
+    }
+    let page_ms = round_ms(started.elapsed().as_secs_f64() * 1000.0);
+    let ok = status < 400;
+    ExperiencePageResult {
+        ok,
+        status: Some(status),
+        html_ms: Some(html_ms),
+        page_ms: Some(page_ms),
+        html_bytes: body.len(),
+        resources_total,
+        resources_ok,
+        resources_failed,
+        resource_bytes,
+        truncated,
+        error: if ok {
+            None
+        } else {
+            Some(format!("首页 HTTP {status}"))
+        },
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -678,12 +1058,30 @@ mod tests {
     }
 
     #[test]
+    fn extract_page_resources_same_origin_only() {
+        let base = reqwest::Url::parse("https://www.example.com/").unwrap();
+        let html = r#"<html><head><link rel="stylesheet" href="/a.css"><link href="https://cdn.other/x.css" rel="stylesheet"><link rel="icon" href="/favicon.ico"><script src="https://www.example.com/app.js?x=1"></script><script>inline()</script></head><body><img src='img/logo.png'><img src="data:image/png;base64,xxxx"><a href="/page">x</a></body></html>"#;
+        let urls = extract_same_origin_resources(html, &base, "www.example.com");
+        let list: Vec<String> = urls.iter().map(|u| u.to_string()).collect();
+        assert_eq!(
+            list,
+            vec![
+                "https://www.example.com/app.js?x=1",
+                "https://www.example.com/a.css",
+                "https://www.example.com/img/logo.png",
+            ]
+        );
+        let empty = extract_same_origin_resources("<html><body>no assets</body></html>", &base, "www.example.com");
+        assert!(empty.is_empty());
+    }
+
+    #[test]
     fn summarize_counts_and_percentiles() {
         let mk = |domain: &str, dns_ms: f64, ttfb: Option<f64>, advice: Vec<&str>| ExperienceTargetResult {
             domain: domain.to_string(),
             group: None, rule: None, upstream: None,
             dns_ms, dns_ok: !advice.contains(&"dns_failed"), dns_rcode: "NOERROR".to_string(), dns_error: None,
-            ttfb_ms: ttfb, best_ip: ttfb.map(|_| "1.1.1.1".to_string()), ips: Vec::new(),
+            ttfb_ms: ttfb, best_ip: ttfb.map(|_| "1.1.1.1".to_string()), ips: Vec::new(), page: None,
             ipv6_answers: 0, ipv6_ok: None, ipv6_connect_ms: None, ipv6_error: None, ipv6_timed_out: false,
             advice: advice.into_iter().map(String::from).collect(),
         };

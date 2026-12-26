@@ -5,8 +5,10 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Result, anyhow};
 use arc_swap::ArcSwap;
-use hickory_server::proto::op::{Message, MessageType, ResponseCode};
+use hickory_server::proto::op::{Edns, Message, MessageType, ResponseCode};
+use hickory_server::proto::rr::RData;
 use hickory_server::proto::rr::rdata::opt::EdnsCode;
+use hickory_server::proto::rr::rdata::svcb::SvcParamKey;
 use hickory_server::proto::rr::{Record, RecordType};
 use tokio::sync::{Mutex as TokioMutex, Semaphore};
 use tokio::task::JoinSet;
@@ -422,6 +424,11 @@ impl Resolver {
             return None;
         }
         let parsed = parse_fast_query(raw, peer, trust_ecs_client)?;
+        let perf = self.performance.load_full();
+        // 开启 AAAA 过滤时 AAAA 必须走慢路径生成空应答，避免命中过滤前缓存的旧 AAAA。
+        if perf.filter_aaaa && parsed.qtype == RecordType::AAAA {
+            return None;
+        }
         // 本地域名（.lan/DHCP/私有 PTR）交给本地 dnsmasq，不进入快路径缓存。
         if self.local_forward.load().matches_name(&parsed.name) {
             return None;
@@ -454,7 +461,6 @@ impl Resolver {
             view_id: 0,
         };
         let started = Instant::now();
-        let perf = self.performance.load_full();
         let hit = self
             .cache
             .fast_lookup_fresh(&key, perf.prefetch_window_secs, has_edns)?;
@@ -498,7 +504,14 @@ impl Resolver {
         src: IpAddr,
     ) -> (Result<Message>, bool, QueryTrace) {
         let view = self.view_for(src);
-        self.resolve_tracked_inner(request, src, view).await
+        let (mut result, cache_hit, trace) =
+            self.resolve_tracked_inner(request, src, view).await;
+        if self.performance.load().filter_aaaa
+            && let Ok(response) = result.as_mut()
+        {
+            strip_ipv6_hints(response);
+        }
+        (result, cache_hit, trace)
     }
 
     /// 面板高级 DNS 诊断：不读取/写入缓存、不写查询日志。
@@ -690,7 +703,13 @@ impl Resolver {
             0
         };
         let started = Instant::now();
-        let (result, cache_hit, trace) = self.resolve_tracked_inner(request, src, view).await;
+        let (mut result, cache_hit, trace) =
+            self.resolve_tracked_inner(request, src, view).await;
+        if self.performance.load().filter_aaaa
+            && let Ok(response) = result.as_mut()
+        {
+            strip_ipv6_hints(response);
+        }
         if let Some(query_log) = &self.query_log {
             query_log.record_traced(
                 request,
@@ -731,6 +750,13 @@ impl Resolver {
                 Err(anyhow!("ANY 查询已禁用")),
                 false,
                 local_trace("invalid", "error", started.elapsed()),
+            );
+        }
+        if query.query_type() == RecordType::AAAA && self.performance.load().filter_aaaa {
+            return (
+                Ok(filtered_aaaa_nodata(request)),
+                false,
+                local_trace("filter_aaaa", "local_filter", started.elapsed()),
             );
         }
 
@@ -1586,6 +1612,60 @@ fn spawn_group_task(
     });
 }
 
+/// AAAA 过滤开启时的 NODATA 应答：NOERROR、空应答、不带 AD；保留问题段与客户端 EDNS 基本字段。
+fn filtered_aaaa_nodata(request: &Message) -> Message {
+    let mut response = request.clone();
+    response.metadata.message_type = MessageType::Response;
+    response.metadata.response_code = ResponseCode::NoError;
+    response.metadata.authoritative = false;
+    response.metadata.truncation = false;
+    response.metadata.recursion_available = true;
+    response.metadata.authentic_data = false;
+    response.answers.clear();
+    response.authorities.clear();
+    response.additionals.clear();
+    response.signature = None;
+    response.edns = request.edns.as_ref().map(|request_edns| {
+        let mut edns = Edns::new();
+        edns.set_max_payload(request_edns.max_payload());
+        edns.set_version(0);
+        edns.set_dnssec_ok(request_edns.flags().dnssec_ok);
+        edns
+    });
+    response
+}
+
+/// 从 HTTPS/SVCB 记录中移除 ipv6hint 参数；有过修改则清除 AD 位。
+fn strip_ipv6_hints(response: &mut Message) {
+    let mut changed = false;
+    for record in response
+        .answers
+        .iter_mut()
+        .chain(response.additionals.iter_mut())
+    {
+        match &mut record.data {
+            RData::SVCB(svcb) => {
+                let before = svcb.svc_params.len();
+                svcb.svc_params
+                    .retain(|(key, _)| *key != SvcParamKey::Ipv6Hint);
+                changed |= svcb.svc_params.len() != before;
+            }
+            RData::HTTPS(https) => {
+                let before = https.0.svc_params.len();
+                https
+                    .0
+                    .svc_params
+                    .retain(|(key, _)| *key != SvcParamKey::Ipv6Hint);
+                changed |= https.0.svc_params.len() != before;
+            }
+            _ => {}
+        }
+    }
+    if changed {
+        response.metadata.authentic_data = false;
+    }
+}
+
 fn finalize_response(response: &mut Message, request: &Message) {
     restore_client_header(response, request);
     // 上游返回的 EDNS 里可能带 ECS scope，这是 RFC 7871 允许的；保留。
@@ -1700,6 +1780,101 @@ mod tests {
                 .count(),
             3
         );
+    }
+
+    #[test]
+    fn filtered_aaaa_returns_nodata_and_keeps_client_edns() {
+        let mut req = Message::new(0xBEEF, MessageType::Query, OpCode::Query);
+        req.metadata.recursion_desired = true;
+        req.metadata.checking_disabled = true;
+        req.add_query(Query::query(
+            Name::from_str("example.com.").unwrap(),
+            RecordType::AAAA,
+        ));
+        let mut edns = Edns::new();
+        edns.set_max_payload(1232);
+        edns.set_dnssec_ok(true);
+        req.edns = Some(edns);
+        let response = filtered_aaaa_nodata(&req);
+        assert_eq!(response.metadata.id, 0xBEEF);
+        assert_eq!(response.metadata.message_type, MessageType::Response);
+        assert_eq!(response.metadata.response_code, ResponseCode::NoError);
+        assert!(response.metadata.recursion_desired);
+        assert!(response.metadata.recursion_available);
+        assert!(response.metadata.checking_disabled);
+        assert!(!response.metadata.authentic_data);
+        assert!(response.answers.is_empty());
+        assert!(response.authorities.is_empty());
+        assert_eq!(response.queries.len(), 1);
+        let response_edns = response.edns.as_ref().expect("EDNS kept");
+        assert_eq!(response_edns.max_payload(), 1232);
+        assert!(response_edns.flags().dnssec_ok);
+    }
+
+    #[test]
+    fn strip_ipv6_hints_removes_https_and_svcb_hints() {
+        use hickory_server::proto::rr::rdata::svcb::{IpHint, SvcParamValue};
+        use hickory_server::proto::rr::rdata::{A, AAAA, HTTPS, SVCB};
+        let https_svcb = SVCB::new(
+            1,
+            Name::from_str(".").unwrap(),
+            vec![
+                (SvcParamKey::Port, SvcParamValue::Port(443)),
+                (
+                    SvcParamKey::Ipv4Hint,
+                    SvcParamValue::Ipv4Hint(IpHint(vec![A("1.2.3.4".parse().unwrap())])),
+                ),
+                (
+                    SvcParamKey::Ipv6Hint,
+                    SvcParamValue::Ipv6Hint(IpHint(vec![AAAA("2001:db8::1".parse().unwrap())])),
+                ),
+            ],
+        );
+        let https = Record::from_rdata(
+            Name::from_str("example.com.").unwrap(),
+            60,
+            RData::HTTPS(HTTPS(https_svcb)),
+        );
+        let svc_svcb = SVCB::new(
+            1,
+            Name::from_str("svc2.example.com.").unwrap(),
+            vec![
+                (SvcParamKey::Port, SvcParamValue::Port(8443)),
+                (
+                    SvcParamKey::Ipv6Hint,
+                    SvcParamValue::Ipv6Hint(IpHint(vec![AAAA("2001:db8::2".parse().unwrap())])),
+                ),
+            ],
+        );
+        let svcb = Record::from_rdata(
+            Name::from_str("svc.example.com.").unwrap(),
+            60,
+            RData::SVCB(svc_svcb),
+        );
+        let mut response = Message::new(0, MessageType::Response, OpCode::Query);
+        response.metadata.authentic_data = true;
+        response.add_answer(https);
+        response.add_answer(svcb);
+        strip_ipv6_hints(&mut response);
+        assert!(!response.metadata.authentic_data);
+        match &response.answers[0].data {
+            RData::HTTPS(https) => {
+                assert_eq!(https.0.svc_params.len(), 2, "alpn + ipv4hint remain");
+                assert!(https
+                    .0
+                    .svc_params
+                    .iter()
+                    .all(|(key, _)| *key != SvcParamKey::Ipv6Hint));
+            }
+            other => panic!("expected HTTPS, got {other:?}"),
+        }
+        match &response.answers[1].data {
+            RData::SVCB(svcb) => {
+                assert_eq!(svcb.svc_params.len(), 1, "port remains");
+                assert!(svcb.svc_params.iter().any(|(key, _)| *key == SvcParamKey::Port));
+            }
+            other => panic!("expected SVCB, got {other:?}"),
+        }
     }
 
     #[test]
