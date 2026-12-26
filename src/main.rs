@@ -565,6 +565,23 @@ fn exec_restart(_exe: &Path) -> Result<()> {
     std::process::exit(0);
 }
 
+fn domestic_rules_override_path(cfg: &Config) -> PathBuf {
+    cfg.home.data_dir.join("domestic-domains.txt")
+}
+
+/// 面板手动更新规则后保存到 data_dir/domestic-domains.txt；配置了 domestic_files 时优先使用用户配置。
+fn effective_domestic_files(cfg: &Config) -> Vec<String> {
+    if !cfg.router.domestic_files.is_empty() {
+        return cfg.router.domestic_files.clone();
+    }
+    let override_path = domestic_rules_override_path(cfg);
+    if override_path.is_file() {
+        vec![override_path.to_string_lossy().into_owned()]
+    } else {
+        Vec::new()
+    }
+}
+
 fn dynamic_from_config(
     cfg: &Config,
     foreign_available: bool,
@@ -575,8 +592,9 @@ fn dynamic_from_config(
     LocalForward,
     ViewsRuntime,
 )> {
+    let domestic_files = effective_domestic_files(cfg);
     let router = Router::load(
-        &cfg.router.domestic_files,
+        &domestic_files,
         &cfg.router.default_route,
         cfg.router.fallback,
         foreign_available,
@@ -608,8 +626,12 @@ fn reload_signature(cfg: &Config, config_path: &Path, settings_path: &Path) -> V
     if let Some(path) = &cfg.acl.allow_file {
         sigs.push(file_sig(path));
     }
-    for file in &cfg.router.domestic_files {
-        sigs.push(file_sig(Path::new(file)));
+    if cfg.router.domestic_files.is_empty() {
+        sigs.push(file_sig(&domestic_rules_override_path(cfg)));
+    } else {
+        for file in &cfg.router.domestic_files {
+            sigs.push(file_sig(Path::new(file)));
+        }
     }
     sigs
 }

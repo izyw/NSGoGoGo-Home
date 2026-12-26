@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>NSGoGoGo Home</title>
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
 <style>
 :root{
   --bg:#f2f5fb; --surface:#ffffff; --surface-2:#f8fafc; --surface-3:#f1f5f9;
@@ -454,13 +455,9 @@ html[data-theme="dark"] .btn-primary{background:linear-gradient(135deg,#3b82f6,#
           </defs>
           <rect width="128" height="128" rx="29" fill="url(#lgA)"/>
           <rect x="3.5" y="3.5" width="121" height="121" rx="25.5" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="2"/>
-          <g font-family="Arial Black,Segoe UI,Helvetica,Arial,sans-serif" font-weight="900" font-size="36" letter-spacing="-2" paint-order="stroke" stroke="#0b1222" stroke-width="5" stroke-linejoin="round">
-            <text x="11" y="46" fill="#ff5f57">go</text>
-            <text x="38" y="77" fill="#4f8cff">go</text>
-            <text x="65" y="108" fill="#34d399">go</text>
-          </g>
-          <path d="M88 28l20 17v19a4 4 0 0 1-4 4H72a4 4 0 0 1-4-4V45z" fill="#ffb020" stroke="#0b1222" stroke-width="4" stroke-linejoin="round"/>
-          <path d="M84 64V50h8v6h-8" fill="none" stroke="#0b1222" stroke-width="4" stroke-linejoin="round"/>
+          <circle cx="43" cy="44" r="21" fill="#ff5f57" stroke="#0b1222" stroke-width="4"/>
+          <circle cx="64" cy="64" r="21" fill="#4f8cff" stroke="#0b1222" stroke-width="4"/>
+          <circle cx="85" cy="84" r="21" fill="#34d399" stroke="#0b1222" stroke-width="4"/>
         </svg>
         <strong>NSGoGoGo</strong><em>Home</em>
       </div>
@@ -523,11 +520,9 @@ html[data-theme="dark"] .btn-primary{background:linear-gradient(135deg,#3b82f6,#
         <defs><linearGradient id="lgB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#24324f"/><stop offset="1" stop-color="#0b1222"/></linearGradient></defs>
         <rect width="128" height="128" rx="29" fill="url(#lgB)"/>
         <rect x="3.5" y="3.5" width="121" height="121" rx="25.5" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="2"/>
-        <g font-family="Arial Black,Segoe UI,Helvetica,Arial,sans-serif" font-weight="900" font-size="36" letter-spacing="-2" paint-order="stroke" stroke="#0b1222" stroke-width="5" stroke-linejoin="round">
-          <text x="11" y="46" fill="#ff5f57">go</text><text x="38" y="77" fill="#4f8cff">go</text><text x="65" y="108" fill="#34d399">go</text>
-        </g>
-        <path d="M88 28l20 17v19a4 4 0 0 1-4 4H72a4 4 0 0 1-4-4V45z" fill="#ffb020" stroke="#0b1222" stroke-width="4" stroke-linejoin="round"/>
-        <path d="M84 64V50h8v6h-8" fill="none" stroke="#0b1222" stroke-width="4" stroke-linejoin="round"/>
+        <circle cx="43" cy="44" r="21" fill="#ff5f57" stroke="#0b1222" stroke-width="4"/>
+        <circle cx="64" cy="64" r="21" fill="#4f8cff" stroke="#0b1222" stroke-width="4"/>
+        <circle cx="85" cy="84" r="21" fill="#34d399" stroke="#0b1222" stroke-width="4"/>
       </svg>
       <div class="name">NSGoGoGo<span>HOME</span></div>
     </div>
@@ -798,6 +793,19 @@ html[data-theme="dark"] .btn-primary{background:linear-gradient(135deg,#3b82f6,#
             </details>
           </div>
         </div>
+        <div class="card" id="updRulesCard" style="margin-top:16px">
+          <div class="card-head">
+            <h3 data-i18n="upd_rules_title">国内域名规则</h3>
+            <span class="badge gray" id="updRulesBadge">—</span>
+          </div>
+          <div class="rules-line" id="updRulesLine" style="font-size:16px;font-weight:700;margin-bottom:8px"></div>
+          <div class="help" data-i18n="upd_rules_help">国内域名后缀表决定哪些域名走国内上游。点击按钮从官方仓库下载最新规则，校验通过后立即热重载生效；下载的规则保存在数据目录。</div>
+          <div class="upd-buttons" style="margin-top:14px;align-items:center">
+            <button type="button" class="btn btn-primary" id="updateRulesBtn" data-i18n="upd_rules_btn">手动更新规则</button>
+            <span class="muted small" id="updRulesStatus"></span>
+          </div>
+          <div class="help mono" id="updRulesSource" style="margin-top:8px"></div>
+        </div>
         <div class="card">
           <div class="card-head"><h3 data-i18n="upd_how_title">自动更新如何工作</h3></div>
           <div class="guide-steps">
@@ -1032,10 +1040,11 @@ const I18N = {
     up_modal_add:"添加上游", up_modal_edit:"编辑上游", up_group:"分组", up_group_domestic:"国内上游", up_group_foreign:"国外上游",
     up_protocol:"协议", up_address:"上游地址", up_address_ph_doh:"https://dns.alidns.com/dns-query 或 dns.alidns.com", up_address_ph_dot:"例如 dns.alidns.com", up_address_ph_plain:"例如 223.5.5.5:53 或 223.5.5.5", up_address_help_doh:"支持完整 https:// URL，也可只填主机名（自动补全 https:// 与 /dns-query）。", up_address_help_dot:"填主机名即可，真实连接地址由引导 IP 决定；默认端口 853。", up_address_help_plain:"填 IP 或 IP:端口（默认 53）；明文 DNS 直连，适合国内运营商/公共 DNS 获得最低延迟。",
     up_bootstrap:"引导 IP（bootstrap）", up_bootstrap_ph:"例如 223.5.5.5:443；留空自动解析", up_bootstrap_help:"固定上游 IP，避免依赖系统 DNS；留空自动选择可用节点，连不通时测试/保存会自动修正。",
-    up_proxy:"代理（可选）", up_proxy_ph:"socks5h://127.0.0.1:1070 或 http://127.0.0.1:1080", up_proxy_help:"每个上游可单独设置代理（目前仅 DoH 支持）；留空直连，代理失败不会回退直连。UDP/TCP 明文上游为直连。",
+    up_proxy:"代理方式", up_proxy_ph:"socks5h://127.0.0.1:端口 或 http://127.0.0.1:端口", up_proxy_help:"同一台机器没装代理软件，或这是国内上游：就选「不用代理」。", up_proxy_help_auto:"已自动填好本机常用代理端口；如果代理端口被改过，请选「自定义代理地址」。", up_proxy_help_custom:"照代理软件显示的本地端口填，格式：socks5h://127.0.0.1:端口 或 http://127.0.0.1:端口",
+    up_proxy_none:"不用代理（直连）", up_proxy_passwall:"用 Passwall（本机 1070 端口）", up_proxy_clash:"用 Clash / Mihomo（本机 7890 端口）", up_proxy_verge:"用 Clash Verge（本机 7897 端口）", up_proxy_v2rayn:"用 v2rayN（本机 10808 端口）", up_proxy_custom:"自定义代理地址…",
     up_proxy_badge:"代理",
     up_ecs_label:"向上游发送 ECS（客户端子网）", up_presets:"常用预设", up_test_btn:"测试连接", up_save:"保存并生效", up_saving:"保存中…", up_testing:"测试中…",
-    up_foreign_proxy_hint:"国外 DoH 可在上方填写本上游专用代理（推荐，如 socks5h://127.0.0.1:1070）；留空在 Windows 上自动使用系统代理，Linux/OpenWrt 上直连。",
+    up_foreign_proxy_hint:"同一台机器装了 Passwall / Clash 等代理时，在下面选对应代理即可；没装就选「不用代理」。",
     up_foreign_raw_hint:"DoT/DoQ 暂不支持单独代理，走直连；受限网络建议改用可填写代理的 DoH。",
     up_delete_title:"删除上游", up_delete_body:"确定要删除上游 {addr} 吗？删除后会立即触发热重载。", up_reset_title:"恢复默认上游", up_reset_body:"将把国内、国外上游列表恢复为内置默认预设（阿里/DNSPod 与 Cloudflare/Google），当前自定义上游会被覆盖。",
     cancel:"取消", confirm:"确认", close:"关闭",
@@ -1052,6 +1061,11 @@ const I18N = {
     upd_manifest_format:"版本清单格式", upd_how_title:"自动更新如何工作", upd_how1_t:"发布", upd_how1_d:"官方 GitHub Release 提供各平台发布包与 latest.json；也可自建 HTTPS 镜像并在右侧填写清单地址。",
     upd_how2_t:"校验", upd_how2_d:"面板检查清单版本并比较当前版本；升级包必须通过 SHA-256 与解包校验。", upd_how3_t:"替换与重启", upd_how3_d:"Linux/OpenWrt 替换二进制并重启服务；Windows 由启动器校验后替换 exe 并重启，会话失效需重新登录。",
     upd_notes_title:"更新说明", upd_error_prefix:"更新失败：", upd_manifest_missing:"尚未配置更新清单地址，无法检查更新。请在右侧填写并保存。",
+    upd_rules_title:"国内域名规则", upd_rules_line:"规则：国内 {n} 条后缀", upd_rules_btn:"手动更新规则", upd_rules_updating:"正在更新…",
+    upd_rules_help:"国内域名后缀表决定哪些域名走国内上游。点击按钮从官方仓库下载最新规则，校验通过后立即热重载生效；下载的规则保存在数据目录。",
+    upd_rules_source:"规则来源：{url}", upd_rules_updated_at:"上次更新：{time}", upd_rules_never:"当前使用内置规则（尚未手动更新）",
+    upd_rules_src_embedded:"内置", upd_rules_src_manual:"已手动更新", upd_rules_src_config:"配置文件指定",
+    toast_rules_updated:"规则已更新为 {n} 条后缀，正在生效", err_rules_update_failed:"规则更新失败", err_invalid_rules:"规则文件无效",
     set_password_title:"修改管理员密码", set_current_pw:"当前密码", set_new_pw:"新密码（至少 6 位）", set_confirm_pw:"确认新密码", save_password:"保存新密码", saving_pw:"保存中…",
     set_appearance:"语言与外观", set_language:"界面语言", set_language_help:"立即生效，并保存在当前浏览器中。", set_theme:"主题", theme_auto:"跟随系统", theme_light:"浅色", theme_dark:"深色",
     set_default_lang_note:"登录页默认语言由配置文件 home.language 决定；浏览器中保存的选择优先。",
@@ -1141,10 +1155,11 @@ const I18N = {
     up_modal_add:"Add upstream", up_modal_edit:"Edit upstream", up_group:"Group", up_group_domestic:"Domestic upstream", up_group_foreign:"Foreign upstream",
     up_protocol:"Protocol", up_address:"Upstream address", up_address_ph_doh:"https://dns.alidns.com/dns-query or dns.alidns.com", up_address_ph_dot:"e.g. dns.alidns.com", up_address_ph_plain:"e.g. 223.5.5.5:53 or 223.5.5.5", up_address_help_doh:"Accepts a full https:// URL or just a hostname (https:// and /dns-query are added automatically).", up_address_help_dot:"Enter the hostname only; the real endpoint comes from the bootstrap IP. Default port 853.", up_address_help_plain:"Enter IP or IP:port (default 53). Plaintext DNS direct — best latency for ISP or domestic public DNS.",
     up_bootstrap:"Bootstrap IP", up_bootstrap_ph:"e.g. 223.5.5.5:443; leave empty to resolve", up_bootstrap_help:"Pin the upstream IP to avoid relying on system DNS. If empty, the system resolver result is stored once.",
-    up_proxy:"Proxy (optional)", up_proxy_ph:"socks5h://127.0.0.1:1070 or http://127.0.0.1:1080", up_proxy_help:"Optional per-upstream proxy (supported for DoH only). Leave empty for direct; a failed proxy never falls back to direct. UDP/TCP plaintext upstreams connect directly.",
+    up_proxy:"Proxy", up_proxy_ph:"socks5h://127.0.0.1:port or http://127.0.0.1:port", up_proxy_help:"No proxy software on this machine, or this is a domestic upstream? Choose \"Direct (no proxy)\".", up_proxy_help_auto:"The usual local proxy port is filled in automatically; choose \"Custom proxy\" if your port is different.", up_proxy_help_custom:"Use the local port shown in your proxy app: socks5h://127.0.0.1:port or http://127.0.0.1:port",
+    up_proxy_none:"No proxy (direct)", up_proxy_passwall:"Passwall (local port 1070)", up_proxy_clash:"Clash / Mihomo (local port 7890)", up_proxy_verge:"Clash Verge (local port 7897)", up_proxy_v2rayn:"v2rayN (local port 10808)", up_proxy_custom:"Custom proxy address…",
     up_proxy_badge:"proxy",
     up_ecs_label:"Send ECS (client subnet) to upstream", up_presets:"Quick presets", up_test_btn:"Test connection", up_save:"Save & apply", up_saving:"Saving…", up_testing:"Testing…",
-    up_foreign_proxy_hint:"Foreign DoH can use a per-upstream proxy above (recommended, e.g. socks5h://127.0.0.1:1070); leave empty to use the Windows system proxy automatically, or direct on Linux/OpenWrt.",
+    up_foreign_proxy_hint:"If Passwall / Clash is running on this machine, pick it below; otherwise choose \"No proxy\".",
     up_foreign_raw_hint:"DoT/DoQ do not support a per-upstream proxy yet and connect directly; switch to DoH with a proxy on restricted networks.",
     up_delete_title:"Delete upstream", up_delete_body:"Delete upstream {addr}? It will trigger a hot reload immediately.", up_reset_title:"Restore default upstreams", up_reset_body:"Domestic and foreign lists will be reset to the built-in defaults (AliDNS/DNSPod and Cloudflare/Google). Custom upstreams will be overwritten.",
     cancel:"Cancel", confirm:"Confirm", close:"Close",
@@ -1161,6 +1176,11 @@ const I18N = {
     upd_manifest_format:"Manifest format", upd_how_title:"How auto-update works", upd_how1_t:"Publish", upd_how1_d:"Official GitHub Releases provide per-platform packages and latest.json; you can also host a mirror and enter its manifest URL.",
     upd_how2_t:"Verify", upd_how2_d:"The panel compares manifest and current versions; packages must pass SHA-256 and extraction checks.", upd_how3_t:"Replace & restart", upd_how3_d:"Linux/OpenWrt replace the binary and restart; on Windows the launcher verifies and swaps the exe, then restarts. Sessions are cleared.",
     upd_notes_title:"Release notes", upd_error_prefix:"Update failed: ", upd_manifest_missing:"No manifest URL configured. Fill it in on the right and save first.",
+    upd_rules_title:"Domestic domain rules", upd_rules_line:"Rules: {n} domestic suffixes", upd_rules_btn:"Update rules manually", upd_rules_updating:"Updating…",
+    upd_rules_help:"The domestic suffix list decides which domains use domestic upstreams. Click the button to download the latest rules from the official repository; after validation they hot-reload immediately and are saved in the data directory.",
+    upd_rules_source:"Rule source: {url}", upd_rules_updated_at:"Last updated: {time}", upd_rules_never:"Using built-in rules (not manually updated)",
+    upd_rules_src_embedded:"Built-in", upd_rules_src_manual:"Manually updated", upd_rules_src_config:"From config file",
+    toast_rules_updated:"Rules updated to {n} suffixes, applying now", err_rules_update_failed:"Rule update failed", err_invalid_rules:"Invalid rule file",
     set_password_title:"Change administrator password", set_current_pw:"Current password", set_new_pw:"New password (at least 6 chars)", set_confirm_pw:"Confirm new password", save_password:"Save new password", saving_pw:"Saving…",
     set_appearance:"Language & appearance", set_language:"Interface language", set_language_help:"Applies immediately and is stored in this browser.", set_theme:"Theme", theme_auto:"System", theme_light:"Light", theme_dark:"Dark",
     set_default_lang_note:"The login page default comes from home.language in config; a choice saved in this browser takes precedence.",
@@ -1806,9 +1826,17 @@ function openUpstreamModal(existing) {
             '<input class="input mono" id="upBootstrap" value="' + esc(u.bootstrap) + '" placeholder="' + esc(t("up_bootstrap_ph")) + '" spellcheck="false">' +
             '<div class="help">' + esc(t("up_bootstrap_help")) + '</div>' +
           '</div>' +
-          '<div class="form-row" id="upProxyRow"><label for="upProxy">' + esc(t("up_proxy")) + '</label>' +
-            '<input class="input mono" id="upProxy" value="' + esc(u.proxy || "") + '" placeholder="' + esc(t("up_proxy_ph")) + '" spellcheck="false">' +
-            '<div class="help">' + esc(t("up_proxy_help")) + '</div>' +
+          '<div class="form-row" id="upProxyRow"><label for="upProxyPreset">' + esc(t("up_proxy")) + '</label>' +
+            '<select class="input" id="upProxyPreset">' +
+              '<option value="none">' + esc(t("up_proxy_none")) + '</option>' +
+              '<option value="passwall">' + esc(t("up_proxy_passwall")) + '</option>' +
+              '<option value="clash">' + esc(t("up_proxy_clash")) + '</option>' +
+              '<option value="verge">' + esc(t("up_proxy_verge")) + '</option>' +
+              '<option value="v2rayn">' + esc(t("up_proxy_v2rayn")) + '</option>' +
+              '<option value="custom">' + esc(t("up_proxy_custom")) + '</option>' +
+            '</select>' +
+            '<input class="input mono" id="upProxy" value="' + esc(u.proxy || "") + '" placeholder="' + esc(t("up_proxy_ph")) + '" spellcheck="false" style="margin-top:8px">' +
+            '<div class="help" id="upProxyHelp"></div>' +
           '</div>' +
           '<div class="setting-switch" style="border-bottom:0;padding-top:2px">' +
             '<div><b>' + esc(t("up_ecs_label")) + '</b></div>' +
@@ -1830,6 +1858,26 @@ function openUpstreamModal(existing) {
   let group = u.group;
   let protocol = u.protocol;
   const addrInput = $("#upAddress", modal), help = $("#upAddressHelp", modal), chips = $("#upPresetChips", modal);
+  const PROXY_CHOICES = { passwall: "socks5h://127.0.0.1:1070", clash: "socks5h://127.0.0.1:7890", verge: "socks5h://127.0.0.1:7897", v2rayn: "socks5h://127.0.0.1:10808" };
+  const proxySelect = $("#upProxyPreset", modal), proxyInput = $("#upProxy", modal), proxyHelp = $("#upProxyHelp", modal);
+  function syncProxyUI() {
+    const choice = proxySelect.value;
+    if (choice === "none") {
+      proxyInput.value = ""; proxyInput.style.display = "none"; proxyHelp.textContent = t("up_proxy_help");
+    } else if (choice === "custom") {
+      proxyInput.style.display = ""; proxyHelp.textContent = t("up_proxy_help_custom");
+    } else {
+      proxyInput.value = PROXY_CHOICES[choice] || ""; proxyInput.style.display = "none"; proxyHelp.textContent = t("up_proxy_help_auto");
+    }
+  }
+  {
+    const cur = (u.proxy || "").trim();
+    const hit = Object.keys(PROXY_CHOICES).find(key => PROXY_CHOICES[key] === cur);
+    proxySelect.value = !cur ? "none" : (hit || "custom");
+    if (cur) proxyInput.value = cur;
+    syncProxyUI();
+  }
+  proxySelect.addEventListener("change", syncProxyUI);
   function refreshFormHints() {
     const isDoh = protocol === "doh" || protocol === "doh3";
     const isPlain = protocol === "udp" || protocol === "tcp";
@@ -1868,7 +1916,7 @@ function openUpstreamModal(existing) {
       address: addrInput.value.trim(),
       bootstrap: plain ? "" : $("#upBootstrap", modal).value.trim(),
       ecs: $("#upEcs", modal).checked,
-      proxy: protocol === "doh" ? ($("#upProxy", modal).value.trim()) : "",
+      proxy: protocol === "doh" ? proxyInput.value.trim() : "",
     };
   };
   const testBox = $("#upTestResult", modal);
@@ -1959,12 +2007,24 @@ async function loadUpdate() {
   state.updateStatus = data.status;
   state.updateArch = data.arch;
   state.updatePlatform = data.platform || null;
+  state.rulesInfo = data.rules || null;
   state.updateLoaded = true;
   renderUpdate();
 }
 function renderUpdate() {
   const st = state.updateStatus;
   $all("[data-i18n]").forEach(el => { if (el.closest("#page-update")) el.textContent = t(el.dataset.i18n); });
+  const rules = state.rulesInfo || (state.overview && state.overview.rules ? { count: state.overview.rules.domestic } : null);
+  if (rules) {
+    const n = Number(rules.count || 0);
+    $("#updRulesLine").textContent = t("upd_rules_line", { n: fmtNum(n) });
+    const badge = $("#updRulesBadge");
+    const srcLabels = { embedded: "upd_rules_src_embedded", manual: "upd_rules_src_manual", config: "upd_rules_src_config" };
+    badge.textContent = t(srcLabels[rules.source] || "upd_rules_src_embedded");
+    badge.className = "badge " + (rules.source === "manual" ? "green" : "gray");
+    $("#updRulesStatus").textContent = rules.updated_ms ? t("upd_rules_updated_at", { time: fmtDateTime(rules.updated_ms) }) : t("upd_rules_never");
+    $("#updRulesSource").textContent = rules.url ? t("upd_rules_source", { url: rules.url }) : "";
+  }
   if (!st) return;
   const updateSettingsCard = $("#updSettingsCard");
   if (updateSettingsCard) updateSettingsCard.hidden = false;
@@ -1995,6 +2055,24 @@ function renderUpdate() {
   $("#updEnabled").checked = !!st.enabled;
   $("#updAutoInstall").checked = !!st.auto_install;
   $("#updRestartNotice").hidden = !st.restart_required;
+}
+async function updateRules() {
+  const btn = $("#updateRulesBtn");
+  setBusy(btn, true, t("upd_rules_updating"));
+  $("#updRulesStatus").textContent = t("upd_rules_updating");
+  try {
+    const res = await api("/api/rules/update", { method: "POST", body: {} });
+    toast(t("toast_rules_updated", { n: fmtNum(res.count) }), "ok");
+    await new Promise(resolve => setTimeout(resolve, 1800));
+    await loadUpdate();
+    refreshOverview().catch(() => {});
+  } catch (err) {
+    const msg = errText(err, "err_rules_update_failed");
+    $("#updRulesStatus").textContent = msg;
+    toast(msg, "err");
+  } finally {
+    setBusy(btn, false);
+  }
 }
 async function checkUpdate() {
   try {
@@ -2430,6 +2508,8 @@ function bindEvents() {
   // update
   $("#checkUpdateBtn").addEventListener("click", checkUpdate);
   $("#applyUpdateBtn").addEventListener("click", applyUpdate);
+  const updateRulesBtn = $("#updateRulesBtn");
+  if (updateRulesBtn) updateRulesBtn.addEventListener("click", updateRules);
   // config & debug page
   const cfgRestartBtn = $("#cfgRestartBtn");
   if (cfgRestartBtn) cfgRestartBtn.addEventListener("click", restartServiceFromWeb);

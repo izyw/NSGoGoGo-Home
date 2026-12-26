@@ -101,6 +101,8 @@ max_candidates = 8
 # 或显式开启 auto_install = true。替换目标为当前可执行文件（/usr/bin/nsgogogo-home）。
 enabled = true
 manifest_url = "https://github.com/izyw/NSGoGoGo-Home/releases/latest/download/latest.json"
+# 面板「更新 → 国内域名规则 → 手动更新规则」的下载地址（默认官方仓库 raw 文件；可换镜像）。
+rules_url = "https://raw.githubusercontent.com/izyw/NSGoGoGo-Home/main/rules/domestic-domains.txt"
 auto_install = false
 interval_hours = 24
 restart = true

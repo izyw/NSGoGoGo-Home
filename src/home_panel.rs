@@ -30,6 +30,7 @@ use crate::util::unix_ms;
 
 const HOME_HTML: &str = include_str!("../assets/home.html");
 const HOME_LOGO: &str = include_str!("../assets/logo.svg");
+const HOME_ICO: &[u8] = include_bytes!("../windows/nsgogogo-home.ico");
 const SESSION_COOKIE: &str = "nsgogogo_home_session";
 const SESSION_TTL_MS: u64 = 7 * 24 * 3600 * 1000;
 const MAX_BODY_BYTES: usize = 256 * 1024;
@@ -689,7 +690,7 @@ async fn route(req: &Req, state: &HomePanelState, peer: IpAddr) -> HttpResponse 
             return HttpResponse::new(200, "image/svg+xml", HOME_LOGO.as_bytes().to_vec());
         }
         ("GET", "/favicon.ico") => {
-            return HttpResponse::new(204, "image/x-icon", Vec::new());
+            return HttpResponse::new(200, "image/x-icon", HOME_ICO.to_vec());
         }
         ("GET", "/api/health") => {
             return json_resp(
@@ -758,8 +759,10 @@ async fn route(req: &Req, state: &HomePanelState, peer: IpAddr) -> HttpResponse 
                 "arch": current_arch(),
                 "platform": crate::autostart::platform(),
                 "status": state.update.snapshot(),
+                "rules": rules_info_json(state),
             }),
         ),
+        ("POST", "/api/rules/update") => handle_rules_update(state).await,
         ("POST", "/api/update/check") => handle_update_check(state).await,
         ("POST", "/api/update/apply") => handle_update_apply(state).await,
         ("POST", "/api/update/settings") => handle_update_settings(req, state).await,
@@ -1613,6 +1616,113 @@ async fn handle_upstream_test(req: &Req, state: &HomePanelState) -> HttpResponse
             "error": last_error,
             "bootstrap": last_bootstrap,
             "address": candidate.address,
+        }),
+    )
+}
+
+fn rules_target_path(cfg: &Config) -> PathBuf {
+    cfg.router
+        .domestic_files
+        .first()
+        .map(PathBuf::from)
+        .unwrap_or_else(|| cfg.home.data_dir.join("domestic-domains.txt"))
+}
+
+fn rules_info_json(state: &HomePanelState) -> Value {
+    let cfg = &state.base_config;
+    let target = rules_target_path(cfg);
+    let updated_ms = std::fs::metadata(&target)
+        .ok()
+        .and_then(|meta| meta.modified().ok())
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    let source = if !cfg.router.domestic_files.is_empty() {
+        "config"
+    } else if target.is_file() {
+        "manual"
+    } else {
+        "embedded"
+    };
+    json!({
+        "count": state.resolver.router.load().len(),
+        "url": cfg.update.rules_url,
+        "path": target.display().to_string(),
+        "source": source,
+        "updated_ms": updated_ms,
+    })
+}
+
+async fn handle_rules_update(state: &HomePanelState) -> HttpResponse {
+    const MAX_RULES_BYTES: usize = 8 * 1024 * 1024;
+    let url = state.base_config.update.rules_url.trim().to_string();
+    if url.is_empty() {
+        return api_error(400, "rules_update_failed", "未配置国内规则下载地址");
+    }
+    let client = match reqwest::Client::builder()
+        .timeout(Duration::from_secs(45))
+        .connect_timeout(Duration::from_secs(8))
+        .redirect(reqwest::redirect::Policy::limited(3))
+        .user_agent(concat!("NSGoGoGo-Home/", env!("CARGO_PKG_VERSION")))
+        .build()
+    {
+        Ok(client) => client,
+        Err(err) => return api_error(500, "rules_update_failed", &format!("创建下载客户端失败: {err}")),
+    };
+    let mut resp = match client.get(&url).send().await {
+        Ok(resp) => resp,
+        Err(err) => return api_error(400, "rules_update_failed", &format!("下载规则失败: {err}")),
+    };
+    if !resp.status().is_success() {
+        return api_error(
+            400,
+            "rules_update_failed",
+            &format!("规则地址返回 HTTP {}", resp.status()),
+        );
+    }
+    if resp.content_length().is_some_and(|len| len > MAX_RULES_BYTES as u64) {
+        return api_error(400, "rules_update_failed", "规则文件过大（上限 8 MB）");
+    }
+    let mut bytes = Vec::new();
+    loop {
+        match resp.chunk().await {
+            Ok(Some(chunk)) => {
+                if bytes.len() + chunk.len() > MAX_RULES_BYTES {
+                    return api_error(400, "rules_update_failed", "规则文件过大（上限 8 MB）");
+                }
+                bytes.extend_from_slice(&chunk);
+            }
+            Ok(None) => break,
+            Err(err) => {
+                return api_error(400, "rules_update_failed", &format!("下载规则中断: {err}"));
+            }
+        }
+    }
+    let text = match String::from_utf8(bytes) {
+        Ok(text) => text,
+        Err(_) => return api_error(400, "invalid_rules", "规则文件不是有效的 UTF-8 文本"),
+    };
+    let count = match crate::router::validate_domestic_rules(&text) {
+        Ok(count) => count,
+        Err(err) => return api_error(400, "invalid_rules", &format!("规则文件校验失败: {err}")),
+    };
+    let target = rules_target_path(&state.base_config);
+    if let Err(err) = crate::secure::write_atomic(&target, text.as_bytes(), 0o640) {
+        return api_error(
+            500,
+            "rules_update_failed",
+            &format!("保存规则文件失败: {err}"),
+        );
+    }
+    state.reload_notify.notify_one();
+    info!(path = %target.display(), count, "国内域名规则已通过面板手动更新，等待热重载");
+    json_resp(
+        200,
+        &json!({
+            "ok": true,
+            "count": count,
+            "path": target.display().to_string(),
+            "message": "规则已更新，正在热重载",
         }),
     )
 }

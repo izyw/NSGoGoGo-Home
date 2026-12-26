@@ -183,6 +183,14 @@ fn default_update_manifest_url() -> String {
     DEFAULT_UPDATE_MANIFEST_URL.to_string()
 }
 
+/// 国内域名规则默认下载地址（面板手动更新规则时使用）。
+pub const DEFAULT_UPDATE_RULES_URL: &str =
+    "https://raw.githubusercontent.com/izyw/NSGoGoGo-Home/main/rules/domestic-domains.txt";
+
+fn default_update_rules_url() -> String {
+    DEFAULT_UPDATE_RULES_URL.to_string()
+}
+
 /// 自动更新设置。`manifest_url` 为空时使用官方 GitHub 清单。
 #[derive(Debug, Clone, Deserialize)]
 pub struct UpdateConfig {
@@ -191,6 +199,9 @@ pub struct UpdateConfig {
     /// 版本清单 JSON 地址（http/https）；留空使用官方 GitHub Release 清单。
     #[serde(default = "default_update_manifest_url")]
     pub manifest_url: String,
+    /// 国内域名规则下载地址（仅面板手动更新规则时使用，默认官方 GitHub raw 文件）。
+    #[serde(default = "default_update_rules_url")]
+    pub rules_url: String,
     #[serde(default = "default_update_interval_hours")]
     pub interval_hours: u64,
     /// 发现新版本后自动下载、校验并替换（默认开启；需配置 manifest_url）。
@@ -209,6 +220,7 @@ impl Default for UpdateConfig {
         Self {
             enabled: true,
             manifest_url: default_update_manifest_url(),
+            rules_url: default_update_rules_url(),
             interval_hours: default_update_interval_hours(),
             auto_install: true,
             binary_path: None,
@@ -1892,6 +1904,16 @@ impl Config {
             if parsed.host_str().is_none() {
                 bail!("update.manifest_url 缺少主机名");
             }
+        }
+        let rules_url = self.update.rules_url.trim();
+        if rules_url.is_empty() {
+            bail!("update.rules_url 不能为空");
+        }
+        let parsed: reqwest::Url = rules_url
+            .parse()
+            .with_context(|| format!("update.rules_url 不是合法 URL: {rules_url}"))?;
+        if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
+            bail!("update.rules_url 必须是带主机名的 http:// 或 https:// 地址");
         }
         Ok(())
     }

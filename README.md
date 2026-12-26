@@ -15,7 +15,7 @@
 本机按国内 / 国外域名分流，默认通过 **DoH / DoH3 / DoT / DoQ** 加密转发，也支持显式添加 **UDP / TCP** 明文上游（国内运营商 DNS 直连最快），
 并提供带账号登录、中英文切换、查询统计、查询日志和自动更新的可视化管理面板。
 
-- 版本：0.2.5
+- 版本：0.2.7
 - 可执行文件：`NSGoGoGo-Home`
 - 配置文件：`/etc/nsgogogo-home/config.toml`
 - 数据目录：`/var/lib/nsgogogo-home`
@@ -64,6 +64,7 @@ NSGoGoGo Home 运行在局域网里的一台常开设备（软路由、NAS、树
 | 每个上游独立代理 | DoH 上游支持 `proxy`（`socks5h://` / `socks5://` / `http://` / `https://`，如 `socks5h://127.0.0.1:1070`）；代理失败不回退直连；UDP/TCP/DoT/DoQ 走直连 |
 | 本地域名条件转发 | `[local_forward]`：`enabled=true` 时把 `zones` 后缀（默认 `.lan`、`home.arpa`、`local`、私网反向 PTR）转发到本机 `address`（如 `127.0.0.1:53` dnsmasq）；不写入缓存，公网域名路径不变 |
 | 国内外分流 | 二进制内嵌约 10.7 万条国内域名后缀表（开箱即用）；也支持外部规则文件 + `router_overrides` 强制指定；国内 → `domestic` 组，其余 → `foreign` 组 |
+| 规则手动更新 | 「更新」页显示当前「规则：国内 N 条后缀」，可一键从官方仓库下载最新规则；校验 1000–100 万条有效后缀后原子写入 `data_dir/domestic-domains.txt` 并热重载（`[update].rules_url` 可改镜像） |
 | 上游管理 | 面板自由增删改国内/国外上游：协议（DoH/DoH3/DoT/DoQ/UDP/TCP）、地址、引导 IP（可自动解析一次；UDP/TCP 不需要）、ECS 开关、DoH 独立代理、常用预设、在线测试连接；原子写入并热重载 |
 | 缓存 | 内存缓存（默认 100,000 条 / 64 MB），TTL 与负缓存、过期缓存策略（默认 `immediate` 秒回+后台刷新，可选 `verify`/`failure`）、singleflight、TTL 尾段预取、失败短缓存、可选快照持久化（SIGTERM/退出时落盘）；0.1.7 起 A/AAAA 命中走 **wire 模板快路径**；0.1.8 起 UDP 为 **共享阻塞 socket + OS 线程 + recvmmsg/sendmmsg 批 16**；0.1.9 起 TCP 为 **阻塞连接线程 + BufReader + TCP_NODELAY**；**0.2.0 起缓存 wire-only 存储**（不常驻 parsed `Message` 与日志摘要，慢路径/日志按需解码，无 EDNS 模板惰性派生；单条内存约 -70%，插入吞吐 +122%，日志仍异步+shedding） |
 | 账号登录 | 默认 `admin` / `admin`，PBKDF2-HMAC-SHA256 加盐哈希（100,000 次迭代）存于 `admin.json`（0600）；HttpOnly + SameSite=Lax 会话 Cookie（内存会话，重启失效）；登录失败节流；修改密码后其他会话失效 |
@@ -300,7 +301,18 @@ geo_enabled = false
 - **DoH / DoH3**：填写完整 `https://...` 地址，或只填主机名（自动补全 `https://<host>/dns-query`）；不允许 `http://`。
 - **DoT / DoQ**：填写主机名（如 `dns.alidns.com`、`cloudflare-dns.com`），真实连接地址由 `bootstrap` 决定。
 - **UDP / TCP**：填写 `IP` 或 `IP:端口`（默认端口 53），例如 `223.5.5.5`、`223.5.5.5:53`；不需要 bootstrap，按 IP 直连；仅支持直连，不支持代理。
-- **代理（仅 DoH）**：编辑 DoH 上游时可在面板「代理（可选）」填写 `socks5h://127.0.0.1:1070`、`socks5://...`、`http://...` 或 `https://...`（必须带端口）；每个上游独立，配置后只走代理，不会回退直连/系统代理；留空时 Windows 保持系统代理行为，Linux/OpenWrt 直连。
+- **代理怎么选（仅 DoH 上游显示）**：
+
+| 你的情况 | 在「代理方式」里选 |
+| --- | --- |
+| 国内上游，或同一台机器没有代理软件 | **不用代理（直连）** |
+| 同一台机器运行 Passwall | **用 Passwall（本机 1070 端口）** |
+| 同一台机器运行 Clash / Mihomo | **用 Clash / Mihomo（本机 7890 端口）** |
+| 同一台机器运行 Clash Verge | **用 Clash Verge（本机 7897 端口）** |
+| 同一台机器运行 v2rayN | **用 v2rayN（本机 10808 端口）** |
+| 改过代理端口、其他软件或代理在另一台设备 | **自定义代理地址…**，填 `socks5h://127.0.0.1:端口` 或 `socks5h://代理IP:端口` |
+
+  选预设后会自动填入地址，不需要手写；选「不用代理」就是直连。配置了代理的 DoH 上游只走该代理，代理失败不会回退直连；留空时 Windows 使用系统代理、Linux/OpenWrt 直连。
 - **bootstrap**：`IP` 或 `IP:端口`（DoH 默认 443，DoT/DoQ 默认 853）。留空时由面板在保存前用系统 DNS 解析一次并写入固定 IP；当本机系统 DNS 不可用或上游域名特殊时，请手动填写。
 - 面板「测试连接」会对 `example.com` 发起 A 查询，返回 RCODE、延迟与应答。
 

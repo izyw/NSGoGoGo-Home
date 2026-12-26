@@ -149,6 +149,31 @@ fn load_rules_text(domestic: &mut HashSet<String>, text: &str) -> usize {
     count
 }
 
+/// 校验手动下载的国内规则文本：至少 1000 条、最多 100 万条有效后缀，避免把 HTML/错误页写入。
+pub fn validate_domestic_rules(text: &str) -> Result<usize> {
+    let mut unique = HashSet::new();
+    for line in text.lines() {
+        if let Some(domain) = parse_rule_line(line) {
+            if domain.len() > 253
+                || domain
+                    .chars()
+                    .any(|c| !(c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.'))
+            {
+                continue;
+            }
+            unique.insert(domain);
+        }
+    }
+    let count = unique.len();
+    if count < 1000 {
+        bail!("规则文件有效后缀过少（{count} 条，至少需要 1000 条），可能下载到错误页面");
+    }
+    if count > 1_000_000 {
+        bail!("规则文件有效后缀过多（{count} 条，最多允许 1000000 条）");
+    }
+    Ok(count)
+}
+
 fn normalize_domain(name: &str) -> String {
     name.trim()
         .trim_start_matches("*.")
@@ -287,6 +312,17 @@ mod tests {
             fallback.route_with_rule("www.google.com"),
             (Route::Domestic, "fallback_domestic")
         );
+    }
+
+    #[test]
+    fn validates_downloaded_domestic_rules() {
+        let mut text = String::from("# comment\n");
+        for i in 0..1200 {
+            text.push_str(&format!("dom{i}.example.cn\n"));
+        }
+        assert_eq!(validate_domestic_rules(&text).unwrap(), 1200);
+        assert!(validate_domestic_rules("<html>error</html>").is_err());
+        assert!(validate_domestic_rules("a.cn\nb.cn\n").is_err());
     }
 
 }

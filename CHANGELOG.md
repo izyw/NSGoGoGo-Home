@@ -1,5 +1,20 @@
 # NSGoGoGo Home 更新日志
 
+## 0.2.7 - 2026-12-26
+
+- **「更新」页新增国内域名规则手动更新**：页面显示「规则：国内 N 条后缀」、当前规则来源（内置 / 已手动更新 / 配置文件指定）和上次更新时间；点击「手动更新规则」后，后端从 `[update].rules_url`（默认 `https://raw.githubusercontent.com/izyw/NSGoGoGo-Home/main/rules/domestic-domains.txt`）下载最新规则。
+  - 下载限制 8 MB / 45 秒超时；校验 UTF-8 与规则格式，有效后缀必须为 1000–1,000,000 条（避免把 HTML 错误页写入）；原子写入 `data_dir/domestic-domains.txt`（若配置了 `[router].domestic_files` 则写入第一个文件），随后立即触发热重载，无需重启。
+  - 新 API：`GET /api/update` 增加 `rules` 信息（count/source/url/path/updated_ms）；`POST /api/rules/update` 执行手动更新（会话与 CSRF 头保护）。
+  - 配置 `[update]` 新增 `rules_url`（默认官方 raw 地址，可改自建镜像）；中英文界面文案与错误提示齐全。
+- **全平台品牌图标更换为三色层叠圆**：去掉原来的三个 “go” 文字和右侧盾牌图形；新图标为深蓝渐变圆角方块 + 红 `#ff5f57`、蓝 `#4f8cff`、绿 `#34d399` 三个带深色描边的层叠圆形。同步替换：`assets/logo.svg`、登录页与侧边栏内嵌 SVG、`/favicon.ico`（直接返回新 ICO）、Windows exe/窗口/托盘多尺寸 `.ico`。
+- **「代理」设置改为易用下拉（0.2.6 的改进一并纳入）**：DoH 上游的代理改为「代理方式」下拉：不用代理（直连）/ 用 Passwall（自动填 `socks5h://127.0.0.1:1070`）/ Clash or Mihomo（7890）/ Clash Verge（7897）/ v2rayN（10808）/ 自定义代理地址；只有选「自定义」才显示输入框，帮助文字改为「没装代理就选不用代理」。
+- **验证**：`cargo test --locked` **115 passed**；`clippy --locked --all-targets -- -D warnings` 零警告；真实进程 E2E：登录后 `GET /api/update` 返回 `rules.count=107721, source=embedded`，`POST /api/rules/update` 返回 200 并下载 1.3 MB 规则写入 `data/domestic-domains.txt`（0600 权限），随后 `GET /api/update` 显示 `source=manual`、`updated_ms` 非 0；`/logo.svg`（1052 字节）与 `/favicon.ico`（62466 字节，新 ICO）正常返回；规则文件过短/HTML 错误页校验失败路径有单测覆盖。
+
+## 0.2.6 - 2026-12-26
+
+- **面板「代理」操作简化**：把原来需要手写 `socks5h://...` 的输入框改为下拉选择「代理方式」：不用代理（直连）、用 Passwall（本机 1070）、用 Clash / Mihomo（本机 7890）、用 Clash Verge（本机 7897）、用 v2rayN（本机 10808）、自定义代理地址；选中预设后自动填入对应地址并隐藏输入框，只有选「自定义」才显示地址输入。帮助文字改为「没装代理就选不用代理」等直白提示。
+- README 增加「怎么选」简表；功能逻辑与服务端校验不变（仍仅 DoH 支持独立代理，代理失败不回退直连）。
+
 ## 0.2.5 - 2026-12-26
 
 - **上游新增明文 UDP / TCP DNS**：`protocol` 支持 `udp`、`tcp`，国内上游可填写运营商或公共 DNS（如 `223.5.5.5:53`、`223.5.5.5` 默认 53），省去 TLS 握手，适合国内域名直连最快路径。
