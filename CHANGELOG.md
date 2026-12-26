@@ -1,5 +1,21 @@
 # NSGoGoGo Home 更新日志
 
+## 0.3.3 - 2026-12-26
+
+- **国内域名规则支持多来源与自定义**：
+  - 「更新 → 国内网站直连规则」新增「规则来源」下拉：官方仓库、`felixonmars/dnsmasq-china-list` 的 `accelerated-domains.china.conf`（社区多个每日更新，10.76 万条）、`Loyalsoldier/v2ray-rules-dat` 的 `china-list.txt`（每日构建，10.76 万条）以及「自定义 URL」；选中后显示来源说明，自定义 URL 才显示输入框。
+  - 后端 `POST /api/rules/update` 接受 `{url}`，校验 http(s) 地址后下载并校验文本（支持纯域名、dnsmasq `server=/…`、`domain:…`），下载与格式校验都通过后通过 `update_rules_url_toml` 把 `[update].rules_url` 写回 `config.toml`（保留注释与其他配置）并热重载规则，不再需要手动重启。
+  - `GET /api/update` 的规则地址改为读取磁盘 `config.toml` 当前值，保存来源后无需重启即可回显；新增单测覆盖 TOML 原地改写与缺少 `[update]` 段的补写。
+- **代理搭配说明重写为分步操作指南**：
+  - 面板上游页「不会设置代理软件？」改为完整操作指南，分「一、OpenWrt 软路由用户」（Passwall/Passwall2 用 Home 直连模式、OpenClash 用 Home 默认 dnsmasq 转发模式）与「二、Windows 用户」（v2rayN、Clash Verge/Rev、FlClash、CMFA），包含安装、DNS 指向、端口、要关闭/保留的 DNS 劫持项、测试与失败排查。
+  - 修正并核实各软件默认值：Passwall Socks `1070`（保持 DNS 重定向开启 + `apply-direct`，不要关闭）；OpenClash 混合端口 `7893`（关闭「本地 DNS 劫持」+ `apply` 默认转发）；Clash Verge `7897`；v2rayN `10808`；FlClash / CMFA 混合/复合端口 `7890`。代理下拉新增「用 OpenClash（本机 7893 端口）」预设，Clash 选项合并标注 FlClash / CMFA；弹窗内按所选预设显示对应步骤。
+  - README 与 `openwrt/README.openwrt.md` 同步重写搭配步骤，修正旧文“关闭 Passwall DNS 重定向 / OpenClash 混合端口 7890”等不准确说法。
+- **根治 Windows 打开软件/网页时的 cmd 闪窗**：
+  - 根因：概览接口 `/api/overview` 每 3 秒刷新都会调用 `local_addresses()`，旧实现执行外部命令 `hostname -I`；Windows 下每次都会启动控制台程序 `hostname.exe`，导致打开网页/启动器期间反复闪出 cmd 窗口。
+  - 改为进程内获取网卡地址：Unix 使用 `libc::getifaddrs`；Windows 等非 Unix 平台使用不发送数据包的 UDP connect 获取默认出口网卡 IP（纯标准库、不创建子进程），完全不调用 external command。
+  - `update.rs` 在 Windows 上仅允许 exe 更新包，拒绝走 tar 解包路径（避免任何控制台子进程）；审计客户端路径不再有 `Command::new`。另修正 `HKCU\...\Run` + 启动文件夹 VBS 自启与托盘验证逻辑沿用 0.3.2 的加固。
+- **验证**：`cargo test --locked` **122 passed**；Linux clippy 零警告；Windows 目标 `cargo check`/clippy 通过；接口与面板实测规则来源写入/热重载、规则来源回显、OpenClash 预设与指南渲染。真实 Windows 真机上的闪窗与托盘自启行为仍需在 Windows 上最终确认（本机无 Windows 运行环境）。
+
 ## 0.3.2 - 2026-12-26
 
 - **「国内网站直连规则」卡片回到「更新」页**：位于自动更新设置/说明下方，不再放在「上游 DNS」页；上游页保留一键添加推荐上游与上游编辑。

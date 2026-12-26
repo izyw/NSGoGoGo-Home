@@ -767,7 +767,7 @@ async fn route(req: &Req, state: &HomePanelState, peer: IpAddr) -> HttpResponse 
                 "rules": rules_info_json(state),
             }),
         ),
-        ("POST", "/api/rules/update") => handle_rules_update(state).await,
+        ("POST", "/api/rules/update") => handle_rules_update(req, state).await,
         ("POST", "/api/update/check") => handle_update_check(state).await,
         ("POST", "/api/update/apply") => handle_update_apply(state).await,
         ("POST", "/api/update/settings") => handle_update_settings(req, state).await,
@@ -1764,6 +1764,33 @@ fn rules_target_path(cfg: &Config) -> PathBuf {
         .unwrap_or_else(|| cfg.home.data_dir.join("domestic-domains.txt"))
 }
 
+/// 当前生效的国内规则下载地址：优先读取磁盘 config.toml（面板修改 rules_url 后无需重启即可看到），
+/// 读取/校验失败时回退启动时的配置。
+fn effective_rules_url(state: &HomePanelState) -> String {
+    let path = &state.info.config_path;
+    let base = path.parent().unwrap_or_else(|| Path::new("."));
+    if let Ok(text) = std::fs::read_to_string(path)
+        && let Ok(cfg) = Config::parse_str(&text, base, false)
+        && !cfg.update.rules_url.trim().is_empty()
+    {
+        return cfg.update.rules_url.trim().to_string();
+    }
+    state.base_config.update.rules_url.trim().to_string()
+}
+
+fn validate_rules_source_url(url: &str) -> std::result::Result<(), String> {
+    if url.len() > 2048 {
+        return Err("规则地址过长（上限 2048 字符）".to_string());
+    }
+    let parsed: reqwest::Url = url
+        .parse()
+        .map_err(|_| "规则地址不是合法 URL".to_string())?;
+    if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
+        return Err("规则地址必须是带主机名的 http:// 或 https:// 地址".to_string());
+    }
+    Ok(())
+}
+
 fn rules_info_json(state: &HomePanelState) -> Value {
     let cfg = &state.base_config;
     let target = rules_target_path(cfg);
@@ -1782,18 +1809,34 @@ fn rules_info_json(state: &HomePanelState) -> Value {
     };
     json!({
         "count": state.resolver.router.load().len(),
-        "url": cfg.update.rules_url,
+        "url": effective_rules_url(state),
         "path": target.display().to_string(),
         "source": source,
         "updated_ms": updated_ms,
     })
 }
 
-async fn handle_rules_update(state: &HomePanelState) -> HttpResponse {
+async fn handle_rules_update(req: &Req, state: &HomePanelState) -> HttpResponse {
     const MAX_RULES_BYTES: usize = 8 * 1024 * 1024;
-    let url = state.base_config.update.rules_url.trim().to_string();
-    if url.is_empty() {
-        return api_error(400, "rules_update_failed", "未配置国内规则下载地址");
+    #[derive(Deserialize)]
+    struct RulesUpdateReq {
+        #[serde(default)]
+        url: Option<String>,
+    }
+    let requested_url = if req.body.iter().all(|byte| byte.is_ascii_whitespace()) {
+        None
+    } else {
+        match req.json::<RulesUpdateReq>() {
+            Ok(body) => body.url,
+            Err(resp) => return resp,
+        }
+    };
+    let url = requested_url
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| effective_rules_url(state));
+    if let Err(err) = validate_rules_source_url(&url) {
+        return api_error(400, "invalid_rules_url", &err);
     }
     let client = match reqwest::Client::builder()
         .timeout(Duration::from_secs(45))
@@ -1842,6 +1885,37 @@ async fn handle_rules_update(state: &HomePanelState) -> HttpResponse {
         Ok(count) => count,
         Err(err) => return api_error(400, "invalid_rules", &format!("规则文件校验失败: {err}")),
     };
+    // 下载与格式校验均通过后，把选择的规则来源写回 config.toml（保留注释/其他配置）。
+    let config_path = &state.info.config_path;
+    let config_base = config_path.parent().unwrap_or_else(|| Path::new("."));
+    let current_cfg_text = match std::fs::read_to_string(config_path) {
+        Ok(text) => text,
+        Err(err) => {
+            return api_error(
+                500,
+                "rules_update_failed",
+                &format!("读取配置文件失败（{}）：{err}", config_path.display()),
+            );
+        }
+    };
+    if effective_rules_url(state) != url {
+        let updated = crate::config::update_rules_url_toml(&current_cfg_text, &url);
+        if let Err(err) = Config::parse_str(&updated, config_base, false) {
+            return api_error(
+                400,
+                "invalid_rules_url",
+                &format!("保存规则来源后的配置校验失败: {err:#}"),
+            );
+        }
+        if let Err(err) = crate::secure::write_atomic(config_path, updated.as_bytes(), 0o600) {
+            return api_error(
+                500,
+                "rules_update_failed",
+                &format!("保存规则来源失败: {err:#}"),
+            );
+        }
+        info!(%url, "国内规则来源已保存到 config.toml");
+    }
     let target = rules_target_path(&state.base_config);
     if let Err(err) = crate::secure::write_atomic(&target, text.as_bytes(), 0o640) {
         return api_error(
@@ -1851,13 +1925,14 @@ async fn handle_rules_update(state: &HomePanelState) -> HttpResponse {
         );
     }
     state.reload_notify.notify_one();
-    info!(path = %target.display(), count, "国内域名规则已通过面板手动更新，等待热重载");
+    info!(path = %target.display(), count, %url, "国内域名规则已通过面板手动更新，等待热重载");
     json_resp(
         200,
         &json!({
             "ok": true,
             "count": count,
             "path": target.display().to_string(),
+            "url": url,
             "message": "规则已更新，正在热重载",
         }),
     )
@@ -2360,21 +2435,64 @@ pub fn split_client_dns_addresses(
 }
 
 /// 列出本机非回环地址，供面板提示局域网设备应填写的 DNS 地址。
-pub fn local_addresses() -> Vec<String> {
+///
+/// 注意：绝不调用外部命令（旧实现使用 `hostname -I`，在 Windows 上每次调用都会闪出一个
+/// cmd/控制台窗口；而概览页每 3 秒刷新一次，导致打开网页期间反复闪窗）。
+#[cfg(unix)]
+fn interface_addresses() -> Vec<String> {
     let mut out = Vec::new();
-    if let Ok(output) = std::process::Command::new("hostname").arg("-I").output()
-        && output.status.success()
-    {
-        for token in String::from_utf8_lossy(&output.stdout).split_whitespace() {
-            if token.parse::<IpAddr>().is_ok_and(|ip| !ip.is_loopback())
-                && !out.contains(&token.to_string())
-            {
-                out.push(token.to_string());
-            }
+    unsafe {
+        let mut list: *mut libc::ifaddrs = std::ptr::null_mut();
+        if libc::getifaddrs(&mut list) != 0 || list.is_null() {
+            return out;
         }
+        let mut cur = list;
+        while !cur.is_null() {
+            let ifa = &*cur;
+            if !ifa.ifa_addr.is_null() {
+                let family = (*ifa.ifa_addr).sa_family as i32;
+                let ip: Option<IpAddr> = if family == libc::AF_INET {
+                    let sin = &*(ifa.ifa_addr as *const libc::sockaddr_in);
+                    Some(IpAddr::V4(Ipv4Addr::from(u32::from_be(sin.sin_addr.s_addr))))
+                } else if family == libc::AF_INET6 {
+                    let sin6 = &*(ifa.ifa_addr as *const libc::sockaddr_in6);
+                    Some(IpAddr::V6(std::net::Ipv6Addr::from(sin6.sin6_addr.s6_addr)))
+                } else {
+                    None
+                };
+                if let Some(ip) = ip {
+                    let usable = if let IpAddr::V6(v6) = ip {
+                        let first = v6.segments()[0];
+                        !v6.is_loopback()
+                            && (first & 0xffc0) != 0xfe80
+                            && (first & 0xff00) != 0xff00
+                    } else {
+                        !ip.is_loopback()
+                    };
+                    if usable {
+                        let text = ip.to_string();
+                        if !out.contains(&text) {
+                            out.push(text);
+                        }
+                    }
+                }
+            }
+            cur = ifa.ifa_next;
+        }
+        libc::freeifaddrs(list);
     }
+    out
+}
+
+#[cfg(not(unix))]
+fn interface_addresses() -> Vec<String> {
+    Vec::new()
+}
+
+pub fn local_addresses() -> Vec<String> {
+    let mut out = interface_addresses();
     if out.is_empty() {
-        // 通过 UDP connect 获取默认出口网卡 IP（不会真正发包）。
+        // 通过 UDP connect 获取默认出口网卡 IP（不会真正发包，纯标准库、无子进程）。
         if let Ok(socket) = std::net::UdpSocket::bind("0.0.0.0:0")
             && socket.connect("8.8.8.8:80").is_ok()
             && let Ok(addr) = socket.local_addr()
@@ -2394,6 +2512,14 @@ pub fn update_status_json(status: &UpdateStatus) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn local_addresses_are_valid_and_non_loopback() {
+        for addr in local_addresses() {
+            let parsed: IpAddr = addr.parse().expect("valid ip");
+            assert!(!parsed.is_loopback());
+        }
+    }
 
     #[test]
     fn session_store_lifecycle() {

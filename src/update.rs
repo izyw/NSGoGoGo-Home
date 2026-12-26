@@ -335,6 +335,10 @@ impl UpdateManager {
             .kind
             .as_deref()
             .unwrap_or(if cfg!(windows) { "exe" } else { "tar.gz" });
+        // Windows 版只能使用 exe 包；不允许在 Windows 上走 tar 解包路径（避免任何控制台子进程）。
+        if cfg!(windows) && kind != "exe" {
+            return Err("Windows 版仅支持 exe 格式的更新包".to_string());
+        }
         if kind == "exe" {
             if !cfg!(windows) {
                 return Err("该更新包是 Windows 可执行文件，当前平台无法安装".to_string());

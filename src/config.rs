@@ -2272,9 +2272,95 @@ pub fn update_home_panel_toml(text: &str, listen: &str, port: u16) -> String {
     result
 }
 
+/// 更新 TOML 文本中 `[update]` 段的 `rules_url`，保留其他配置与注释。
+/// 若缺少 `[update]` 段或 `rules_url` 键则补入。
+pub fn update_rules_url_toml(text: &str, url: &str) -> String {
+    let escaped = url.replace('\\', "\\\\").replace('"', "\\\"");
+    let rules_line = format!("rules_url = \"{escaped}\"");
+    let mut out: Vec<String> = Vec::new();
+    let mut in_update = false;
+    let mut seen_update = false;
+    let mut wrote = false;
+    for line in text.lines() {
+        let trimmed = line.trim_start();
+        let header = trimmed.split('#').next().unwrap_or("").trim();
+        if header.starts_with('[') {
+            if in_update && !wrote {
+                out.push(rules_line.clone());
+            }
+            in_update = header == "[update]";
+            if in_update {
+                seen_update = true;
+                wrote = false;
+            }
+            out.push(line.to_string());
+            continue;
+        }
+        if in_update {
+            let key = trimmed.split('=').next().unwrap_or("").trim();
+            if key == "rules_url" {
+                out.push(rules_line.clone());
+                wrote = true;
+                continue;
+            }
+        }
+        out.push(line.to_string());
+    }
+    if in_update && !wrote {
+        out.push(rules_line.clone());
+    }
+    if !seen_update {
+        if out.last().is_some_and(|line| !line.trim().is_empty()) {
+            out.push(String::new());
+        }
+        out.push("[update]".to_string());
+        out.push(rules_line);
+    }
+    let mut result = out.join("\n");
+    result.push('\n');
+    result
+}
+
 #[cfg(test)]
 mod windows_config_tests {
     use super::*;
+
+    #[test]
+    fn update_rules_url_preserves_rest_and_roundtrips() {
+        let original = include_str!("../config/home.toml.example");
+        let url = "https://example.com/custom-domains.txt";
+        let out = update_rules_url_toml(original, url);
+        assert_eq!(out.matches("rules_url =").count(), 1);
+        assert!(out.contains("rules_url = \"https://example.com/custom-domains.txt\""));
+        assert!(out.contains("auto_install ="));
+        let cfg = Config::parse_str(&out, Path::new("/tmp"), false).unwrap();
+        assert_eq!(cfg.update.rules_url, url);
+    }
+
+    #[test]
+    fn update_rules_url_inserts_missing_section() {
+        let template = include_str!("../config/home.toml.example");
+        let lines: Vec<&str> = template.lines().collect();
+        let start = lines
+            .iter()
+            .position(|line| line.trim() == "[update]")
+            .expect("template has [update]");
+        let end = lines
+            .iter()
+            .position(|line| line.trim() == "[[upstreams]]")
+            .expect("template has [[upstreams]]");
+        let text = lines
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| *index < start || *index >= end)
+            .map(|(_, line)| *line)
+            .collect::<Vec<_>>()
+            .join("\n");
+        let out = update_rules_url_toml(&text, "https://example.com/rules.txt");
+        assert!(out.contains("[update]\nrules_url = \"https://example.com/rules.txt\""));
+        let cfg = Config::parse_str(&out, Path::new("/tmp"), false).unwrap();
+        assert_eq!(cfg.update.rules_url, "https://example.com/rules.txt");
+    }
 
     fn strip_home_section(text: &str) -> String {
         let start = text.find("[home]").expect("template has [home]");

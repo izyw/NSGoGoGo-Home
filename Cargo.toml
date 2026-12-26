@@ -1,6 +1,6 @@
 [package]
 name = "nsgogogo-home"
-version = "0.3.2"
+version = "0.3.3"
 edition = "2024"
 rust-version = "1.88"
 description = "NSGoGoGo Home — 面向家庭和小型局域网的加密 DNS 转发网关（DoH/DoH3/DoT/DoQ 上游 + 可视化管理面板）"

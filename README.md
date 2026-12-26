@@ -8,14 +8,14 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MITNC--1.0%20(No%20Claude)-red.svg" alt="License: MITNC-1.0"></a>
   <img src="https://img.shields.io/badge/Rust-1.88%2B-orange.svg" alt="Rust 1.88+">
   <img src="https://img.shields.io/badge/platform-Linux%20%7C%20OpenWrt%20%7C%20Windows-lightgrey.svg" alt="Linux / OpenWrt / Windows">
-  <img src="https://img.shields.io/badge/tests-119%20passed-brightgreen.svg" alt="119 tests passed">
+  <img src="https://img.shields.io/badge/tests-122%20passed-brightgreen.svg" alt="122 tests passed">
 </p>
 
 面向家庭与小型局域网的 DNS 转发网关：局域网设备把 DNS 指向本机（UDP/TCP 53），
 本机按国内 / 国外域名分流，默认通过 **DoH / DoH3 / DoT / DoQ** 加密转发，也支持显式添加 **UDP / TCP** 明文上游（国内运营商 DNS 直连最快），
 并提供带账号登录、中英文切换、查询统计、查询日志和自动更新的可视化管理面板。
 
-- 版本：0.3.2
+- 版本：0.3.3
 - 可执行文件：`NSGoGoGo-Home`
 - 配置文件：`/etc/nsgogogo-home/config.toml`
 - 数据目录：`/var/lib/nsgogogo-home`
@@ -64,7 +64,7 @@ NSGoGoGo Home 运行在局域网里的一台常开设备（软路由、NAS、树
 | 每个上游独立代理 | DoH 上游支持 `proxy`（`socks5h://` / `socks5://` / `http://` / `https://`，如 `socks5h://127.0.0.1:1070`）；代理失败不回退直连；UDP/TCP/DoT/DoQ 走直连 |
 | 本地域名条件转发 | `[local_forward]`：`enabled=true` 时把 `zones` 后缀（默认 `.lan`、`home.arpa`、`local`、私网反向 PTR）转发到本机 `address`（如 `127.0.0.1:53` dnsmasq）；不写入缓存，公网域名路径不变 |
 | 国内外分流 | 二进制内嵌约 10.7 万条国内域名后缀表（开箱即用）；也支持外部规则文件 + `router_overrides` 强制指定；国内 → `domestic` 组，其余 → `foreign` 组 |
-| 规则手动更新 | 「更新」页下方显示当前规则数量（已收录 N 条国内域名后缀），可一键从官方仓库下载最新规则；校验 1000–100 万条有效后缀后原子写入 `data_dir/domestic-domains.txt` 并热重载（`[update].rules_url` 可改镜像） |
+| 国内规则更新 | 「更新」页显示当前规则数量与来源；规则来源下拉可选官方仓库、dnsmasq-china-list（社区高频更新）、Loyalsoldier 每日构建（china-list）或自定义 URL，点「更新规则」下载校验后写回配置并热重载；也支持每行一个域名、dnsmasq `server=/…` 与 `domain:…` 文本格式 |
 | 上游管理 | 面板自由增删改国内/国外上游：协议（DoH/DoH3/DoT/DoQ/UDP/TCP）、地址、引导 IP（可自动解析一次；UDP/TCP 不需要）、ECS 开关、DoH 独立代理、常用预设、在线测试连接；原子写入并热重载 |
 | 缓存 | 内存缓存（默认 100,000 条 / 64 MB），TTL 与负缓存；**乐观缓存（0.3.0 起，手动开关，默认关闭，对齐 AdGuard Home）**：可在「设置 → DNS 缓存 / 乐观缓存」开启；开启后新鲜 TTL 过期仍默认保留 **12 小时**（`stale_secs=43200`），命中立即回旧值（TTL 10 秒）并后台刷新，后台刷新同键 5 秒去重；可选 `verify`/`failure`；TTL 尾段预取、失败短缓存；**0.3.1 起面板显示缓存条目/内存占用并可一键清空缓存**；快照持久化保存乐观窗口内的过期条目（重启后仍可秒回，旧 C02 快照兼容）；0.1.7 起 A/AAAA 命中走 **wire 模板快路径**；0.1.8 起 UDP 为 **共享阻塞 socket + OS 线程 + recvmmsg/sendmmsg 批 16**；0.1.9 起 TCP 为 **阻塞连接线程 + BufReader + TCP_NODELAY**；**0.2.0 起缓存 wire-only 存储** |
 | 账号登录 | 默认 `admin` / `admin`，PBKDF2-HMAC-SHA256 加盐哈希（100,000 次迭代）存于 `admin.json`（0600）；HttpOnly + SameSite=Lax 会话 Cookie（内存会话，重启失效）；登录失败节流；修改密码后其他会话失效 |
@@ -306,20 +306,88 @@ geo_enabled = false
 | 你的情况 | 在「代理方式」里选 |
 | --- | --- |
 | 国内上游，或同一台机器没有代理软件 | **不用代理（直连）** |
-| 同一台机器运行 Passwall | **用 Passwall（本机 1070 端口）** |
-| 同一台机器运行 Clash / Mihomo | **用 Clash / Mihomo（本机 7890 端口）** |
-| 同一台机器运行 Clash Verge | **用 Clash Verge（本机 7897 端口）** |
+| OpenWrt 上运行 Passwall / Passwall2 | **用 Passwall（本机 1070 端口）** |
+| OpenWrt 上运行 OpenClash | **用 OpenClash（本机 7893 端口）** |
+| 同一台机器运行 Clash / Mihomo / FlClash / CMFA | **用 Clash / Mihomo / FlClash / CMFA（本机 7890 端口）** |
+| 同一台机器运行 Clash Verge / Clash Verge Rev | **用 Clash Verge（本机 7897 端口）** |
 | 同一台机器运行 v2rayN | **用 v2rayN（本机 10808 端口）** |
 | 改过代理端口、其他软件或代理在另一台设备 | **自定义代理地址…**，填 `socks5h://127.0.0.1:端口` 或 `socks5h://代理IP:端口` |
 
-  选预设后会自动填入地址，不需要手写；选「不用代理」就是直连。配置了代理的 DoH 上游只走该代理，代理失败不会回退直连；留空时 Windows 使用系统代理、Linux/OpenWrt 直连。
+  选预设后会自动填入地址，不需要手写；选「不用代理」就是直连。配置了代理的 DoH 上游只走该代理，代理失败不会回退直连；留空时 Windows 使用系统代理、Linux/OpenWrt 直连。DoT/DoQ 暂不支持单独代理，受限网络请改用 DoH；同一台机器跑代理时推荐用上面的显式代理预设，不依赖「系统代理」开关。
 
-**照着做就能用（Passwall / Clash / v2rayN）**
+### 代理搭配分步指南（照着做就能跑起来）
 
-1. **OpenWrt + Passwall**：确认 Passwall 已启用且节点能正常上网 → 到「基本设置」确认节点 Socks 监听端口为默认 `1070`（建议保持「仅本机监听」）→ 到「DNS 设置」关闭「DNS 重定向」→ 在面板上游弹窗选「用 Passwall（本机 1070 端口）」→ 点「测试连接」，出现 NOERROR 再保存。
-2. **Clash / Mihomo / OpenClash**：确认代理软件已连接节点 → 混合端口（Mixed Port）保持默认 `7890`（Clash Verge 通常 `7897`）→ 若开启「DNS 劫持」请关闭 → 面板选对应 Clash 选项 → 测试连接并保存。
-3. **v2rayN**：连接节点 → 本地 SOCKS 端口保持默认 `10808` → 面板选「用 v2rayN」→ 测试连接并保存。
-4. 打开面板「查询日志」查一个国外域名（如 `example.org`），能看到成功应答即表示解析链路正常。若测试失败：确认代理软件正在运行且节点可用；改过端口就选「自定义代理地址」；代理装在另一台设备上时填 `socks5h://那台设备的IP:端口`，并在代理软件中允许局域网连接。
+先记住两点：①「国内上游」保持直连，不要设置代理；②只有「国外分组」里的 **DoH** 上游能单独设置代理（DoT/DoQ 暂不支持，请改用 DoH）。Home 要和代理软件在同一台设备上，或能访问到代理软件的局域网 IP。
+
+#### 一、OpenWrt 软路由用户（Passwall 或 OpenClash，二选一开启）
+
+Home 和代理插件装在同一台 OpenWrt 路由器上；Passwall 与 OpenClash 不要同时启用。
+
+**通用准备（两种方案都要做）**
+
+1. 把 NSGoGoGo Home 装到 OpenWrt（发布页下载对应 CPU 架构的 `.ipk`，或使用上面的在线安装脚本），装好后会自动启动。
+2. 浏览器打开 `http://路由器IP:3000`，默认账号 `admin` / `admin`，先修改管理员密码。
+3. 确认 OpenWrt 的 LAN DHCP 下发给设备的 DNS 是路由器自己的局域网 IP（一般默认就是；在「网络 → 接口 → LAN → DHCP 服务器 → 高级设置 → DHCP 选项」不要填 `6,外部DNS`）。手机/电脑重新连一次 Wi-Fi。
+4. 下面按你用的代理插件选方案 A（Passwall，配 Home 直连模式）或方案 B（OpenClash，配 Home 默认 dnsmasq 转发模式）。
+
+**方案 A：Passwall / Passwall2（Home 直连模式）**
+
+1. Passwall → 节点选择：选一个能用的节点，并确认节点能正常上网。
+2. Passwall → 基本设置：开启启用；找到「节点 Socks 端口 / Socks 监听端口」保持默认 `1070`，并确认开启了「本机代理」；代理模式选「非中国大陆 IP / 大陆白名单（`chn_whitelist`）」，不要选依赖 DNS 的 GFW 列表（Home 接管 DNS 后这类域名集合可能不生效）。
+3. Passwall → DNS 设置：**保持默认的「DNS 重定向」开启，不要关闭**（Home 直连模式的 nft 规则会先于 Passwall 接管局域网 53；关掉反而会让 Passwall 改写系统 dnsmasq）。如界面能自定义「直连 DNS / 远程 DNS」，都填 `路由器局域网IP:53`。
+4. 在路由器 SSH 执行 `nsgogogo-home-setup apply-direct`：让 Home 直接监听路由器局域网 IP:53，并添加优先于 Passwall 的 nft 规则；`nsgogogo-home-setup status` 应显示直连模式生效。若之前开过 OpenClash 的 DNS 劫持，先按方案 B 把它关掉再执行本步。
+5. 回到面板，编辑「国外分组」里的任一 DoH 上游 → 代理方式选「用 Passwall（本机 1070 端口）」→ 点「测试连接」显示成功/NOERROR → 保存并生效；其它国外 DoH 上游也同样改。
+6. 验证：「设置 → 测试域名解析」输入 `baidu.com` 应走国内分组，`example.org` 应走国外分组并显示经由上游。若节点服务器本身是域名，先在 Home 的 `hosts` 或路由器 `/etc/hosts` 写死节点 IP（或改用 IP 节点），避免解析节点域名时绕圈。
+
+**方案 B：OpenClash（Home 默认 dnsmasq 转发模式）**
+
+1. OpenClash → 配置文件：导入/选择可用配置并选好节点，确认 OpenClash 正在运行且能代理上网。
+2. OpenClash → 插件设置 → 模式设置：运行模式建议选 `Redir-Host`（界面没有或已能正常代理就保持原模式）；流量控制里的「实验性：绕过指定区域 IP」选「绕过中国大陆」。
+3. OpenClash → 插件设置 → DNS 设置：把「本地 DNS 劫持（Redirect Local DNS Setting）」改为「关闭 / Disable」，应用配置并重启 OpenClash。这样它不会再抢局域网 53 端口，也不会改写 dnsmasq。
+4. OpenClash → 覆写设置 → 端口设置：确认「混合端口（Mixed Port）」为默认 `7893`（HTTP `7890` / SOCKS `7891` 不是混合端口；改过就记下实际值并用自定义代理地址）。
+5. 在路由器 SSH 执行 `nsgogogo-home-setup apply`（注意：是 `apply`，不是 `apply-direct`），让 dnsmasq 把局域网 DNS 转发给 Home 的 `127.0.0.1:5335`。如果之前执行过 `apply-direct`，先 `nsgogogo-home-setup revert-direct` 再 `apply`。
+6. 回到面板，编辑「国外分组」里的 DoH 上游 → 代理方式选「用 OpenClash（本机 7893 端口）」→ 点「测试连接」成功 → 保存并生效。
+7. 验证：「设置 → 测试域名解析」中 `baidu.com` 走国内分组、`example.org` 走国外分组；再用手机/电脑访问国外网站确认 OpenClash 代理正常。若改过 OpenClash 设置后 DNS 不通，重新执行一次 `nsgogogo-home-setup apply` 并重启 dnsmasq。
+
+#### 二、Windows 用户（v2rayN / Clash Verge / FlClash / CMFA 等）
+
+代理软件和 Home 在同一台 Windows 上填 `127.0.0.1`；代理在手机或另一台电脑上时，在 Home 选「自定义代理地址」，填那台设备的局域网 IP:端口，并在代理软件里开启「允许局域网连接」。
+
+1. 双击 `NSGoGoGo-Home.exe` 启动：会弹出小启动窗口并显示网页地址（默认 `http://127.0.0.1:3000`，端口被占用会自动往后顺延）。保持它运行；所有设置都在网页里。
+2. Windows 防火墙弹窗时选「允许专用网络」。如果手机/其他设备要把这台电脑当 DNS，还需要在防火墙放行入站 UDP/TCP 53 端口。
+3. 启动你的代理软件并选中可用节点（软件保持运行），然后按下面你用的软件设置。Home 直接连代理软件的本地端口，不依赖「系统代理」开关。
+
+**v2rayN（v2ray 客户端）**
+
+1. 打开 v2rayN，导入订阅/添加节点，选中节点并确认内核已启动（可 `Ctrl+R` 测延迟）；底部状态栏能看到本地监听端口。
+2. 设置 → 参数设置 → 本地监听端口 / SOCKS 端口：保持默认 `10808`（旧版 HTTP 常见 `10809`，别填错）。
+3. 面板国外 DoH 上游 → 代理方式选「用 v2rayN（本机 10808 端口）」→ 点「测试连接」成功 → 保存。端口改过就选「自定义代理地址」，填 `socks5h://127.0.0.1:实际端口`。
+
+**Clash Verge / Clash Verge Rev**
+
+1. 打开 Clash Verge，导入订阅并启用配置，选一个可用节点，确认 Clash 内核正在运行。
+2. 设置 → Clash 设置 → 端口设置：混合端口保持默认 `7897`；不需要打开「系统代理」或「TUN 模式」，Home 会直接使用这个本地混合端口。
+3. 面板国外 DoH 上游 → 代理方式选「用 Clash Verge（本机 7897 端口）」→ 点「测试连接」成功 → 保存。
+
+**FlClash**
+
+1. 打开 FlClash，导入订阅并启用，选好可用节点，保持 FlClash 运行。
+2. FlClash 设置 → 常规 → 端口：混合端口保持默认 `7890`（改了就以界面显示为准）。
+3. 面板国外 DoH 上游 → 代理方式选「用 Clash / Mihomo / FlClash / CMFA（本机 7890 端口）」→ 点「测试连接」成功 → 保存。
+
+**CMFA（Clash Meta for Android，安卓手机 / 模拟器）**
+
+1. 在安卓设备打开 CMFA，导入订阅并启用，选好节点；设置 → 覆写 → 常规：复合端口常见为 `7890`，并打开「允许来自局域网的连接」。
+2. CMFA 在手机/另一台设备上时，记下它的局域网 IP；在 Home 的国外 DoH 上游选「自定义代理地址」，填 `socks5h://手机IP:7890`，并保证手机和 Windows 在同一局域网。
+3. 若 CMFA 跑在这台 Windows 的安卓子系统/模拟器里，填 `socks5h://127.0.0.1:7890`；模拟器网络隔离导致连不上时，改用模拟器可访问的宿主机地址，或直接在 Windows 上装 FlClash / Clash Verge。点「测试连接」成功 → 保存。
+
+#### 最后：让手机和电脑真正用上 Home
+
+1. 在「设置 → 测试域名解析」分别测试 `baidu.com`（应走国内分组）和 `example.org`（应走国外分组）；都返回 NOERROR 就说明上游分流与代理通了。
+2. 让设备把 DNS 指向运行 Home 的设备：OpenWrt 方案默认由路由器 DHCP 下发；Windows 方案在手机/电脑的 Wi-Fi DNS 里填 Windows 的局域网 IP（其他设备不能填 127.0.0.1）。本机自己也可用该局域网 IP。
+3. 验证：手机/电脑访问国内网站与国外网站正常，并在面板「查询」页看到国内/国外分组记录。
+4. 如果失败：确认代理软件在运行且节点可用；端口改过就选「自定义代理地址」；国外上游必须是 DoH；跨设备代理要开「允许局域网连接」并放行防火墙；OpenClash 方案要确认「本地 DNS 劫持」已关闭。
+
 - **bootstrap**：`IP` 或 `IP:端口`（DoH 默认 443，DoT/DoQ 默认 853）。留空时由面板在保存前用系统 DNS 解析一次并写入固定 IP；当本机系统 DNS 不可用或上游域名特殊时，请手动填写。
 - 面板「测试连接」会对 `example.com` 发起 A 查询，返回 RCODE、延迟与应答。
 
@@ -333,7 +401,7 @@ Windows 版没有传统软件主界面，只有一个**小型启动窗口** + �
 2. 现代卡片式小窗口显示网页管理地址（默认 `http://127.0.0.1:3000`；**3000 被占用会从 3000 向后自动顺延**并显示实际端口）、“打开网页”、“网页端口 + 应用”、“开机自启（登录 Windows 后自动启动）”、“启动时隐藏到托盘（后台运行，不显示窗口）”、“重启服务”。网页端口也可直接在网页「设置 → 启动与访问」修改，两处共用 `config.toml` 并双向同步（网页修改后自动重启并跳转新地址）。点击右上角 X 隐藏到系统托盘（DNS 服务继续运行）；托盘左键单击/双击恢复窗口，右键菜单可显示主窗口、打开网页面板或退出；再次双击程序也会唤起已有窗口。
 3. 网页首次登录 `admin` / `admin`，立即改密（默认密码提示可点「不再提示」关闭）；左侧 **“设置”** 页集中账号/外观、缓存与解析测试、运行诊断、日志与高级配置；小程序升级后页面自动刷新，无需强制刷新缓存。
 4. 局域网设备把 DNS 指向这台 Windows 电脑的局域网 IP（程序默认监听 `0.0.0.0:53`，UDP/TCP）；概览页 DNS 地址卡片优先显示本机 `127.0.0.1`（标注“本机”），再显示局域网地址（标注“其他设备”）。首次启动如弹出 Windows 防火墙提示请允许“专用网络”，否则需手动放行 UDP/TCP 53 入站。管理面板只监听 `127.0.0.1`。
-5. **国外上游与代理**：每个 DoH 上游可单独填写代理（推荐，如 Passwall 本地 SOCKS `socks5h://127.0.0.1:1070`）；留空时 Windows 自动使用系统代理（例如 Clash / v2rayN 开启“系统代理”），Linux/OpenWrt 直连。DoT/DoQ/UDP/TCP 走直连。上游编辑框的“引导 IP”留空或失效时，测试/保存会自动在预设与系统解析的候选 IP 中实测并修正（UDP/TCP 不需要引导 IP）。
+5. **国外上游与代理**：每个 DoH 上游可选「代理方式」预设（v2rayN `10808`、Clash Verge `7897`、Clash / Mihomo / FlClash / CMFA `7890`、Passwall `1070`、OpenClash `7893` 或自定义 `socks5h://…`）；推荐使用显式代理预设，Home 直接连接代理软件本地端口，不依赖「系统代理」开关，代理失败不回退直连。DoT/DoQ/UDP/TCP 暂不支持单独代理（受限网络请改用 DoH）。上游编辑框的“引导 IP”留空或失效时，测试/保存会自动在预设与系统解析的候选 IP 中实测并修正（UDP/TCP 不需要引导 IP）。
 6. 配置文件、管理员账号、上游/更新设置、启动器偏好与缓存快照都在 `%LOCALAPPDATA%\NSGoGoGo Home\`（`config.toml`、`launcher.json`、`data\`、`logs\server.log`、`logs\launcher.log`）；入口目录与程序目录分离，替换 exe 不会丢数据。开机自启同时写入当前用户 `HKCU\…\Run` 注册表项和启动文件夹 `NSGoGoGoHome.vbs` 备用脚本（均已带 `--config` / `--hidden`），程序升级或路径变化后打开设置页会自动修复；设置页「开机自启自检」可查看注册表命令、备用脚本状态和最近启动器日志。无需管理员权限。
 7. **升级**：在网页“更新”页检查并点击更新即可（默认使用官方 GitHub Release 清单，也支持自建清单）；Windows 由启动器下载校验并暂存新 exe，服务退出后替换安装目录 exe（旧文件保留为 `.previous`）并自动重新启动，配置与数据保留。也可手动替换 exe。
 

@@ -49,50 +49,61 @@ DoH / DoH3 / DoT / DoQ 加密上游（固定 bootstrap IP）
 - 程序只监听 `127.0.0.1:5335`，外部无法直接访问；dnsmasq 继续监听 LAN 53 并负责 DHCP/本地域名。
 - 若 dnsmasq 不支持 add-subnet 或未生效，DNS 解析仍正常，只是面板「查询日志/客户端排行」中的客户端 IP 会显示为 `127.0.0.1`。
 
-## 可选：直连模式（Home 直接监听 LAN 53，配合 Passwall / Clash Meta 等）
+## 搭配 Passwall / OpenClash 的 DNS 分流（推荐步骤）
 
-默认模式（方法一）是 `dnsmasq:53 → Home:5335`，兼容性最好但多一层转发，而且 Passwall 等代理软件的 DNS 劫持规则会先截走 LAN 的 53 端口。
-如果路由器已经运行 Passwall（或 OpenClash / Clash Meta 等透明代理），希望 **Home 成为唯一的 DNS 查询出口**、国内直连运营商/公共 UDP/TCP DNS、国外经透明代理走加密上游，可使用直连模式（方法二）：
+先记住：国内上游保持直连；**国外分组里的 DoH 上游**在面板「代理方式」里选对应的代理预设。Home 与代理插件装在同一台 OpenWrt 路由器上，Passwall 和 OpenClash 不要同时启用。
 
-```
-局域网设备/路由器本机 → Home（路由器 LAN IP:53，直接接收）
-        │  .lan / home.arpa / 私有 PTR → local_forward → 127.0.0.1:53（dnsmasq 本地解析）
-        │  国内域名 → 国内上游（可加 UDP/TCP 明文运营商 DNS，直连最快）
-        │  国外域名 → 国外加密上游（Home 的出站流量被 Passwall 本机透明代理接管）
-```
+### 通用准备
 
-执行与恢复：
+1. 安装 NSGoGoGo Home 并启动；浏览器打开 `http://路由器IP:3000`（默认 `admin` / `admin`，先改密）。
+2. 确认 LAN DHCP 下发的 DNS 是路由器自己的局域网 IP（一般默认就是，不要在 DHCP 选项里填外部 DNS）；手机/电脑重连 Wi-Fi。
+3. 根据代理插件选择下面方案 A（Passwall，Home 直连模式）或方案 B（OpenClash，Home 默认 dnsmasq 转发模式）。
+
+### 方案 A：Passwall / Passwall2（Home 直连模式）
+
+默认模式（`dnsmasq:53 → Home:5335`）会被 Passwall 的 LAN 53 劫持规则先截走，因此 Passwall 使用直连模式（Home 直接监听 LAN:53，nft `priority -2` 抢先于 Passwall）：
 
 ```sh
-nsgogogo-home-setup apply-direct    # 启用直连模式
-nsgogogo-home-setup status          # 查看 nft 表 / 监听 / 备份状态
+nsgogogo-home-setup apply-direct    # 启用直连模式：Home 监听 LAN IP:53 + nft 优先规则
+nsgogogo-home-setup status          # 查看模式 / nft / 监听 / 备份状态
 nsgogogo-home-setup revert-direct   # 恢复执行前的配置
 ```
 
-脚本会自动完成并备份原配置（`/etc/nsgogogo-home/backup/direct/`）：
+1. Passwall → 节点选择：选好可用节点并确认能正常上网。
+2. Passwall → 基本设置：开启启用；节点 Socks 端口保持默认 `1070`，开启「本机代理」；代理模式选「非中国大陆 IP / 大陆白名单（`chn_whitelist`）」，不要选依赖 DNS 的 GFW 列表。
+3. Passwall → DNS 设置：**保持默认的「DNS 重定向」开启，不要关闭**（`dns_redirect=0` 会调用 helper 改写 system dnsmasq，且仍可能劫持本机 53；直连模式的 nft `priority -2` 已抢在 Passwall 前接管 LAN 53）。如界面能自定义「直连 DNS / 远程 DNS」，填 `路由器局域网IP:53`。
+4. 在 SSH 执行 `nsgogogo-home-setup apply-direct`，再执行 `nsgogogo-home-setup status` 确认直连模式生效。若之前开过 OpenClash 的 DNS 劫持，先按方案 B 关闭再执行本步。
+5. 面板 → 上游 DNS → 国外分组 → 编辑 DoH 上游 → 代理方式选「用 Passwall（本机 1070 端口）」→ 测试连接成功 → 保存并生效（其它国外 DoH 同样改）。
+6. 用「设置 → 测试域名解析」验证 `baidu.com` 走国内分组、`example.org` 走国外分组。节点服务器本身是域名时，先在 Home `hosts` 或路由器 `/etc/hosts` 写死节点 IP（或换 IP 节点），避免节点域名解析绕圈。
 
-1. `config.toml`：`[home] listen` 改为路由器 LAN IP，`dns_port = 53`，写入 `[local_forward]`（默认 `.lan`、`home.arpa`、`local`、私网 IPv4/ULA 反向 PTR，转发到 `127.0.0.1:53`）；
-2. dnsmasq：只监听 `127.0.0.1:53`（继续提供 DHCP），上游设为 `<LAN_IP>#53`，并用 `local=/.../` 避免本地域名被再次转回；
-3. nftables 两条 `priority -2` 规则（比 Passwall 的 `dstnat -101` / `output -1` 更早）：
-   - LAN 接口 `dport 53` → `redirect to :53`：LAN 的 DNS 直接落到 Home，不再被 Passwall 劫持到 11400；
-   - 本机 `oif lo dport 53` → `redirect to :53`：避免 Passwall 的 `nat_output` 把本机对 LAN IP:53 的查询改端口到 11400；
-4. 写入 fw4 include（`firewall.nsgg_dns_preempt`），重启防火墙后规则仍然生效。
+### 方案 B：OpenClash（Home 默认 dnsmasq 转发模式）
 
-**Passwall 配合要点**（不同版本界面略有差异，核心是不要抢 53）：
+1. OpenClash → 配置文件：选择可用配置与节点，确认 OpenClash 正在运行且能代理上网。
+2. OpenClash → 插件设置 → 模式设置：建议 `Redir-Host`（没有该选项或已正常代理就保持原模式）；流量控制「实验性：绕过指定区域 IP」选「绕过中国大陆」。
+3. OpenClash → 插件设置 → DNS 设置：把「本地 DNS 劫持（Redirect Local DNS Setting）」改为「关闭 / Disable」，应用配置并重启 OpenClash（不再抢 LAN 53、不改写 dnsmasq）。
+4. OpenClash → 覆写设置 → 端口设置：确认「混合端口（Mixed Port）」为默认 `7893`（HTTP `7890` / SOCKS `7891` 不是混合端口；改过就用自定义代理地址）。
+5. 在 SSH 执行 `nsgogogo-home-setup apply`（不要用 `apply-direct`）：让 dnsmasq 把 LAN DNS 转发给 Home `127.0.0.1:5335`；若之前执行过 `apply-direct`，先 `revert-direct` 再 `apply`。
+6. 面板 → 上游 DNS → 国外分组 → 编辑 DoH 上游 → 代理方式选「用 OpenClash（本机 7893 端口）」→ 测试连接成功 → 保存并生效。
+7. 用「测试域名解析」验证 `baidu.com` / `example.org`，再从手机/电脑访问国外网站确认 OpenClash 代理正常。若改过 OpenClash 设置后 DNS 不通，重新执行 `nsgogogo-home-setup apply` 并重启 dnsmasq。
 
-- 基本设置：开启透明代理和 **本机代理（localhost_proxy，允许代理路由器自身出站流量）**；TCP/UDP 代理模式都选「代理」（国外 DoH3/DoQ 走 UDP，若不代理 UDP 会直连失败；只用 DoH/DoT 时 TCP 代理即可）。
-- DNS 设置：**关闭「DNS 重定向」**（`dns_redirect=0`）；DNS 分流保持 `dnsmasq` 即可。若界面允许把直连 DNS / 远程 DNS 改成自定义地址，可统一填 `<路由器LAN IP>:53`（或 `<路由器LAN IP>`，端口 53）；若远程 DNS 只接受公网 IP，保留默认也不影响——DNS 重定向关闭后 LAN 与路由器实际都经 dnsmasq → Home 解析，Passwall 自带的 11400 端口不再被使用。
-- 不要同时开启其他「DNS 劫持 / 覆盖 dnsmasq 上游」选项；若使用 OpenClash/AdGuardHome 等其他 DNS 组件，同样关闭其 53 劫持，必要时把上游指向 `<路由器LAN IP>#53`。
-- 开启后可用 `nsgogogo-home-setup status` 查看 `nft` 表 `nsgg_dns_preempt`、`dnsmasq server` 和 `mode`；升级插件/重载防火墙后 fw4 include 会自动重建规则。
-- 说明：本模式会修改 DNS 监听与防火墙规则，建议先在可回退环境验证；直连模式启用后，后续 `opkg` 升级/卸载脚本会自动沿用/恢复该模式（备份目录存在时 `apply` 会重新应用直连模式）。
+### 直连模式脚本做了什么
+
+`nsgogogo-home-setup apply-direct` 会自动备份原配置（`/etc/nsgogogo-home/backup/direct/`）并完成：
+
+1. `config.toml`：`[home] listen` 改为路由器 LAN IP，`dns_port = 53`，写入 `[local_forward]`（`.lan`、`home.arpa`、`local`、私网 IPv4/ULA 反向 PTR 转发到 `127.0.0.1:53`）。
+2. dnsmasq：只监听 `127.0.0.1:53`（继续提供 DHCP），上游设为 `<LAN_IP>#53` 并用 `local=/…/` 避免本地域名回环。
+3. nftables 两条 `priority -2` 规则：LAN 接口 `dport 53 redirect to :53`（先于 Passwall 接管），以及本机 `oif lo dport 53 redirect to :53`（避免 Passwall `nat_output` 把本机对 LAN IP:53 的查询改端口）。
+4. 写入 fw4 include（`firewall.nsgg_dns_preempt`），重启防火墙后仍生效。
+
+若直连模式在你的固件上不可用，可执行 `nsgogogo-home-setup revert-direct` 回退；Passwall 场景回退后 LAN DNS 会重新被 Passwall DNS 劫持，此时不能仅靠 Home 默认转发模式。
 
 ### 上游支持 UDP / TCP 明文 DNS 与独立代理
 
 - 每个上游的 `protocol` 支持 `doh`、`doh3`、`dot`、`doq`，以及新增的 **`udp`**、**`tcp`** 明文协议；国内上游可填运营商/公共 DNS，如 `223.5.5.5:53`、`119.29.29.29:53`，省去 TLS 握手，延迟最低。
 - 配置写法：`protocol = "udp"` 或 `"tcp"`，`host = "223.5.5.5:53"`（也可以是 `IP` 带默认 53 端口；UDP 返回 TC 截断响应时会自动用 TCP 重试）。
 - Web 面板「上游」页可直接新增 UDP/TCP 上游，协议下拉已包含 UDP/TCP；明文上游只支持直连。
-- **每个上游独立代理**：DoH 上游面板提供「代理方式」下拉：不用代理（直连）/ 用 Passwall（自动填 `socks5h://127.0.0.1:1070`）/ Clash（7890）/ Clash Verge（7897）/ v2rayN（10808）/ 自定义；配置该字段后该上游只走代理解析/连接（不会回退直连或系统代理）。当前仅 DoH 上游支持代理，UDP/TCP/DoT/DoQ 暂不支持。
-- 配置示例：国内加入运营商 UDP 直连 + 保留一个 DoH 兜底；国外 DoH 可分别填写各自的 `proxy`（例如 Passwall 本地 SOCKS 端口 `socks5h://127.0.0.1:1070`），也可以在 Passwall 开启本机透明代理时留空直连，由 Passwall 在出口接管。
+- **每个上游独立代理**：DoH 上游面板提供「代理方式」下拉：不用代理（直连）/ 用 Passwall（`socks5h://127.0.0.1:1070`）/ 用 OpenClash（`7893`）/ 用 Clash / Mihomo / FlClash / CMFA（`7890`）/ 用 Clash Verge（`7897`）/ 用 v2rayN（`10808`）/ 自定义；配置该字段后该上游只走代理解析/连接（不会回退直连或系统代理）。当前仅 DoH 上游支持代理，UDP/TCP/DoT/DoQ 暂不支持。
+- 配置示例：国内加入运营商 UDP 直连 + 保留一个 DoH 兜底；国外 DoH 在面板选「用 Passwall / 用 OpenClash」等代理预设（对应 `proxy = "socks5h://127.0.0.1:1070"` / `7893`），不依赖系统代理，也不会回退直连。
 
 ## 安装
 

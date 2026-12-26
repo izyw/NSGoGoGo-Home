@@ -298,6 +298,11 @@ html[data-theme="dark"] .btn-primary{background:linear-gradient(135deg,#3b82f6,#
 .manifest-help pre{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;overflow:auto;font-size:11px;font-family:var(--mono);line-height:1.5}
 .guide-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .guide-step{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:14px}
+#proxyGuideBody h4{margin:16px 0 6px;font-size:14px;color:var(--text-strong)}
+#proxyGuideBody b{display:block;margin:12px 0 4px;color:var(--text-strong)}
+#proxyGuideBody p{margin:6px 0}
+#proxyGuideBody ol{margin:4px 0 8px;padding-left:22px}
+#proxyGuideBody li{margin:5px 0}
 .guide-step .num{width:24px;height:24px;border-radius:8px;background:var(--accent);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-bottom:8px}
 .guide-step b{display:block;font-size:13px;margin-bottom:3px}
 .guide-step span{font-size:12px;color:var(--muted)}
@@ -726,12 +731,75 @@ details.card>summary{outline:none}
           </div>
         </div>
         <details class="card" id="proxySetupGuide" style="margin-bottom:16px;padding:14px 16px">
-          <summary style="cursor:pointer;font-weight:700" data-i18n="up_proxy_setup_summary">不会设置代理软件？点这里看步骤（Passwall / Clash / v2rayN）</summary>
-          <div style="margin-top:10px;line-height:1.8;font-size:13px">
-            <p style="margin:4px 0"><b data-i18n="up_guide_passwall_t">OpenWrt + Passwall：</b><span data-i18n="up_guide_passwall_d">确认节点能上网 → 基本设置里节点 Socks 端口保持默认 1070（不要改）→ DNS 设置里关闭「DNS 重定向」→ 回这里选「用 Passwall」并点「测试连接」。</span></p>
-            <p style="margin:4px 0"><b data-i18n="up_guide_clash_t">Clash / Mihomo / OpenClash：</b><span data-i18n="up_guide_clash_d">确认节点能上网 → 混合端口保持默认 7890（Clash Verge 通常是 7897）→ 如果开了「DNS 劫持」请关闭 → 回这里选对应 Clash 并测试连接。</span></p>
-            <p style="margin:4px 0"><b data-i18n="up_guide_v2rayn_t">v2rayN：</b><span data-i18n="up_guide_v2rayn_d">打开软件并连接节点 → 本地 SOCKS 端口保持默认 10808 → 回这里选「用 v2rayN」并测试连接。</span></p>
-            <p style="margin:4px 0" data-i18n="up_guide_common_d">测试失败怎么办：先确认代理软件正在运行、节点可用；端口改过就选「自定义代理地址」填实际端口；代理软件和本软件必须在同一台机器上才用 127.0.0.1，装在其他设备上请填那台设备的局域网 IP 并开启「允许局域网连接」。</p>
+          <summary style="cursor:pointer;font-weight:700" data-i18n="up_proxy_setup_summary">不会设置代理软件？点这里看分步操作指南（OpenWrt：Passwall / OpenClash；Windows：v2rayN / Clash Verge / FlClash / CMFA）</summary>
+          <div id="proxyGuideBody" style="margin-top:10px;line-height:1.8;font-size:13px">
+            <p data-i18n="up_guide_intro">先记住两点：①「国内上游」保持直连，不要设置代理；②只有「国外分组」里的 DoH 上游能单独设置代理（DoT/DoQ 暂不支持，受限网络请改用 DoH）。Home 要和代理软件在同一台设备上，或能访问到代理软件的局域网 IP。</p>
+            <h4 data-i18n="up_guide_ow_title">一、OpenWrt 软路由用户（Passwall 或 OpenClash，二选一开启）</h4>
+            <p class="muted" data-i18n="up_guide_ow_note">Home 和代理插件装在同一台 OpenWrt 路由器上；Passwall 与 OpenClash 不要同时启用。</p>
+            <b data-i18n="up_guide_ow_prep_title">通用准备（两种方案都要做）</b>
+            <ol>
+              <li data-i18n="up_guide_ow_1">把 NSGoGoGo Home 装到 OpenWrt（发布页下载对应 CPU 架构的 .ipk，或按 README 用一键安装脚本），装好后会自动启动。</li>
+              <li data-i18n="up_guide_ow_2">浏览器打开 http://路由器IP:3000 ，默认账号 admin / admin，先修改管理员密码。</li>
+              <li data-i18n="up_guide_ow_3">确认 OpenWrt 的 LAN DHCP 下发的 DNS 是路由器自己的局域网 IP（一般默认就是；在「网络 → 接口 → LAN → DHCP 服务器 → 高级设置 → DHCP 选项」不要填 6,外部DNS）。手机/电脑重新连一次 Wi-Fi。</li>
+              <li data-i18n="up_guide_ow_4">下面按你用的代理插件选方案 A（Passwall，配 Home 直连模式）或方案 B（OpenClash，配 Home 默认 dnsmasq 转发模式）。</li>
+            </ol>
+            <b data-i18n="up_guide_passwall_t">方案 A：Passwall / Passwall2（Home 直连模式）</b>
+            <ol>
+              <li data-i18n="up_guide_passwall_1">Passwall → 节点选择：选一个能用的节点，并确认节点能正常上网。</li>
+              <li data-i18n="up_guide_passwall_2">Passwall → 基本设置：开启启用；找到「节点 Socks 端口 / Socks 监听端口」保持默认 1070，并确认开启了「本机代理」；代理模式选「非中国大陆 IP / 大陆白名单（chn_whitelist）」，不要选依赖 DNS 的 GFW 列表。</li>
+              <li data-i18n="up_guide_passwall_3">Passwall → DNS 设置：保持默认的「DNS 重定向」开启，不要关闭（直连模式的 nft 规则会先于 Passwall 接管局域网 53；关掉反而会让 Passwall 改写系统 dnsmasq）。如界面能自定义「直连 DNS / 远程 DNS」，都填 路由器局域网IP:53。</li>
+              <li data-i18n="up_guide_passwall_4">在路由器 SSH 执行 nsgogogo-home-setup apply-direct ：它会让 Home 直接监听路由器局域网 IP:53，并添加优先于 Passwall 的 nft 规则。执行 nsgogogo-home-setup status 应显示直连模式生效。若之前开过 OpenClash 的 DNS 劫持，先按方案 B 把它关掉再执行本步。</li>
+              <li data-i18n="up_guide_passwall_5">回到本页，编辑「国外分组」里的任一 DoH 上游 → 代理方式选「用 Passwall（本机 1070 端口）」→ 点「测试连接」显示成功/NOERROR → 保存并生效；其它国外 DoH 上游也同样改。</li>
+              <li data-i18n="up_guide_passwall_6">验证：在「设置 → 测试域名解析」输入 baidu.com 应走国内分组，输入 example.org 应走国外分组并显示经由上游。若节点服务器本身是域名，先在 Home 的 hosts 或路由器 /etc/hosts 写死节点 IP（或改用 IP 节点），避免解析节点域名时绕圈。</li>
+            </ol>
+            <b data-i18n="up_guide_openclash_t">方案 B：OpenClash（Home 默认 dnsmasq 转发模式）</b>
+            <ol>
+              <li data-i18n="up_guide_openclash_1">OpenClash → 配置文件：导入/选择可用配置并选好节点，确认 OpenClash 正在运行且能代理上网。</li>
+              <li data-i18n="up_guide_openclash_2">OpenClash → 插件设置 → 模式设置：运行模式建议选 Redir-Host（界面没有或已能正常代理就保持原模式）；流量控制里的「实验性：绕过指定区域 IP」选「绕过中国大陆」。</li>
+              <li data-i18n="up_guide_openclash_3">OpenClash → 插件设置 → DNS 设置：把「本地 DNS 劫持（Redirect Local DNS Setting）」改为「关闭 / Disable」，然后应用配置并重启 OpenClash。这样它不会再抢局域网的 53 端口，也不会改写 dnsmasq。</li>
+              <li data-i18n="up_guide_openclash_4">OpenClash → 覆写设置 → 端口设置：确认「混合端口（Mixed Port）」为默认 7893（HTTP 7890 / SOCKS 7891 不是混合端口；改过就记下实际值并用自定义代理地址）。</li>
+              <li data-i18n="up_guide_openclash_5">在路由器 SSH 执行 nsgogogo-home-setup apply （注意：是 apply，不是 apply-direct），让 dnsmasq 把局域网 DNS 转发给 Home 的 127.0.0.1:5335。如果之前执行过 apply-direct，先执行 nsgogogo-home-setup revert-direct 再执行 apply。</li>
+              <li data-i18n="up_guide_openclash_6">回到本页，编辑「国外分组」里的 DoH 上游 → 代理方式选「用 OpenClash（本机 7893 端口）」→ 点「测试连接」成功 → 保存并生效。</li>
+              <li data-i18n="up_guide_openclash_7">验证：设置 → 测试域名解析，baidu.com 走国内分组，example.org 走国外分组；再用手机/电脑访问国外网站确认 OpenClash 代理正常。若改过 OpenClash 设置后 DNS 不通，重新执行一次 nsgogogo-home-setup apply 并重启 dnsmasq 即可。</li>
+            </ol>
+            <h4 data-i18n="up_guide_windows_title">二、Windows 用户（v2rayN / Clash Verge / FlClash / CMFA 等）</h4>
+            <p class="muted" data-i18n="up_guide_windows_note">代理软件和 Home 在同一台 Windows 上填 127.0.0.1；代理在手机或另一台电脑上时，在 Home 选「自定义代理地址」，填那台设备的局域网 IP:端口，并在代理软件里开启「允许局域网连接」。</p>
+            <ol>
+              <li data-i18n="up_guide_windows_1">双击 NSGoGoGo-Home.exe 启动：会弹出小启动窗口并显示网页地址（默认 http://127.0.0.1:3000，端口被占用会自动往后顺延）。保持它运行；不需要打开大界面，所有设置都在网页里。</li>
+              <li data-i18n="up_guide_windows_2">Windows 防火墙弹窗时选「允许专用网络」。如果手机/其他设备要把这台电脑当 DNS，还需要在防火墙放行入站 UDP/TCP 53 端口。</li>
+              <li data-i18n="up_guide_windows_3">启动你的代理软件并选中可用节点（软件保持运行），然后按下面你用的软件设置。Home 直接连代理软件的本地端口，不依赖「系统代理」开关。</li>
+            </ol>
+            <b data-i18n="up_guide_v2rayn_t">v2rayN（v2ray 客户端）</b>
+            <ol>
+              <li data-i18n="up_guide_v2rayn_1">打开 v2rayN，导入订阅/添加节点，选中节点并确认内核已启动（可 Ctrl+R 测延迟）；底部状态栏能看到本地监听端口。</li>
+              <li data-i18n="up_guide_v2rayn_2">设置 → 参数设置 → 本地监听端口 / SOCKS 端口：保持默认 10808（旧版 HTTP 常见 10809，别填错）。</li>
+              <li data-i18n="up_guide_v2rayn_3">本页国外 DoH 上游 → 代理方式选「用 v2rayN（本机 10808 端口）」→ 点「测试连接」成功 → 保存。端口改过就选「自定义代理地址」，填 socks5h://127.0.0.1:实际端口。</li>
+            </ol>
+            <b data-i18n="up_guide_verge_t">Clash Verge / Clash Verge Rev</b>
+            <ol>
+              <li data-i18n="up_guide_verge_1">打开 Clash Verge，导入订阅并启用配置，选一个可用节点，确认 Clash 内核正在运行。</li>
+              <li data-i18n="up_guide_verge_2">设置 → Clash 设置 → 端口设置：混合端口保持默认 7897；不需要打开「系统代理」或「TUN 模式」，Home 会直接使用这个本地混合端口。</li>
+              <li data-i18n="up_guide_verge_3">本页国外 DoH 上游 → 代理方式选「用 Clash Verge（本机 7897 端口）」→ 点「测试连接」成功 → 保存。</li>
+            </ol>
+            <b data-i18n="up_guide_flclash_t">FlClash</b>
+            <ol>
+              <li data-i18n="up_guide_flclash_1">打开 FlClash，导入订阅并启用，选好可用节点，保持 FlClash 运行。</li>
+              <li data-i18n="up_guide_flclash_2">FlClash 设置 → 常规 → 端口：混合端口保持默认 7890（改了就以界面显示为准）。</li>
+              <li data-i18n="up_guide_flclash_3">本页国外 DoH 上游 → 代理方式选「用 Clash / Mihomo / FlClash / CMFA（本机 7890 端口）」→ 点「测试连接」成功 → 保存。</li>
+            </ol>
+            <b data-i18n="up_guide_cmfa_t">CMFA（Clash Meta for Android，安卓手机 / 模拟器）</b>
+            <ol>
+              <li data-i18n="up_guide_cmfa_1">在安卓设备打开 CMFA，导入订阅并启用，选好节点；设置 → 覆写 → 常规：复合端口常见为 7890，并打开「允许来自局域网的连接」。</li>
+              <li data-i18n="up_guide_cmfa_2">CMFA 在手机/另一台设备上时，记下它的局域网 IP；在 Home 的国外 DoH 上游选「自定义代理地址」，填 socks5h://手机IP:7890，并保证手机和 Windows 在同一局域网。</li>
+              <li data-i18n="up_guide_cmfa_3">若 CMFA 跑在这台 Windows 的安卓子系统/模拟器里，填 socks5h://127.0.0.1:7890；模拟器网络隔离导致连不上时，改用模拟器可访问的宿主机地址或直接在 Windows 上装 FlClash/Clash Verge。点「测试连接」成功 → 保存。</li>
+            </ol>
+            <h4 data-i18n="up_guide_final_title">最后：让手机和电脑真正用上 Home</h4>
+            <ol>
+              <li data-i18n="up_guide_final_1">在「设置 → 测试域名解析」分别测试 baidu.com（应走国内分组）和 example.org（应走国外分组）；都返回 NOERROR 就说明上游分流与代理通了。</li>
+              <li data-i18n="up_guide_final_2">让设备把 DNS 指向运行 Home 的设备：OpenWrt 方案默认由路由器 DHCP 下发；Windows 方案在手机/电脑的 Wi-Fi DNS 里填 Windows 的局域网 IP（其他设备不能填 127.0.0.1）。本机自己也可用该局域网 IP。</li>
+              <li data-i18n="up_guide_final_3">验证：手机/电脑访问国内网站与国外网站正常，并在「查询」页看到国内/国外分组记录。</li>
+              <li data-i18n="up_guide_final_4">如果失败：确认代理软件在运行且节点可用；端口改过就选「自定义代理地址」；国外上游必须是 DoH；跨设备代理要开「允许局域网连接」并放行防火墙；OpenClash 方案要确认「本地 DNS 劫持」已关闭。</li>
+            </ol>
           </div>
         </details>
         <div class="card" id="upQuickCard">
@@ -851,9 +919,24 @@ details.card>summary{outline:none}
             <span class="badge gray" id="updRulesBadge">—</span>
           </div>
           <div class="rules-line" id="updRulesLine" style="font-size:16px;font-weight:700;margin-bottom:8px"></div>
-          <div class="help" data-i18n="upd_rules_help">规则决定哪些网站使用国内上游解析。点「手动更新规则」从官方仓库下载最新规则，校验通过后立即生效；下载的规则保存在数据目录。</div>
+          <div class="help" data-i18n="upd_rules_help">规则决定哪些网站使用国内上游解析。选择来源后点「更新规则」下载并校验，成功后立即生效并记住该来源。</div>
+          <div class="form-row" style="margin-top:12px">
+            <label for="updRulesPreset" data-i18n="upd_rules_source_label">规则来源</label>
+            <select class="input" id="updRulesPreset">
+              <option value="official" data-i18n="upd_rules_src_official">官方规则（NSGoGoGo Home 仓库）</option>
+              <option value="dnsmasq" data-i18n="upd_rules_src_dnsmasq">dnsmasq-china-list（社区高频更新）</option>
+              <option value="loyalsoldier" data-i18n="upd_rules_src_loyalsoldier">Loyalsoldier 每日构建（china-list）</option>
+              <option value="custom" data-i18n="upd_rules_src_custom">自定义 URL</option>
+            </select>
+            <div class="help" id="updRulesPresetDesc"></div>
+          </div>
+          <div class="form-row" id="updRulesCustomRow" hidden>
+            <label for="updRulesCustomUrl" data-i18n="upd_rules_custom_url">自定义规则地址</label>
+            <input class="input mono" id="updRulesCustomUrl" placeholder="https://example.com/domestic-domains.txt" spellcheck="false" autocomplete="off">
+            <div class="help" data-i18n="upd_rules_custom_help">支持每行一个域名、dnsmasq（server=/域名/…）和 domain:域名 三种文本格式；有效后缀需 1000–100 万条。</div>
+          </div>
           <div class="upd-buttons" style="margin-top:14px;align-items:center">
-            <button type="button" class="btn btn-primary" id="updateRulesBtn" data-i18n="upd_rules_btn">手动更新规则</button>
+            <button type="button" class="btn btn-primary" id="updateRulesBtn" data-i18n="upd_rules_btn">更新规则</button>
             <span class="muted small" id="updRulesStatus"></span>
           </div>
           <div class="help mono" id="updRulesSource" style="margin-top:8px"></div>
@@ -1154,7 +1237,7 @@ const I18N = {
     up_protocol:"协议", up_address:"上游地址", up_address_ph_doh:"https://dns.alidns.com/dns-query 或 dns.alidns.com", up_address_ph_dot:"例如 dns.alidns.com", up_address_ph_plain:"例如 223.5.5.5:53 或 223.5.5.5", up_address_help_doh:"支持完整 https:// URL，也可只填主机名（自动补全 https:// 与 /dns-query）。", up_address_help_dot:"填主机名即可，真实连接地址由引导 IP 决定；默认端口 853。", up_address_help_plain:"填 IP 或 IP:端口（默认 53）；明文 DNS 直连，适合国内运营商/公共 DNS 获得最低延迟。",
     up_bootstrap:"引导 IP（bootstrap）", up_bootstrap_ph:"例如 223.5.5.5:443；留空自动解析", up_bootstrap_help:"固定上游 IP，避免依赖系统 DNS；留空自动选择可用节点，连不通时测试/保存会自动修正。",
     up_proxy:"代理方式", up_proxy_ph:"socks5h://127.0.0.1:端口 或 http://127.0.0.1:端口", up_proxy_help:"同一台机器没装代理软件，或这是国内上游：就选「不用代理」。", up_proxy_help_auto:"已自动填好本机常用代理端口；如果代理端口被改过，请选「自定义代理地址」。", up_proxy_help_custom:"照代理软件显示的本地端口填，格式：socks5h://127.0.0.1:端口 或 http://127.0.0.1:端口",
-    up_proxy_none:"不用代理（直连）", up_proxy_passwall:"用 Passwall（本机 1070 端口）", up_proxy_clash:"用 Clash / Mihomo（本机 7890 端口）", up_proxy_verge:"用 Clash Verge（本机 7897 端口）", up_proxy_v2rayn:"用 v2rayN（本机 10808 端口）", up_proxy_custom:"自定义代理地址…",
+    up_proxy_none:"不用代理（直连）", up_proxy_passwall:"用 Passwall（本机 1070 端口）", up_proxy_openclash:"用 OpenClash（本机 7893 端口）", up_proxy_clash:"用 Clash / Mihomo / FlClash / CMFA（本机 7890 端口）", up_proxy_verge:"用 Clash Verge（本机 7897 端口）", up_proxy_v2rayn:"用 v2rayN（本机 10808 端口）", up_proxy_custom:"自定义代理地址…",
     up_proxy_badge:"代理",
     up_quick_title:"一键添加推荐上游", up_quick_sub:"点一下加入对应分组，不用填写参数；已存在则不会重复添加", up_quick_exists:"列表里已有这个上游", up_quick_added:"已添加，正在热重载",
     up_advanced_summary:"高级选项（引导 IP / ECS，一般不用改）",
@@ -1173,18 +1256,65 @@ const I18N = {
     set_show_password:"显示密码",
     rf_home_listen:"DNS 监听地址", rf_home_dns_port:"DNS 端口", rf_home_panel_listen:"面板监听地址", rf_home_panel_port:"面板端口", rf_home_data_dir:"数据目录", rf_home_trust_ecs_client:"信任 ECS 客户端 IP", rf_home_udp_workers:"UDP 线程数", rf_home_settings_file:"面板设置文件", rf_cache:"DNS 缓存设置", rf_query_log:"查询日志设置",
     up_proxy_guide_none:"选这个就是直连，不用设置代理软件；直接点「测试连接」即可。",
-    up_proxy_guide_passwall:"接下来在 Passwall 里这样设置：\n1. 确认 Passwall 已选好节点并能正常上网；\n2. 到「基本设置」→ 节点 Socks 监听端口保持默认 1070（不要改）；\n3. 到「DNS 设置」→ 关闭「DNS 重定向 / DNS 劫持」；\n4. 回到这里点「测试连接」，成功就保存。",
-    up_proxy_guide_clash:"接下来在 Clash / OpenClash 里这样设置：\n1. 确认 Clash 已选好节点并能正常上网；\n2. 混合端口保持默认 7890（Clash Verge 默认 7897）；\n3. 如果开了「DNS 劫持」请关闭；\n4. 回到这里点「测试连接」，成功就保存。",
-    up_proxy_guide_v2rayn:"接下来在 v2rayN 里这样设置：\n1. 打开 v2rayN，选好节点并连接；\n2. 本地 SOCKS 端口保持默认 10808；\n3. 回到这里点「测试连接」，成功就保存。",
+    up_proxy_guide_passwall:"在 OpenWrt 的 Passwall 里按顺序设置：\n1. 选一个能用的节点，确认节点能正常上网；\n2. 基本设置 → 节点 Socks 端口保持默认 1070，并开启「本机代理」；\n3. DNS 设置 → 保留默认的「DNS 重定向」开启（不要关闭）；\n4. SSH 执行 nsgogogo-home-setup apply-direct，让 Home 接管局域网 53；\n5. 回到这里点「测试连接」，成功就保存。完整步骤见本页的《分步操作指南》。",
+    up_proxy_guide_openclash:"在 OpenWrt 的 OpenClash 里按顺序设置：\n1. 选好可用配置和节点，确认能正常上网；\n2. 插件设置 → DNS 设置 →「本地 DNS 劫持」改为关闭 / Disable；\n3. 覆写设置 → 端口设置 → 混合端口保持默认 7893；\n4. SSH 执行 nsgogogo-home-setup apply（让 dnsmasq 把 DNS 转给 Home）；\n5. 回到这里点「测试连接」，成功就保存。完整步骤见本页的《分步操作指南》。",
+    up_proxy_guide_clash:"下一个 Clash / Mihomo / FlClash / CMFA 这样设置：\n1. 确认已选中可用节点并在运行；\n2. 混合/复合端口保持默认 7890（Clash Verge 是 7897）；\n3. 回到这里点「测试连接」，成功就保存。\nOpenClash 的混合端口是 7893，用 OpenClash 请改选「用 OpenClash」。",
+    up_proxy_guide_verge:"在 Clash Verge / Clash Verge Rev 里这样设置：\n1. 导入订阅并启用，选好可用节点；\n2. 设置 → Clash 设置 → 端口设置：混合端口保持默认 7897；\n3. 回到这里点「测试连接」，成功就保存。不需要打开系统代理或 TUN。",
+    up_proxy_guide_v2rayn:"在 v2rayN 里这样设置：\n1. 导入订阅/节点并选中节点，确认内核已启动；\n2. 本地监听 / SOCKS 端口保持默认 10808；\n3. 回到这里点「测试连接」，成功就保存。",
     up_proxy_guide_custom:"自定义代理这样填：\n1. 打开你的代理软件，找到「本地 SOCKS5 端口」或「混合端口」；\n2. 同一台机器填 socks5h://127.0.0.1:端口；代理在别的设备上填 socks5h://那台设备的IP:端口（并开启允许局域网连接）；\n3. 点「测试连接」，成功就保存。",
     up_ecs_label:"向上游发送 ECS（客户端子网）", up_presets:"常用预设", up_test_btn:"测试连接", up_save:"保存并生效", up_saving:"保存中…", up_testing:"测试中…",
-    up_foreign_proxy_hint:"同一台机器装了 Passwall / Clash 等代理时，在下面选对应代理即可；没装就选「不用代理」。",
+    up_foreign_proxy_hint:"同一台机器装了 Passwall / OpenClash / Clash / v2rayN 等代理时，在下面选对应代理即可；没装就选「不用代理」。",
     up_foreign_raw_hint:"DoT/DoQ 暂不支持单独代理，走直连；受限网络建议改用可填写代理的 DoH。",
-    up_proxy_setup_summary:"不会设置代理软件？点这里看步骤（Passwall / Clash / v2rayN）",
-    up_guide_passwall_t:"OpenWrt + Passwall：", up_guide_passwall_d:"确认节点能上网 → 基本设置里节点 Socks 端口保持默认 1070（不要改）→ DNS 设置里关闭「DNS 重定向」→ 回这里选「用 Passwall」并点「测试连接」。",
-    up_guide_clash_t:"Clash / Mihomo / OpenClash：", up_guide_clash_d:"确认节点能上网 → 混合端口保持默认 7890（Clash Verge 通常是 7897）→ 如果开了「DNS 劫持」请关闭 → 回这里选对应 Clash 并测试连接。",
-    up_guide_v2rayn_t:"v2rayN：", up_guide_v2rayn_d:"打开软件并连接节点 → 本地 SOCKS 端口保持默认 10808 → 回这里选「用 v2rayN」并测试连接。",
-    up_guide_common_d:"测试失败怎么办：先确认代理软件正在运行、节点可用；端口改过就选「自定义代理地址」填实际端口；代理软件和本软件必须在同一台机器上才用 127.0.0.1，装在其他设备上请填那台设备的局域网 IP 并开启「允许局域网连接」。",
+    up_proxy_setup_summary:"不会设置代理软件？点这里看分步操作指南（OpenWrt：Passwall / OpenClash；Windows：v2rayN / Clash Verge / FlClash / CMFA）",
+    up_guide_intro:"先记住两点：①「国内上游」保持直连，不要设置代理；②只有「国外分组」里的 DoH 上游能单独设置代理（DoT/DoQ 暂不支持，受限网络请改用 DoH）。Home 要和代理软件在同一台设备上，或能访问到代理软件的局域网 IP。",
+    up_guide_ow_title:"一、OpenWrt 软路由用户（Passwall 或 OpenClash，二选一开启）",
+    up_guide_ow_note:"Home 和代理插件装在同一台 OpenWrt 路由器上；Passwall 与 OpenClash 不要同时启用。",
+    up_guide_ow_prep_title:"通用准备（两种方案都要做）",
+    up_guide_ow_1:"把 NSGoGoGo Home 装到 OpenWrt（发布页下载对应 CPU 架构的 .ipk，或按 README 用一键安装脚本），装好后会自动启动。",
+    up_guide_ow_2:"浏览器打开 http://路由器IP:3000 ，默认账号 admin / admin，先修改管理员密码。",
+    up_guide_ow_3:"确认 OpenWrt 的 LAN DHCP 下发的 DNS 是路由器自己的局域网 IP（一般默认就是；在「网络 → 接口 → LAN → DHCP 服务器 → 高级设置 → DHCP 选项」不要填 6,外部DNS）。手机/电脑重新连一次 Wi-Fi。",
+    up_guide_ow_4:"下面按你用的代理插件选方案 A（Passwall，配 Home 直连模式）或方案 B（OpenClash，配 Home 默认 dnsmasq 转发模式）。",
+    up_guide_passwall_t:"方案 A：Passwall / Passwall2（Home 直连模式）",
+    up_guide_passwall_1:"Passwall → 节点选择：选一个能用的节点，并确认节点能正常上网。",
+    up_guide_passwall_2:"Passwall → 基本设置：开启启用；找到「节点 Socks 端口 / Socks 监听端口」保持默认 1070，并确认开启了「本机代理」；代理模式选「非中国大陆 IP / 大陆白名单（chn_whitelist）」，不要选依赖 DNS 的 GFW 列表。",
+    up_guide_passwall_3:"Passwall → DNS 设置：保持默认的「DNS 重定向」开启，不要关闭（直连模式的 nft 规则会先于 Passwall 接管局域网 53；关掉反而会让 Passwall 改写系统 dnsmasq）。如界面能自定义「直连 DNS / 远程 DNS」，都填 路由器局域网IP:53。",
+    up_guide_passwall_4:"在路由器 SSH 执行 nsgogogo-home-setup apply-direct ：它会让 Home 直接监听路由器局域网 IP:53，并添加优先于 Passwall 的 nft 规则。执行 nsgogogo-home-setup status 应显示直连模式生效。若之前开过 OpenClash 的 DNS 劫持，先按方案 B 把它关掉再执行本步。",
+    up_guide_passwall_5:"回到本页，编辑「国外分组」里的任一 DoH 上游 → 代理方式选「用 Passwall（本机 1070 端口）」→ 点「测试连接」显示成功/NOERROR → 保存并生效；其它国外 DoH 上游也同样改。",
+    up_guide_passwall_6:"验证：在「设置 → 测试域名解析」输入 baidu.com 应走国内分组，输入 example.org 应走国外分组并显示经由上游。若节点服务器本身是域名，先在 Home 的 hosts 或路由器 /etc/hosts 写死节点 IP（或改用 IP 节点），避免解析节点域名时绕圈。",
+    up_guide_openclash_t:"方案 B：OpenClash（Home 默认 dnsmasq 转发模式）",
+    up_guide_openclash_1:"OpenClash → 配置文件：导入/选择可用配置并选好节点，确认 OpenClash 正在运行且能代理上网。",
+    up_guide_openclash_2:"OpenClash → 插件设置 → 模式设置：运行模式建议选 Redir-Host（界面没有或已能正常代理就保持原模式）；流量控制里的「实验性：绕过指定区域 IP」选「绕过中国大陆」。",
+    up_guide_openclash_3:"OpenClash → 插件设置 → DNS 设置：把「本地 DNS 劫持（Redirect Local DNS Setting）」改为「关闭 / Disable」，然后应用配置并重启 OpenClash。这样它不会再抢局域网的 53 端口，也不会改写 dnsmasq。",
+    up_guide_openclash_4:"OpenClash → 覆写设置 → 端口设置：确认「混合端口（Mixed Port）」为默认 7893（HTTP 7890 / SOCKS 7891 不是混合端口；改过就记下实际值并用自定义代理地址）。",
+    up_guide_openclash_5:"在路由器 SSH 执行 nsgogogo-home-setup apply （注意：是 apply，不是 apply-direct），让 dnsmasq 把局域网 DNS 转发给 Home 的 127.0.0.1:5335。如果之前执行过 apply-direct，先执行 nsgogogo-home-setup revert-direct 再执行 apply。",
+    up_guide_openclash_6:"回到本页，编辑「国外分组」里的 DoH 上游 → 代理方式选「用 OpenClash（本机 7893 端口）」→ 点「测试连接」成功 → 保存并生效。",
+    up_guide_openclash_7:"验证：设置 → 测试域名解析，baidu.com 走国内分组，example.org 走国外分组；再用手机/电脑访问国外网站确认 OpenClash 代理正常。若改过 OpenClash 设置后 DNS 不通，重新执行一次 nsgogogo-home-setup apply 并重启 dnsmasq 即可。",
+    up_guide_windows_title:"二、Windows 用户（v2rayN / Clash Verge / FlClash / CMFA 等）",
+    up_guide_windows_note:"代理软件和 Home 在同一台 Windows 上填 127.0.0.1；代理在手机或另一台电脑上时，在 Home 选「自定义代理地址」，填那台设备的局域网 IP:端口，并在代理软件里开启「允许局域网连接」。",
+    up_guide_windows_1:"双击 NSGoGoGo-Home.exe 启动：会弹出小启动窗口并显示网页地址（默认 http://127.0.0.1:3000，端口被占用会自动往后顺延）。保持它运行；不需要打开大界面，所有设置都在网页里。",
+    up_guide_windows_2:"Windows 防火墙弹窗时选「允许专用网络」。如果手机/其他设备要把这台电脑当 DNS，还需要在防火墙放行入站 UDP/TCP 53 端口。",
+    up_guide_windows_3:"启动你的代理软件并选中可用节点（软件保持运行），然后按下面你用的软件设置。Home 直接连代理软件的本地端口，不依赖「系统代理」开关。",
+    up_guide_v2rayn_t:"v2rayN（v2ray 客户端）",
+    up_guide_v2rayn_1:"打开 v2rayN，导入订阅/添加节点，选中节点并确认内核已启动（可 Ctrl+R 测延迟）；底部状态栏能看到本地监听端口。",
+    up_guide_v2rayn_2:"设置 → 参数设置 → 本地监听端口 / SOCKS 端口：保持默认 10808（旧版 HTTP 常见 10809，别填错）。",
+    up_guide_v2rayn_3:"本页国外 DoH 上游 → 代理方式选「用 v2rayN（本机 10808 端口）」→ 点「测试连接」成功 → 保存。端口改过就选「自定义代理地址」，填 socks5h://127.0.0.1:实际端口。",
+    up_guide_verge_t:"Clash Verge / Clash Verge Rev",
+    up_guide_verge_1:"打开 Clash Verge，导入订阅并启用配置，选一个可用节点，确认 Clash 内核正在运行。",
+    up_guide_verge_2:"设置 → Clash 设置 → 端口设置：混合端口保持默认 7897；不需要打开「系统代理」或「TUN 模式」，Home 会直接使用这个本地混合端口。",
+    up_guide_verge_3:"本页国外 DoH 上游 → 代理方式选「用 Clash Verge（本机 7897 端口）」→ 点「测试连接」成功 → 保存。",
+    up_guide_flclash_t:"FlClash",
+    up_guide_flclash_1:"打开 FlClash，导入订阅并启用，选好可用节点，保持 FlClash 运行。",
+    up_guide_flclash_2:"FlClash 设置 → 常规 → 端口：混合端口保持默认 7890（改了就以界面显示为准）。",
+    up_guide_flclash_3:"本页国外 DoH 上游 → 代理方式选「用 Clash / Mihomo / FlClash / CMFA（本机 7890 端口）」→ 点「测试连接」成功 → 保存。",
+    up_guide_cmfa_t:"CMFA（Clash Meta for Android，安卓手机 / 模拟器）",
+    up_guide_cmfa_1:"在安卓设备打开 CMFA，导入订阅并启用，选好节点；设置 → 覆写 → 常规：复合端口常见为 7890，并打开「允许来自局域网的连接」。",
+    up_guide_cmfa_2:"CMFA 在手机/另一台设备上时，记下它的局域网 IP；在 Home 的国外 DoH 上游选「自定义代理地址」，填 socks5h://手机IP:7890，并保证手机和 Windows 在同一局域网。",
+    up_guide_cmfa_3:"若 CMFA 跑在这台 Windows 的安卓子系统/模拟器里，填 socks5h://127.0.0.1:7890；模拟器网络隔离导致连不上时，改用模拟器可访问的宿主机地址或直接在 Windows 上装 FlClash/Clash Verge。点「测试连接」成功 → 保存。",
+    up_guide_final_title:"最后：让手机和电脑真正用上 Home",
+    up_guide_final_1:"在「设置 → 测试域名解析」分别测试 baidu.com（应走国内分组）和 example.org（应走国外分组）；都返回 NOERROR 就说明上游分流与代理通了。",
+    up_guide_final_2:"让设备把 DNS 指向运行 Home 的设备：OpenWrt 方案默认由路由器 DHCP 下发；Windows 方案在手机/电脑的 Wi-Fi DNS 里填 Windows 的局域网 IP（其他设备不能填 127.0.0.1）。本机自己也可用该局域网 IP。",
+    up_guide_final_3:"验证：手机/电脑访问国内网站与国外网站正常，并在「查询」页看到国内/国外分组记录。",
+    up_guide_final_4:"如果失败：确认代理软件在运行且节点可用；端口改过就选「自定义代理地址」；国外上游必须是 DoH；跨设备代理要开「允许局域网连接」并放行防火墙；OpenClash 方案要确认「本地 DNS 劫持」已关闭。",
     up_delete_title:"删除上游", up_delete_body:"确定要删除上游 {addr} 吗？删除后会立即触发热重载。", up_reset_title:"恢复默认上游", up_reset_body:"将把国内、国外上游列表恢复为内置默认预设（阿里/DNSPod 与 Cloudflare/Google），当前自定义上游会被覆盖。",
     cancel:"取消", confirm:"确认", close:"关闭",
     toast_saved:"已保存，正在热重载", toast_deleted:"已删除，正在热重载", toast_reset:"已恢复默认上游", toast_copied:"已复制",
@@ -1200,8 +1330,15 @@ const I18N = {
     upd_manifest_format:"版本清单格式（开发者）", upd_how_title:"自动更新如何工作", upd_how1_t:"检查版本", upd_how1_d:"定期读取版本清单，与当前版本比较。",
     upd_how2_t:"校验安装包", upd_how2_d:"下载升级包后校验 SHA-256 与解包是否完整。", upd_how3_t:"替换与重启", upd_how3_d:"备份旧版本并自动替换，重启服务后生效。",
     upd_notes_title:"更新说明", upd_error_prefix:"更新失败：", upd_manifest_missing:"尚未配置更新清单地址，无法检查更新。请在右侧填写并保存。",
-    upd_rules_title:"国内网站直连规则", upd_rules_line:"已收录 {n} 条国内域名后缀", upd_rules_btn:"手动更新规则", upd_rules_updating:"正在更新…",
-    upd_rules_help:"规则决定哪些网站使用国内上游解析。点「手动更新规则」从官方仓库下载最新规则，校验通过后立即生效；下载的规则保存在数据目录。",
+    upd_rules_title:"国内网站直连规则", upd_rules_line:"已收录 {n} 条国内域名后缀", upd_rules_btn:"更新规则", upd_rules_updating:"正在更新中…",
+    upd_rules_help:"规则决定哪些网站使用国内上游解析。选择来源后点「更新规则」下载并校验，成功后立即生效并记住该来源。",
+    upd_rules_source_label:"规则来源", upd_rules_src_official:"官方规则（NSGoGoGo Home 仓库）", upd_rules_src_dnsmasq:"dnsmasq-china-list（社区高频更新）", upd_rules_src_loyalsoldier:"Loyalsoldier 每日构建（china-list）", upd_rules_src_custom:"自定义 URL",
+    upd_rules_desc_official:"本项目仓库维护，约 10.77 万条后缀，稳定且与内置规则一致。",
+    upd_rules_desc_dnsmasq:"社区长期维护的 accelerated-domains.china.conf，通常每天至每周多次更新（约 10.76 万条），更新最及时。",
+    upd_rules_desc_loyalsoldier:"Loyalsoldier/v2ray-rules-dat 每日多次构建的 china-list.txt（与 dnsmasq-china-list 同源，约 10.76 万条），可作为备用来源。",
+    upd_rules_desc_custom:"填写任意可访问的 http(s) 规则文本地址，支持纯域名、dnsmasq server=/… 与 domain:… 格式。",
+    upd_rules_custom_url:"自定义规则地址", upd_rules_custom_help:"支持每行一个域名、dnsmasq（server=/域名/…）和 domain:域名 三种文本格式；有效后缀需 1000–100 万条。",
+    upd_rules_custom_empty:"请填写自定义规则地址（http:// 或 https://）", upd_rules_url_invalid:"规则地址必须是 http:// 或 https:// 地址",
     upd_rules_source:"规则来源：{url}", upd_rules_updated_at:"上次更新：{time}", upd_rules_never:"当前使用内置规则（尚未手动更新）",
     upd_rules_src_embedded:"内置", upd_rules_src_manual:"已手动更新", upd_rules_src_config:"配置文件指定",
     toast_rules_updated:"规则已更新为 {n} 条后缀，正在生效", err_rules_update_failed:"规则更新失败", err_invalid_rules:"规则文件无效",
@@ -1303,7 +1440,7 @@ const I18N = {
     up_protocol:"Protocol", up_address:"Upstream address", up_address_ph_doh:"https://dns.alidns.com/dns-query or dns.alidns.com", up_address_ph_dot:"e.g. dns.alidns.com", up_address_ph_plain:"e.g. 223.5.5.5:53 or 223.5.5.5", up_address_help_doh:"Accepts a full https:// URL or just a hostname (https:// and /dns-query are added automatically).", up_address_help_dot:"Enter the hostname only; the real endpoint comes from the bootstrap IP. Default port 853.", up_address_help_plain:"Enter IP or IP:port (default 53). Plaintext DNS direct — best latency for ISP or domestic public DNS.",
     up_bootstrap:"Bootstrap IP", up_bootstrap_ph:"e.g. 223.5.5.5:443; leave empty to resolve", up_bootstrap_help:"Pin the upstream IP to avoid relying on system DNS. If empty, the system resolver result is stored once.",
     up_proxy:"Proxy", up_proxy_ph:"socks5h://127.0.0.1:port or http://127.0.0.1:port", up_proxy_help:"No proxy software on this machine, or this is a domestic upstream? Choose \"Direct (no proxy)\".", up_proxy_help_auto:"The usual local proxy port is filled in automatically; choose \"Custom proxy\" if your port is different.", up_proxy_help_custom:"Use the local port shown in your proxy app: socks5h://127.0.0.1:port or http://127.0.0.1:port",
-    up_proxy_none:"No proxy (direct)", up_proxy_passwall:"Passwall (local port 1070)", up_proxy_clash:"Clash / Mihomo (local port 7890)", up_proxy_verge:"Clash Verge (local port 7897)", up_proxy_v2rayn:"v2rayN (local port 10808)", up_proxy_custom:"Custom proxy address…",
+    up_proxy_none:"No proxy (direct)", up_proxy_passwall:"Passwall (local port 1070)", up_proxy_openclash:"OpenClash (local port 7893)", up_proxy_clash:"Clash / Mihomo / FlClash / CMFA (local port 7890)", up_proxy_verge:"Clash Verge (local port 7897)", up_proxy_v2rayn:"v2rayN (local port 10808)", up_proxy_custom:"Custom proxy address…",
     up_proxy_badge:"proxy",
     up_quick_title:"One-click recommended upstreams", up_quick_sub:"Click to add to the right group without typing parameters; existing upstreams are skipped", up_quick_exists:"This upstream already exists", up_quick_added:"Added; hot-reloading now",
     up_advanced_summary:"Advanced (bootstrap IP / ECS; usually leave unchanged)",
@@ -1321,19 +1458,66 @@ const I18N = {
     cfg_config_download:"Download config backup", cfg_config_import:"Import config backup", cfg_config_exported:"Config backup downloaded", cfg_config_imported:"Backup loaded into editor; review and click Validate & save", cfg_config_import_bad:"Import failed: not a plain-text config file",
     set_show_password:"Show password",
     rf_home_listen:"DNS listen address", rf_home_dns_port:"DNS port", rf_home_panel_listen:"Panel listen address", rf_home_panel_port:"Panel port", rf_home_data_dir:"Data directory", rf_home_trust_ecs_client:"Trust ECS client IP", rf_home_udp_workers:"UDP workers", rf_home_settings_file:"Panel settings file", rf_cache:"DNS cache settings", rf_query_log:"Query log settings",
-    up_proxy_guide_none:"Direct connection — no proxy software needed. Click \"Test connection\".",
-    up_proxy_guide_passwall:"In Passwall:\n1. Pick a working node and make sure it can browse;\n2. Basic Settings → keep the node Socks listen port at 1070;\n3. DNS Settings → turn off DNS Redirect / hijack;\n4. Back here, click \"Test connection\" and save.",
-    up_proxy_guide_clash:"In Clash / OpenClash:\n1. Pick a working node and make sure it can browse;\n2. Keep Mixed Port at 7890 (Clash Verge uses 7897);\n3. Turn off DNS hijack if enabled;\n4. Back here, click \"Test connection\" and save.",
-    up_proxy_guide_v2rayn:"In v2rayN:\n1. Open v2rayN, pick a node and connect;\n2. Keep the local SOCKS port at 10808;\n3. Back here, click \"Test connection\" and save.",
-    up_proxy_guide_custom:"Custom proxy:\n1. Find the local SOCKS5 / mixed port in your proxy app;\n2. Same machine: socks5h://127.0.0.1:PORT; another device: socks5h://LAN-IP:PORT (allow LAN connections);\n3. Click \"Test connection\" and save.",
+    up_proxy_guide_none:"Direct connection — no proxy software needed. Click Test connection.",
+    up_proxy_guide_passwall:"In OpenWrt Passwall:\n1. Select a working node and verify it can browse;\n2. Basic Settings: keep Node Socks Port at 1070 and enable localhost proxy;\n3. DNS Settings: keep DNS Redirect enabled (do not turn it off);\n4. Run nsgogogo-home-setup apply-direct over SSH so Home takes over LAN port 53;\n5. Back here, click Test connection and save. See the full step-by-step guide on this page.",
+    up_proxy_guide_openclash:"In OpenWrt OpenClash:\n1. Pick a working profile and node, verify it can proxy traffic;\n2. Plugin Settings → DNS Settings → set Redirect Local DNS Setting to Disable;\n3. Overwrite Settings → Port Settings → keep Mixed Port at 7893;\n4. Run nsgogogo-home-setup apply over SSH (dnsmasq forwards DNS to Home);\n5. Back here, click Test connection and save. See the full step-by-step guide on this page.",
+    up_proxy_guide_clash:"For Clash / Mihomo / FlClash / CMFA:\n1. Make sure a working node is selected and running;\n2. Keep the mixed port at 7890 (Clash Verge uses 7897);\n3. Back here, click Test connection and save.\nOpenClash uses mixed port 7893 — choose OpenClash instead when using OpenClash.",
+    up_proxy_guide_verge:"In Clash Verge / Clash Verge Rev:\n1. Import and enable a profile, select a working node;\n2. Settings → Clash Settings → Port Settings: keep Mixed Port at 7897;\n3. Back here, click Test connection and save. System Proxy and TUN are not required.",
+    up_proxy_guide_v2rayn:"In v2rayN:\n1. Import a subscription or nodes, select a node and start the core;\n2. Keep local listen / SOCKS port at 10808;\n3. Back here, click Test connection and save.",
+    up_proxy_guide_custom:"Custom proxy:\n1. Find the local SOCKS5 / mixed port in your proxy app;\n2. Same machine: socks5h://127.0.0.1:PORT; another device: socks5h://LAN-IP:PORT (allow LAN connections);\n3. Click Test connection and save.",
     up_ecs_label:"Send ECS (client subnet) to upstream", up_presets:"Quick presets", up_test_btn:"Test connection", up_save:"Save & apply", up_saving:"Saving…", up_testing:"Testing…",
-    up_foreign_proxy_hint:"If Passwall / Clash is running on this machine, pick it below; otherwise choose \"No proxy\".",
+    up_foreign_proxy_hint:"If Passwall / OpenClash / Clash / v2rayN is running on this machine, pick the matching proxy below; otherwise choose No proxy.",
     up_foreign_raw_hint:"DoT/DoQ do not support a per-upstream proxy yet and connect directly; switch to DoH with a proxy on restricted networks.",
-    up_proxy_setup_summary:"New to proxy setup? Click for steps (Passwall / Clash / v2rayN)",
-    up_guide_passwall_t:"OpenWrt + Passwall:", up_guide_passwall_d:"Make sure a node works → Basic Settings: keep node Socks port at 1070 → DNS Settings: turn off DNS Redirect → back here choose Passwall and click Test connection.",
-    up_guide_clash_t:"Clash / Mihomo / OpenClash:", up_guide_clash_d:"Make sure a node works → keep Mixed Port at 7890 (Clash Verge uses 7897) → turn off DNS hijack → back here choose the matching Clash option and test.",
-    up_guide_v2rayn_t:"v2rayN:", up_guide_v2rayn_d:"Open v2rayN and connect a node → keep local SOCKS port at 10808 → back here choose v2rayN and test.",
-    up_guide_common_d:"Test failed? Make sure the proxy app is running and the node works; if the port was changed choose Custom proxy and enter it; use 127.0.0.1 only when the proxy runs on this same machine — for another device use its LAN IP and enable Allow LAN.",
+    up_proxy_setup_summary:"New to proxy setup? Step-by-step guide (OpenWrt: Passwall / OpenClash; Windows: v2rayN / Clash Verge / FlClash / CMFA)",
+    up_guide_intro:"Two rules first: ① keep Domestic upstreams direct — no proxy; ② only DoH upstreams in the Foreign group can set a per-upstream proxy (DoT/DoQ are not supported yet — use DoH on restricted networks). Home must run on the same device as the proxy app, or be able to reach its LAN IP.",
+    up_guide_ow_title:"1. OpenWrt soft-router users (enable Passwall OR OpenClash, not both)",
+    up_guide_ow_note:"Home and the proxy plugin run on the same OpenWrt router; do not enable Passwall and OpenClash at once.",
+    up_guide_ow_prep_title:"Common preparation (do this for both options)",
+    up_guide_ow_1:"Install NSGoGoGo Home on OpenWrt (download the .ipk matching your CPU architecture from Releases, or use the one-line installer in README). It starts automatically after installation.",
+    up_guide_ow_2:"Open http://ROUTER-IP:3000 in a browser, log in with admin / admin, and change the admin password first.",
+    up_guide_ow_3:"Make sure the OpenWrt LAN DHCP server hands out the router's own LAN IP as DNS (the default; do not set DHCP option 6 to an external DNS under Network → Interfaces → LAN → DHCP Server → Advanced Settings → DHCP Options). Reconnect phones/PCs to Wi-Fi.",
+    up_guide_ow_4:"Pick Option A (Passwall with Home direct mode) or Option B (OpenClash with Home's default dnsmasq-forwarding mode) below, depending on the proxy plugin you use.",
+    up_guide_passwall_t:"Option A: Passwall / Passwall2 (Home direct mode)",
+    up_guide_passwall_1:"Passwall → Nodes: select a working node and verify it can browse the internet.",
+    up_guide_passwall_2:"Passwall → Basic Settings: enable Passwall; keep Node Socks Port / Socks Listen Port at the default 1070 and make sure localhost proxy is enabled; set Proxy Mode to Non-Mainland-China IP / Whitelist (chn_whitelist) instead of a DNS-dependent GFW list.",
+    up_guide_passwall_3:"Passwall → DNS Settings: keep the default DNS Redirect enabled — do not turn it off (Home's direct-mode nft rules take over LAN port 53 before Passwall; turning it off makes Passwall rewrite system dnsmasq instead). If custom Direct DNS / Remote DNS fields exist, set both to ROUTER-LAN-IP:53.",
+    up_guide_passwall_4:"Run nsgogogo-home-setup apply-direct in router SSH: Home listens directly on ROUTER-LAN-IP:53 and adds nft rules that run before Passwall. nsgogogo-home-setup status should report direct mode active. If OpenClash DNS hijack was previously enabled, disable it as in Option B first.",
+    up_guide_passwall_5:"Back on this page, edit any DoH upstream in the Foreign group → Proxy: Passwall (local port 1070) → Test connection shows OK/NOERROR → Save & apply. Do the same for the other Foreign DoH upstreams.",
+    up_guide_passwall_6:"Verify: Settings → Test DNS resolution; baidu.com should use the Domestic group, example.org the Foreign group with the upstream shown. If the node server itself is a domain name, pin its IP in Home hosts or router /etc/hosts (or use an IP node) so resolving the node does not loop.",
+    up_guide_openclash_t:"Option B: OpenClash (Home default dnsmasq-forwarding mode)",
+    up_guide_openclash_1:"OpenClash → Config: import/select a working profile and node; confirm OpenClash is running and can proxy traffic.",
+    up_guide_openclash_2:"OpenClash → Plugin Settings → Mode Settings: prefer Redir-Host (keep your current mode if it is not listed or already proxies correctly); under Traffic Control set the experimental Bypass Specified Regions IP option to Bypass Mainland China.",
+    up_guide_openclash_3:"OpenClash → Plugin Settings → DNS Settings: set Redirect Local DNS Setting (DNS hijack) to Disable/Off, then apply the config and restart OpenClash. It will no longer grab LAN port 53 or rewrite dnsmasq.",
+    up_guide_openclash_4:"OpenClash → Overwrite Settings → Port Settings: confirm Mixed Port is the default 7893 (HTTP 7890 and SOCKS 7891 are not the mixed port; if you changed it, note the real port and use Custom proxy).",
+    up_guide_openclash_5:"Run nsgogogo-home-setup apply in router SSH (apply, not apply-direct): dnsmasq forwards LAN DNS to Home at 127.0.0.1:5335. If apply-direct was used before, run nsgogogo-home-setup revert-direct first, then apply.",
+    up_guide_openclash_6:"Back on this page, edit a DoH upstream in the Foreign group → Proxy: OpenClash (local port 7893) → Test connection succeeds → Save & apply.",
+    up_guide_openclash_7:"Verify: Settings → Test DNS resolution; baidu.com uses the Domestic group and example.org the Foreign group; then browse foreign sites from a phone/PC to confirm OpenClash proxying works. If DNS stops working after changing OpenClash settings, run nsgogogo-home-setup apply again and restart dnsmasq.",
+    up_guide_windows_title:"2. Windows users (v2rayN / Clash Verge / FlClash / CMFA, etc.)",
+    up_guide_windows_note:"Use 127.0.0.1 in Home when the proxy app runs on the same Windows PC. If the proxy runs on a phone or another computer, choose Custom proxy address in Home and enter that device's LAN IP:port, and enable Allow LAN connections in the proxy app.",
+    up_guide_windows_1:"Double-click NSGoGoGo-Home.exe: a small launcher window shows the panel URL (default http://127.0.0.1:3000; if occupied it moves to the next free port). Keep it running; all settings are in the web panel — there is no large desktop UI.",
+    up_guide_windows_2:"Allow Private network if Windows Firewall prompts. If phones or other devices will use this PC as DNS, also allow inbound UDP/TCP port 53 in Windows Firewall.",
+    up_guide_windows_3:"Start your proxy app and select a working node (keep it running), then configure it as described below. Home connects directly to the app's local port and does not depend on the System Proxy switch.",
+    up_guide_v2rayn_t:"v2rayN (v2ray client)",
+    up_guide_v2rayn_1:"Open v2rayN, import a subscription/add nodes, select a node and make sure the core is running (Ctrl+R tests latency); the status bar shows the local listen port.",
+    up_guide_v2rayn_2:"Settings → Parameter Settings → Local listen port / SOCKS port: keep the default 10808 (older versions may show HTTP 10809 — do not confuse them).",
+    up_guide_v2rayn_3:"On this page, Foreign DoH upstream → Proxy: v2rayN (local port 10808) → Test connection succeeds → Save. If you changed the port, choose Custom proxy and enter socks5h://127.0.0.1:REAL-PORT.",
+    up_guide_verge_t:"Clash Verge / Clash Verge Rev",
+    up_guide_verge_1:"Open Clash Verge, import and enable a profile, select a working node, and make sure the Clash core is running.",
+    up_guide_verge_2:"Settings → Clash Settings → Port Settings: keep Mixed Port at the default 7897. System Proxy and TUN mode are not required; Home connects to this local mixed port directly.",
+    up_guide_verge_3:"On this page, Foreign DoH upstream → Proxy: Clash Verge (local port 7897) → Test connection succeeds → Save.",
+    up_guide_flclash_t:"FlClash",
+    up_guide_flclash_1:"Open FlClash, import and enable a subscription, select a working node, and keep FlClash running.",
+    up_guide_flclash_2:"FlClash Settings → General → Port: keep Mixed Port at the default 7890 (use whatever the UI shows if you changed it).",
+    up_guide_flclash_3:"On this page, Foreign DoH upstream → Proxy: Clash / Mihomo / FlClash / CMFA (local port 7890) → Test connection succeeds → Save.",
+    up_guide_cmfa_t:"CMFA (Clash Meta for Android — Android phone / emulator)",
+    up_guide_cmfa_1:"Open CMFA on the Android device, import and enable a subscription, select a node; Settings → Override → General: the mixed port is usually 7890, and enable Allow LAN connections.",
+    up_guide_cmfa_2:"If CMFA runs on a phone/another device, note its LAN IP; in Home's Foreign DoH upstream choose Custom proxy address and enter socks5h://PHONE-IP:7890, keeping phone and Windows on the same LAN.",
+    up_guide_cmfa_3:"If CMFA runs in an Android subsystem/emulator on this Windows PC, use socks5h://127.0.0.1:7890; if emulator network isolation blocks it, use the host address reachable from the emulator or install FlClash / Clash Verge on Windows. Test connection succeeds → Save.",
+    up_guide_final_title:"Finally: make phones and PCs actually use Home",
+    up_guide_final_1:"In Settings → Test DNS resolution, query baidu.com (should use the Domestic group) and example.org (should use the Foreign group); both returning NOERROR means split routing and proxy access work.",
+    up_guide_final_2:"Point each device's DNS at the device running Home: on OpenWrt the router DHCP advertises itself by default; on Windows set the phone/PC Wi-Fi DNS to the Windows PC's LAN IP (other devices cannot use 127.0.0.1; the PC itself can use its LAN IP too).",
+    up_guide_final_3:"Verify: phones/PCs can open domestic and foreign sites, and the Queries page shows Domestic/Foreign groups.",
+    up_guide_final_4:"If it fails: make sure the proxy app is running with a working node; if the port was changed choose Custom proxy address; Foreign upstreams must be DoH; allow LAN connections and firewall for cross-device proxies; for OpenClash confirm Local DNS Hijack is disabled.",
     up_delete_title:"Delete upstream", up_delete_body:"Delete upstream {addr}? It will trigger a hot reload immediately.", up_reset_title:"Restore default upstreams", up_reset_body:"Domestic and foreign lists will be reset to the built-in defaults (AliDNS/DNSPod and Cloudflare/Google). Custom upstreams will be overwritten.",
     cancel:"Cancel", confirm:"Confirm", close:"Close",
     toast_saved:"Saved — hot reloading", toast_deleted:"Deleted — hot reloading", toast_reset:"Default upstreams restored", toast_copied:"Copied",
@@ -1349,8 +1533,15 @@ const I18N = {
     upd_manifest_format:"Manifest format", upd_how_title:"How auto-update works", upd_how1_t:"Publish", upd_how1_d:"Official GitHub Releases provide per-platform packages and latest.json; you can also host a mirror and enter its manifest URL.",
     upd_how2_t:"Verify", upd_how2_d:"The panel compares manifest and current versions; packages must pass SHA-256 and extraction checks.", upd_how3_t:"Replace & restart", upd_how3_d:"Linux/OpenWrt replace the binary and restart; on Windows the launcher verifies and swaps the exe, then restarts. Sessions are cleared.",
     upd_notes_title:"Release notes", upd_error_prefix:"Update failed: ", upd_manifest_missing:"No manifest URL configured. Fill it in on the right and save first.",
-    upd_rules_title:"Domestic direct-routing rules", upd_rules_line:"{n} domestic domain suffixes loaded", upd_rules_btn:"Update rules manually", upd_rules_updating:"Updating…",
-    upd_rules_help:"The domestic suffix list decides which domains use domestic upstreams. Click the button to download the latest rules from the official repository; after validation they hot-reload immediately and are saved in the data directory.",
+    upd_rules_title:"Domestic direct-routing rules", upd_rules_line:"{n} domestic domain suffixes loaded", upd_rules_btn:"Update rules", upd_rules_updating:"Updating…",
+    upd_rules_help:"The domestic suffix list decides which domains use domestic upstreams. Choose a source and click Update rules to download and validate it; the new list and selected source take effect immediately.",
+    upd_rules_source_label:"Rule source", upd_rules_src_official:"Official (NSGoGoGo Home repo)", upd_rules_src_dnsmasq:"dnsmasq-china-list (frequently updated)", upd_rules_src_loyalsoldier:"Loyalsoldier daily build (china-list)", upd_rules_src_custom:"Custom URL",
+    upd_rules_desc_official:"Maintained in this project repository (~107.7k suffixes); stable and matches the built-in rules.",
+    upd_rules_desc_dnsmasq:"Community-maintained accelerated-domains.china.conf, updated multiple times per day to week (~107.6k entries); the freshest option.",
+    upd_rules_desc_loyalsoldier:"Daily/multi-daily build of china-list.txt from Loyalsoldier/v2ray-rules-dat (same source as dnsmasq-china-list, ~107.6k entries); useful as a backup source.",
+    upd_rules_desc_custom:"Any accessible HTTP(S) rule text URL. Supports plain domains, dnsmasq server=/… and domain:… formats.",
+    upd_rules_custom_url:"Custom rules URL", upd_rules_custom_help:"Accepts one domain per line, dnsmasq server=/domain/… and domain:domain formats; must contain 1,000–1,000,000 valid suffixes.",
+    upd_rules_custom_empty:"Enter a custom rules URL (http:// or https://)", upd_rules_url_invalid:"Rules URL must be an http:// or https:// address",
     upd_rules_source:"Rule source: {url}", upd_rules_updated_at:"Last updated: {time}", upd_rules_never:"Using built-in rules (not manually updated)",
     upd_rules_src_embedded:"Built-in", upd_rules_src_manual:"Manually updated", upd_rules_src_config:"From config file",
     toast_rules_updated:"Rules updated to {n} suffixes, applying now", err_rules_update_failed:"Rule update failed", err_invalid_rules:"Invalid rule file",
@@ -2050,6 +2241,7 @@ function openUpstreamModal(existing) {
             '<select class="input" id="upProxyPreset">' +
               '<option value="none">' + esc(t("up_proxy_none")) + '</option>' +
               '<option value="passwall">' + esc(t("up_proxy_passwall")) + '</option>' +
+              '<option value="openclash">' + esc(t("up_proxy_openclash")) + '</option>' +
               '<option value="clash">' + esc(t("up_proxy_clash")) + '</option>' +
               '<option value="verge">' + esc(t("up_proxy_verge")) + '</option>' +
               '<option value="v2rayn">' + esc(t("up_proxy_v2rayn")) + '</option>' +
@@ -2086,7 +2278,7 @@ function openUpstreamModal(existing) {
   let group = u.group;
   let protocol = u.protocol;
   const addrInput = $("#upAddress", modal), help = $("#upAddressHelp", modal), chips = $("#upPresetChips", modal);
-  const PROXY_CHOICES = { passwall: "socks5h://127.0.0.1:1070", clash: "socks5h://127.0.0.1:7890", verge: "socks5h://127.0.0.1:7897", v2rayn: "socks5h://127.0.0.1:10808" };
+  const PROXY_CHOICES = { passwall: "socks5h://127.0.0.1:1070", openclash: "socks5h://127.0.0.1:7893", clash: "socks5h://127.0.0.1:7890", verge: "socks5h://127.0.0.1:7897", v2rayn: "socks5h://127.0.0.1:10808" };
   const proxySelect = $("#upProxyPreset", modal), proxyInput = $("#upProxy", modal), proxyHelp = $("#upProxyHelp", modal), proxyGuide = $("#upProxyGuide", modal);
   function syncProxyUI() {
     const choice = proxySelect.value;
@@ -2231,6 +2423,32 @@ async function testExistingUpstream(u) {
 }
 
 /* ---------- update ---------- */
+const RULE_SOURCES = {
+  official: "https://raw.githubusercontent.com/izyw/NSGoGoGo-Home/main/rules/domestic-domains.txt",
+  dnsmasq: "https://raw.githubusercontent.com/felixonmars/dnsmasq-china-list/master/accelerated-domains.china.conf",
+  loyalsoldier: "https://raw.githubusercontent.com/Loyalsoldier/v2ray-rules-dat/release/china-list.txt",
+};
+const RULE_SOURCE_DESC = {
+  official: "upd_rules_desc_official",
+  dnsmasq: "upd_rules_desc_dnsmasq",
+  loyalsoldier: "upd_rules_desc_loyalsoldier",
+  custom: "upd_rules_desc_custom",
+};
+function syncRulesSourceUI() {
+  const sel = $("#updRulesPreset");
+  if (!sel) return;
+  const custom = sel.value === "custom";
+  const row = $("#updRulesCustomRow");
+  if (row) row.hidden = !custom;
+  const desc = $("#updRulesPresetDesc");
+  if (desc) desc.textContent = t(RULE_SOURCE_DESC[sel.value] || "upd_rules_desc_custom");
+}
+function selectedRulesUrl() {
+  const sel = $("#updRulesPreset");
+  const key = sel ? sel.value : "official";
+  if (key === "custom") return (($("#updRulesCustomUrl") || {}).value || "").trim();
+  return RULE_SOURCES[key] || RULE_SOURCES.official;
+}
 async function loadUpdate() {
   const data = await api("/api/update");
   state.updateStatus = data.status;
@@ -2253,6 +2471,13 @@ function renderUpdate() {
     badge.className = "badge " + (rules.source === "manual" ? "green" : "gray");
     $("#updRulesStatus").textContent = rules.updated_ms ? t("upd_rules_updated_at", { time: fmtDateTime(rules.updated_ms) }) : t("upd_rules_never");
     $("#updRulesSource").textContent = rules.url ? t("upd_rules_source", { url: rules.url }) : "";
+    const rulesUrl = (rules.url || "").trim();
+    const matched = Object.keys(RULE_SOURCES).find(key => RULE_SOURCES[key].toLowerCase() === rulesUrl.toLowerCase()) || "custom";
+    const sel = $("#updRulesPreset");
+    if (sel && document.activeElement !== sel) sel.value = matched;
+    const customInput = $("#updRulesCustomUrl");
+    if (customInput && document.activeElement !== customInput) customInput.value = matched === "custom" ? rulesUrl : "";
+    syncRulesSourceUI();
   }
   if (!st) return;
   const updateSettingsCard = $("#updSettingsCard");
@@ -2287,10 +2512,23 @@ function renderUpdate() {
 }
 async function updateRules() {
   const btn = $("#updateRulesBtn");
+  const url = selectedRulesUrl();
+  if (!url) {
+    const msg = t("upd_rules_custom_empty");
+    $("#updRulesStatus").textContent = msg;
+    toast(msg, "err");
+    return;
+  }
+  if (!/^https?:\/\//i.test(url)) {
+    const msg = t("upd_rules_url_invalid");
+    $("#updRulesStatus").textContent = msg;
+    toast(msg, "err");
+    return;
+  }
   setBusy(btn, true, t("upd_rules_updating"));
   $("#updRulesStatus").textContent = t("upd_rules_updating");
   try {
-    const res = await api("/api/rules/update", { method: "POST", body: {} });
+    const res = await api("/api/rules/update", { method: "POST", body: { url } });
     toast(t("toast_rules_updated", { n: fmtNum(res.count) }), "ok");
     await new Promise(resolve => setTimeout(resolve, 1800));
     await loadUpdate();
@@ -3051,6 +3289,8 @@ function bindEvents() {
   $("#applyUpdateBtn").addEventListener("click", applyUpdate);
   const updateRulesBtn = $("#updateRulesBtn");
   if (updateRulesBtn) updateRulesBtn.addEventListener("click", updateRules);
+  const updRulesPreset = $("#updRulesPreset");
+  if (updRulesPreset) updRulesPreset.addEventListener("change", syncRulesSourceUI);
   // config & debug page
   const cfgRestartBtn = $("#cfgRestartBtn");
   if (cfgRestartBtn) cfgRestartBtn.addEventListener("click", restartServiceFromWeb);
