@@ -16,6 +16,7 @@ mod config;
 mod dashboard;
 mod diagnostics;
 mod ecs;
+mod experience;
 mod fastpath;
 mod health;
 mod home_dns;

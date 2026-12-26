@@ -476,6 +476,27 @@ details.card>summary{outline:none}
 .cache-row-title{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;font-weight:650;word-break:break-all}
 .cache-row-meta{margin-top:4px;font-size:11.5px;color:var(--muted);line-height:1.55;word-break:break-word}
 .cache-del{flex:none}
+.exp-results{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.exp-item{border:1px solid var(--border);border-radius:10px;background:var(--surface-2);padding:10px 12px;min-width:0;border-left:3px solid var(--border-strong)}
+.exp-item.ok{border-left-color:var(--ok)}
+.exp-item.warn{border-left-color:var(--warn)}
+.exp-item.bad{border-left-color:var(--danger)}
+.exp-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;min-width:0}
+.exp-domain{font-family:var(--mono);font-weight:700;color:var(--text);word-break:break-all}
+.exp-best{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--muted);white-space:nowrap}
+.exp-meta{margin-top:5px;font-size:11.5px;color:var(--muted);line-height:1.65;word-break:break-word}
+.exp-ips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.exp-ip{font-family:var(--mono);font-size:10.5px;line-height:1.55;padding:3px 7px;border-radius:5px;border:1px solid var(--border);background:var(--surface);color:var(--text-2);word-break:break-all;max-width:100%}
+.exp-ip.ok{border-color:color-mix(in srgb,var(--ok) 36%,var(--border))}
+.exp-ip.bad{border-color:color-mix(in srgb,var(--danger) 36%,var(--border));color:var(--danger)}
+.exp-advice{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.exp-advice .badge{white-space:normal;text-align:left;line-height:1.5}
+.exp-verdict{margin-top:10px;padding:9px 11px;border-radius:10px;font-size:12.5px;line-height:1.65}
+.exp-verdict.ok{background:var(--ok-soft);color:var(--ok)}
+.exp-verdict.warn{background:var(--warn-soft);color:var(--warn)}
+.exp-verdict.bad{background:var(--danger-soft);color:var(--danger)}
+.exp-verdict[hidden]{display:none}
+.up-card-latency{display:flex;flex-wrap:wrap;gap:2px 10px;font-family:var(--mono);font-size:10.5px;color:var(--muted);margin-top:5px;line-height:1.6;word-break:break-word}
 @media (max-width:560px){
   .cache-row{flex-direction:column;align-items:stretch}
   .cache-del{align-self:flex-end}
@@ -1177,6 +1198,25 @@ details.card>summary{outline:none}
           <div class="test-result" id="cfgDnsTestResult" style="margin-top:10px"></div>
         </div>
 
+        <details class="card" id="cfgExperienceCard" style="padding:14px 18px">
+          <summary class="adv-diag-summary">
+            <h3 data-i18n="exp_title">打开网页体验体检</h3>
+            <span class="sub" data-i18n="exp_sub">从本机直连测常用网站的 DNS、TCP、TLS 首字节与 IPv6，判断网页打开快不快</span>
+          </summary>
+          <div style="margin-top:12px">
+            <label for="expDomains" data-i18n="exp_domains_label">测试站点（留空测默认 8 个常用站点；多个用逗号分隔，最多 12 个）</label>
+            <div class="cfg-toolbar" style="justify-content:flex-start;align-items:center;margin-top:6px">
+              <input class="input mono" id="expDomains" placeholder="留空 = 百度 / 淘宝 / B站 / 京东 + 微软 / Apple / Cloudflare / Amazon" style="flex:1;min-width:220px;max-width:560px" spellcheck="false" autocomplete="off" data-i18n-placeholder="exp_domains_ph">
+              <button class="btn btn-primary btn-sm" id="expRun" data-i18n="exp_run">开始体检</button>
+              <button class="btn btn-ghost btn-sm" id="expCopy" hidden data-i18n="exp_copy">复制报告</button>
+            </div>
+            <div class="help" style="margin-top:8px" data-i18n="exp_help">DNS 走当前真实分流但不读缓存；TCP / TLS / 首字节从运行 NSGoGoGo Home 的设备直连测试（不走代理），需要客户端代理才能访问的国外站点可能显示连接失败，这属于正常结果。</div>
+            <div id="expSummary" class="adv-diag-summary-line"></div>
+            <div id="expVerdict" class="exp-verdict" hidden></div>
+            <div id="expResults" class="exp-results"></div>
+          </div>
+        </details>
+
         <details class="card" id="cfgAdvDiagCard" style="padding:14px 18px">
           <summary class="adv-diag-summary">
             <h3 data-i18n="adv_diag_title">高级 DNS 诊断工具箱</h3>
@@ -1369,6 +1409,44 @@ const I18N = {
     set_show_password:"显示密码",
     rf_home_listen:"DNS 监听地址", rf_home_dns_port:"DNS 端口", rf_home_panel_listen:"面板监听地址", rf_home_panel_port:"面板端口", rf_home_data_dir:"数据目录", rf_home_trust_ecs_client:"信任 ECS 客户端 IP", rf_home_udp_workers:"UDP 线程数", rf_home_settings_file:"面板设置文件", rf_cache:"DNS 缓存设置", rf_query_log:"查询日志设置",
     up_proxy_guide_none:"选这个就是直连，不用设置代理软件；直接点「测试连接」即可。",
+    exp_title:"打开网页体验体检",
+    exp_sub:"从本机直连测常用网站的 DNS、TCP、TLS 首字节与 IPv6，判断网页打开快不快",
+    exp_domains_label:"测试站点（留空测默认 8 个常用站点；多个用逗号分隔，最多 12 个）",
+    exp_domains_ph:"留空 = 8 个常用站点（国内 4 + 国外 4）",
+    exp_run:"开始体检",
+    exp_running:"体检中…",
+    exp_copy:"复制报告",
+    exp_copy_ok:"体验体检报告已复制",
+    exp_help:"DNS 走当前真实分流但不读缓存；TCP / TLS / 首字节从运行 NSGoGoGo Home 的设备直连测试（不走代理），需要客户端代理才能访问的国外站点可能显示连接失败，这属于正常结果。",
+    exp_loading:"正在检查站点，约需 3–10 秒…",
+    exp_failed:"体验体检失败",
+    exp_too_many:"最多一次体检 12 个站点",
+    exp_summary:"已测 {n} 个站点 · DNS 成功 {dns_ok}/{n} · 首字节成功 {reachable}/{n} · DNS P50 {dns_p50} · 首字节 P50 {ttfb_p50} · 用时 {sec} 秒",
+    exp_verdict_ok:"未发现明显瓶颈：DNS 冷解析与网页首字节都在正常范围。",
+    exp_verdict_fail:"有 {n} 个站点直连 / HTTPS 未成功；如果它们需要代理，请在客户端走代理，否则检查线路与站点可达性。",
+    exp_verdict_ipv6:"有 {n} 个站点返回了 AAAA 但 IPv6 连接失败：确认设备 / 路由器的 IPv6 DNS 是否也指向本机，或暂时关闭不需要的 IPv6。",
+    exp_verdict_dns:"有 {n} 个站点 DNS 冷解析超过 300 ms：检查上游健康、引导 IP 与代理链路。",
+    exp_verdict_ttfb:"网页首字节 P50 超过 1.5 秒：瓶颈更可能在出口线路、代理或目标节点，而不是 DNS 缓存命中速度。",
+    exp_dns_chip:"DNS {ms}",
+    exp_ttfb_chip:"首字节 {ms}",
+    exp_ttfb_short:"首字节",
+    exp_ipv6_none:"无 AAAA",
+    exp_ipv6_ok:"IPv6 正常",
+    exp_ipv6_fail:"IPv6 超时",
+    exp_ipv6_unreachable:"IPv6 不可达",
+    exp_rule:"规则",
+    exp_upstream:"上游",
+    exp_best_ip:"最快 IP",
+    exp_no_ip:"DNS 有响应，但没有可探测的公网 IPv4 地址",
+    exp_advice_dns_failed:"DNS 解析失败",
+    exp_advice_dns_slow:"DNS 冷解析超过 300 ms",
+    exp_advice_no_ipv4:"没有返回公网 IPv4",
+    exp_advice_connect_failed:"TCP 连接全部失败",
+    exp_advice_https_failed:"TCP 通但 HTTPS / TLS 失败",
+    exp_advice_ttfb_slow:"首字节超过 1.5 秒",
+    exp_advice_ipv6_issue:"AAAA 存在但 IPv6 连接失败",
+    exp_advice_timeout:"体检超时",
+    up_lat_line:"P50 {p50} · P95 {p95} · P99 {p99} · 失败率 {fail}% · 样本 {n}",
     adv_diag_title:"高级 DNS 诊断工具箱",
     adv_diag_sub:"支持多种记录类型、按当前分流测试或并发对比全部上游；不读缓存、不写查询日志",
     adv_diag_name:"域名（PTR 可直接填 IP）",
@@ -1630,6 +1708,44 @@ const I18N = {
     set_show_password:"Show password",
     rf_home_listen:"DNS listen address", rf_home_dns_port:"DNS port", rf_home_panel_listen:"Panel listen address", rf_home_panel_port:"Panel port", rf_home_data_dir:"Data directory", rf_home_trust_ecs_client:"Trust ECS client IP", rf_home_udp_workers:"UDP workers", rf_home_settings_file:"Panel settings file", rf_cache:"DNS cache settings", rf_query_log:"Query log settings",
     up_proxy_guide_none:"Direct connection — no proxy software needed. Click Test connection.",
+    exp_title:"Web experience check",
+    up_lat_line:"P50 {p50} · P95 {p95} · P99 {p99} · failure {fail}% · {n} samples",
+    exp_sub:"Measure DNS, TCP, TLS time-to-first-byte and IPv6 for common sites from this device",
+    exp_domains_label:"Sites to test (leave empty for 8 defaults; comma-separated, max 12)",
+    exp_domains_ph:"Empty = 8 common sites (4 domestic + 4 foreign)",
+    exp_run:"Run check",
+    exp_running:"Checking…",
+    exp_copy:"Copy report",
+    exp_copy_ok:"Experience report copied",
+    exp_help:"DNS uses the real routing rules without reading cache. TCP / TLS / TTFB probes go directly from the NSGoGoGo Home host without proxy; foreign sites that require a client proxy may show connection failures, which is expected.",
+    exp_loading:"Checking sites, about 3–10 seconds…",
+    exp_failed:"Experience check failed",
+    exp_too_many:"At most 12 sites per check",
+    exp_summary:"Tested {n} sites · DNS OK {dns_ok}/{n} · TTFB OK {reachable}/{n} · DNS P50 {dns_p50} · TTFB P50 {ttfb_p50} · {sec}s",
+    exp_verdict_ok:"No obvious bottleneck: cold DNS and web TTFB are both in a normal range.",
+    exp_verdict_fail:"{n} site(s) did not complete a direct HTTPS request. If they require a proxy, enable it on the client; otherwise check connectivity.",
+    exp_verdict_ipv6:"{n} site(s) returned AAAA but IPv6 connection failed: make sure router/device IPv6 DNS points to this host, or disable IPv6 DNS if unused.",
+    exp_verdict_dns:"{n} site(s) took over 300 ms for cold DNS: inspect upstream health, bootstrap IPs and proxy path.",
+    exp_verdict_ttfb:"Median TTFB is over 1.5 s: the bottleneck is more likely your uplink, proxy or target edge than DNS hit speed.",
+    exp_dns_chip:"DNS {ms}",
+    exp_ttfb_chip:"TTFB {ms}",
+    exp_ttfb_short:"TTFB",
+    exp_ipv6_none:"No AAAA",
+    exp_ipv6_ok:"IPv6 OK",
+    exp_ipv6_fail:"IPv6 timeout",
+    exp_ipv6_unreachable:"IPv6 unreachable",
+    exp_rule:"Rule",
+    exp_upstream:"Upstream",
+    exp_best_ip:"Best IP",
+    exp_no_ip:"DNS answered, but there is no public IPv4 address to probe",
+    exp_advice_dns_failed:"DNS resolution failed",
+    exp_advice_dns_slow:"Cold DNS over 300 ms",
+    exp_advice_no_ipv4:"No public IPv4 returned",
+    exp_advice_connect_failed:"All TCP connections failed",
+    exp_advice_https_failed:"TCP connected but HTTPS / TLS failed",
+    exp_advice_ttfb_slow:"TTFB over 1.5 s",
+    exp_advice_ipv6_issue:"AAAA exists but IPv6 connect failed",
+    exp_advice_timeout:"Check timed out",
     adv_diag_title:"Advanced DNS diagnostics",
     adv_diag_sub:"Multiple record types, current-routing test or concurrent comparison of every upstream; skips cache and query log",
     adv_diag_name:"Domain (or IP for PTR)",
@@ -1822,6 +1938,7 @@ const state = {
   configNeedsRestart: [],
   logs: null,
   diagReport: null,
+  experienceReport: null,
   diagUpstreams: null,
   cacheEntries: [],
   cacheMatched: 0,
@@ -1875,6 +1992,7 @@ function setLang(lang) {
   if (state.session) {
     renderDashboard(); renderQueries(); renderUpstreams(); renderUpdate(); renderSettings(); renderConfig();
     if (state.diagReport) renderDiagReport();
+    if (state.experienceReport) renderExperienceReport();
     if (state.cacheLoaded) renderCacheList();
     if (state.modalOpen) closeModal();
   } else {
@@ -2430,7 +2548,17 @@ function upstreamCard(u) {
       '<span class="badge ' + (h.cls || "gray") + '" style="margin-left:auto">' + esc(h.label) + '</span>' +
     '</div>' +
     '<div class="up-card-stats">' + stats + '</div>' +
+    upstreamLatencyLine(s) +
   '</div>';
+}
+function upstreamLatencyLine(s) {
+  const lat = s && s.latency;
+  if (!lat || !lat.count) return "";
+  const total = Number(s.successes || 0) + Number(s.failures || 0);
+  const failRate = total > 0 ? (Number(s.failures || 0) / total * 100).toFixed(1) : "0.0";
+  return '<div class="up-card-latency">' + esc(t("up_lat_line", {
+    p50: fmtMs(lat.p50_ms), p95: fmtMs(lat.p95_ms), p99: fmtMs(lat.p99_ms), fail: failRate, n: fmtNum(lat.count)
+  })) + '</div>';
 }
 const PROTOCOL_PRESETS = {
   domestic: [
@@ -3431,6 +3559,120 @@ async function runAdvancedDiagnose() {
     setBusy(btn, false);
   }
 }
+const EXP_ADVICE_KEYS = {
+  dns_failed: "exp_advice_dns_failed", dns_slow: "exp_advice_dns_slow", no_ipv4: "exp_advice_no_ipv4",
+  connect_failed: "exp_advice_connect_failed", https_failed: "exp_advice_https_failed", ttfb_slow: "exp_advice_ttfb_slow",
+  ipv6_issue: "exp_advice_ipv6_issue", timeout: "exp_advice_timeout"
+};
+function expAdviceText(code) { const key = EXP_ADVICE_KEYS[code]; return key ? t(key) : code; }
+function expSummaryVars(report) {
+  const s = (report && report.summary) || {};
+  return {
+    n: fmtNum(s.total), dns_ok: fmtNum(s.dns_ok), reachable: fmtNum(s.reachable),
+    dns_p50: s.dns_p50_ms == null ? "—" : fmtMs(s.dns_p50_ms),
+    ttfb_p50: s.ttfb_p50_ms == null ? "—" : fmtMs(s.ttfb_p50_ms),
+    sec: ((Number(report.duration_ms) || 0) / 1000).toFixed(1)
+  };
+}
+function expTargetHtml(tgt) {
+  let cls = "ok";
+  if (!tgt.dns_ok || tgt.ttfb_ms == null) cls = "bad";
+  else if ((tgt.advice || []).length) cls = "warn";
+  const chips = [];
+  if (tgt.group) chips.push('<span class="badge ' + (tgt.group === "domestic" ? "purple" : (tgt.group === "foreign" ? "blue" : "gray")) + '">' + esc(groupLabel(tgt.group)) + '</span>');
+  chips.push('<span class="badge ' + (tgt.dns_ok ? (Number(tgt.dns_ms) >= 300 ? "amber" : "green") : "red") + '">' + esc(t("exp_dns_chip", { ms: fmtMs(tgt.dns_ms) })) + '</span>');
+  if (tgt.ttfb_ms != null) chips.push('<span class="badge ' + (Number(tgt.ttfb_ms) >= 1500 ? "amber" : "green") + '">' + esc(t("exp_ttfb_chip", { ms: fmtMs(tgt.ttfb_ms) })) + '</span>');
+  if (tgt.ipv6_answers > 0) {
+    const ipv6Cls = tgt.ipv6_ok ? "green" : (tgt.ipv6_timed_out ? "amber" : "gray");
+    const ipv6Label = tgt.ipv6_ok ? "exp_ipv6_ok" : (tgt.ipv6_timed_out ? "exp_ipv6_fail" : "exp_ipv6_unreachable");
+    const ipv6Title = tgt.ipv6_error ? ' title="' + esc(tgt.ipv6_error) + '"' : "";
+    chips.push('<span class="badge ' + ipv6Cls + '"' + ipv6Title + '>' + esc(t(ipv6Label)) + '</span>');
+  } else chips.push('<span class="badge gray">' + esc(t("exp_ipv6_none")) + '</span>');
+  const meta = [];
+  if (tgt.rule) meta.push(t("exp_rule") + ": " + tgt.rule);
+  if (tgt.upstream) meta.push(t("exp_upstream") + ": " + tgt.upstream);
+  if (!tgt.dns_ok && tgt.dns_error) meta.unshift(tgt.dns_error);
+  if (tgt.ipv6_timed_out && tgt.ipv6_error) meta.push("IPv6: " + tgt.ipv6_error);
+  const ips = (tgt.ips || []).map(ip => {
+    const bits = [ip.ip];
+    if (ip.connect_ms != null) bits.push("TCP " + fmtMs(ip.connect_ms));
+    if (ip.ttfb_ms != null) bits.push(t("exp_ttfb_short") + " " + fmtMs(ip.ttfb_ms));
+    if (ip.status != null) bits.push("HTTP " + ip.status);
+    if (!ip.ok && ip.error) bits.push(ip.error);
+    return '<span class="exp-ip ' + (ip.ok ? "ok" : "bad") + '">' + esc(bits.join(" · ")) + '</span>';
+  }).join("");
+  const noIp = tgt.dns_ok && !(tgt.ips || []).length ? '<div class="exp-meta">' + esc(t("exp_no_ip")) + '</div>' : "";
+  const advice = (tgt.advice || []).map(code => '<span class="badge ' + (["ttfb_slow", "dns_slow", "ipv6_issue"].includes(code) ? "amber" : "red") + '">' + esc(expAdviceText(code)) + '</span>').join("");
+  return '<div class="exp-item ' + cls + '"><div class="exp-head"><span class="exp-domain">' + esc(tgt.domain) + '</span>' + chips.join("") +
+    (tgt.ttfb_ms != null && tgt.best_ip ? '<span class="exp-best">' + esc(t("exp_best_ip") + ": " + tgt.best_ip) + '</span>' : "") + '</div>' +
+    (meta.length ? '<div class="exp-meta">' + esc(meta.join(" · ")) + '</div>' : "") +
+    (ips ? '<div class="exp-ips">' + ips + '</div>' : noIp) +
+    (advice ? '<div class="exp-advice">' + advice + '</div>' : "") + '</div>';
+}
+function renderExperienceReport() {
+  const report = state.experienceReport;
+  const summaryEl = $("#expSummary"), verdict = $("#expVerdict"), box = $("#expResults"), copy = $("#expCopy");
+  if (!box) return;
+  if (!report || !Array.isArray(report.targets)) {
+    box.innerHTML = ""; if (summaryEl) summaryEl.textContent = ""; if (verdict) verdict.hidden = true; if (copy) copy.hidden = true; return;
+  }
+  const s = report.summary || {};
+  if (summaryEl) summaryEl.textContent = t("exp_summary", expSummaryVars(report));
+  const notes = []; let vcls = "ok";
+  if (!(s.reachable > 0)) vcls = "bad";
+  if (s.failed > 0) { notes.push(t("exp_verdict_fail", { n: s.failed })); if (vcls !== "bad") vcls = "warn"; }
+  if (s.ipv6_issues > 0) { notes.push(t("exp_verdict_ipv6", { n: s.ipv6_issues })); if (vcls !== "bad") vcls = "warn"; }
+  if (s.dns_slow > 0) { notes.push(t("exp_verdict_dns", { n: s.dns_slow })); if (vcls !== "bad") vcls = "warn"; }
+  if (s.ttfb_p50_ms != null && Number(s.ttfb_p50_ms) >= 1500) { notes.push(t("exp_verdict_ttfb")); if (vcls !== "bad") vcls = "warn"; }
+  if (verdict) { verdict.hidden = false; verdict.className = "exp-verdict " + vcls; verdict.textContent = notes.length ? notes.join(" ") : t("exp_verdict_ok"); }
+  box.innerHTML = report.targets.map(expTargetHtml).join("");
+  if (copy) copy.hidden = !report.targets.length;
+}
+function experienceReportText() {
+  const report = state.experienceReport; if (!report) return "";
+  const s = report.summary || {};
+  const lines = [t("exp_title") + " · " + new Date(report.generated_at_ms || Date.now()).toLocaleString(locale()), t("exp_summary", expSummaryVars(report))];
+  for (const tgt of report.targets || []) {
+    lines.push(tgt.domain + (tgt.group ? " · " + tgt.group : "") + (tgt.rule ? " · " + t("exp_rule") + ": " + tgt.rule : "") + (tgt.ttfb_ms != null ? " · " + t("exp_ttfb_short") + " " + fmtMs(tgt.ttfb_ms) : "") + (tgt.best_ip ? " · " + t("exp_best_ip") + ": " + tgt.best_ip : ""));
+    lines.push("  " + t("exp_dns_chip", { ms: fmtMs(tgt.dns_ms) }) + " · " + tgt.dns_rcode + (tgt.dns_error ? " · " + tgt.dns_error : "") + " · IPv6 " + (tgt.ipv6_answers > 0 ? (tgt.ipv6_ok ? "OK" : (tgt.ipv6_timed_out ? (tgt.ipv6_error || "TIMEOUT") : "unreachable")) : t("exp_ipv6_none")));
+    for (const ip of tgt.ips || []) {
+      const bits = [ip.ip]; if (ip.connect_ms != null) bits.push("TCP " + fmtMs(ip.connect_ms)); if (ip.ttfb_ms != null) bits.push(t("exp_ttfb_short") + " " + fmtMs(ip.ttfb_ms)); if (ip.status != null) bits.push("HTTP " + ip.status); if (!ip.ok && ip.error) bits.push(ip.error);
+      lines.push("  - " + bits.join(" · "));
+    }
+    for (const code of tgt.advice || []) lines.push("  ! " + expAdviceText(code));
+  }
+  return lines.join("\n");
+}
+async function copyExperienceReport() {
+  const text = experienceReportText(); if (!text) return;
+  await copyPlainText(text, t("exp_copy_ok"));
+}
+async function runExperienceCheck() {
+  const input = $("#expDomains"), btn = $("#expRun"), box = $("#expResults"), summaryEl = $("#expSummary"), verdict = $("#expVerdict"), copy = $("#expCopy");
+  if (!box) return;
+  const raw = input ? input.value.trim() : "";
+  const domains = raw ? raw.split(/[\s,，;；]+/).filter(Boolean) : [];
+  if (domains.length > 12) { toast(t("exp_too_many"), "err"); return; }
+  setBusy(btn, true, t("exp_running"));
+  if (copy) copy.hidden = true;
+  if (summaryEl) summaryEl.textContent = "";
+  if (verdict) { verdict.hidden = true; verdict.textContent = ""; }
+  box.innerHTML = '<div class="exp-item"><div class="exp-head"><span class="spinner"></span>' + esc(t("exp_loading")) + '</div></div>';
+  try {
+    const res = await api("/api/experience/check", { method: "POST", body: domains.length ? { domains } : {} });
+    state.experienceReport = res.report;
+    renderExperienceReport();
+  } catch (err) {
+    state.experienceReport = null;
+    box.innerHTML = '<div class="exp-item bad"><div class="exp-head">' + esc(t("exp_failed")) + '</div><div class="diag-error">' + esc(errText(err)) + '</div></div>';
+    if (summaryEl) summaryEl.textContent = "";
+    if (verdict) verdict.hidden = true;
+    if (copy) copy.hidden = true;
+    if (err.status !== 401) toast(errText(err), "err");
+  } finally {
+    setBusy(btn, false);
+  }
+}
 function downloadConfigBackup() {
   const tab = $("#cfgToml");
   const content = state.configDirty && tab ? tab.value : ((state.config && state.config.content) || (tab ? tab.value : ""));
@@ -3833,6 +4075,12 @@ function bindEvents() {
   if (diagMode) diagMode.addEventListener("change", syncDiagModeUI);
   const diagCopy = $("#diagCopy");
   if (diagCopy) diagCopy.addEventListener("click", copyDiagReport);
+  const expRun = $("#expRun");
+  if (expRun) expRun.addEventListener("click", runExperienceCheck);
+  const expDomains = $("#expDomains");
+  if (expDomains) expDomains.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); runExperienceCheck(); } });
+  const expCopy = $("#expCopy");
+  if (expCopy) expCopy.addEventListener("click", copyExperienceReport);
   const cfgAdvDiagCard = $("#cfgAdvDiagCard");
   if (cfgAdvDiagCard) cfgAdvDiagCard.addEventListener("toggle", () => { if (cfgAdvDiagCard.open) syncDiagModeUI(); });
   const cfgConfigDownload = $("#cfgConfigDownload");

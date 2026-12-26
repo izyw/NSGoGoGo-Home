@@ -758,6 +758,7 @@ async fn route(req: &Req, state: &HomePanelState, peer: IpAddr) -> HttpResponse 
         ("POST", "/api/cache/delete") => handle_cache_delete(req, state).await,
         ("POST", "/api/dns/test") => handle_dns_test(req, state).await,
         ("POST", "/api/dns/diagnose") => handle_dns_diagnose(req, state).await,
+        ("POST", "/api/experience/check") => handle_experience_check(req, state).await,
         ("GET", "/api/upstreams") => handle_upstreams(state),
         ("POST", "/api/upstreams") => handle_upstream_save(req, state).await,
         ("POST", "/api/upstreams/delete") => handle_upstream_delete(req, state).await,
@@ -1520,6 +1521,24 @@ async fn handle_dns_diagnose(req: &Req, state: &HomePanelState) -> HttpResponse 
         ),
         Err(err) => api_error(400, "diagnose_unavailable", &format!("{err:#}")),
     }
+}
+
+async fn handle_experience_check(req: &Req, state: &HomePanelState) -> HttpResponse {
+    #[derive(Deserialize)]
+    struct ExperienceReq {
+        #[serde(default)]
+        domains: Option<Vec<String>>,
+    }
+    let body: ExperienceReq = match req.json() {
+        Ok(body) => body,
+        Err(resp) => return resp,
+    };
+    let domains = match crate::experience::normalize_domains(body.domains.as_deref()) {
+        Ok(domains) => domains,
+        Err(message) => return api_error(400, "invalid_domains", &message),
+    };
+    let report = crate::experience::run_experience(state.resolver.clone(), domains).await;
+    json_resp(200, &json!({"ok": true, "report": report}))
 }
 
 fn openwrt_setup_json(state: &HomePanelState) -> Value {
