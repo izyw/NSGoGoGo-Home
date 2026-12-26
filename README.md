@@ -15,7 +15,7 @@
 本机按国内 / 国外域名分流，默认通过 **DoH / DoH3 / DoT / DoQ** 加密转发，也支持显式添加 **UDP / TCP** 明文上游（国内运营商 DNS 直连最快），
 并提供带账号登录、中英文切换、查询统计、查询日志和自动更新的可视化管理面板。
 
-- 版本：0.3.5
+- 版本：0.3.6
 - 可执行文件：`NSGoGoGo-Home`
 - 配置文件：`/etc/nsgogogo-home/config.toml`
 - 数据目录：`/var/lib/nsgogogo-home`

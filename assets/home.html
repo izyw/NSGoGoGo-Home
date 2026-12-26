@@ -227,7 +227,7 @@ html[data-theme="dark"] .btn-primary{background:linear-gradient(135deg,#3b82f6,#
 @media(max-width:760px){.toolbar .actions{flex-wrap:wrap;margin-left:0}}
 .switch{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-2);cursor:pointer;user-select:none;white-space:nowrap}
 .switch input{position:absolute;opacity:0;pointer-events:none}
-.switch .track{width:36px;height:20px;border-radius:999px;background:var(--border-strong);position:relative;transition:background .15s;flex:none}
+.switch .track{display:block;width:36px;height:20px;border-radius:999px;background:var(--border-strong);position:relative;transition:background .15s;flex:none}
 .switch .track:after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
 .switch input:checked + .track{background:var(--accent)}
 .switch input:checked + .track:after{transform:translateX(16px)}
@@ -388,13 +388,16 @@ html[data-theme="dark"] .btn-primary{background:linear-gradient(135deg,#3b82f6,#
 .cfg-switch-row{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid var(--border);margin-top:12px;padding-top:14px}
 .cfg-switch-row b{font-size:13px}
 .cfg-switch-row .help{margin-top:3px}
-.switch{position:relative;display:inline-block;width:44px;height:25px;flex:none}
-.switch input{position:absolute;opacity:0;width:0;height:0}
-.switch .slider{position:absolute;inset:0;border-radius:999px;background:var(--border-strong);transition:background .18s;cursor:pointer}
-.switch .slider:before{content:"";position:absolute;width:19px;height:19px;left:3px;top:3px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .18s}
-.switch input:checked + .slider{background:var(--accent)}
-.switch input:checked + .slider:before{transform:translateX(19px)}
-.switch input:disabled + .slider{opacity:.55;cursor:wait}
+.cfg-switch-row .switch{position:relative;display:inline-block;width:44px;height:25px;flex:none}
+.cfg-switch-row .switch input{position:absolute;opacity:0;width:0;height:0}
+.cfg-switch-row .switch .slider{position:absolute;inset:0;border-radius:999px;background:var(--border-strong);transition:background .18s;cursor:pointer}
+.cfg-switch-row .switch .slider:before{content:"";position:absolute;width:19px;height:19px;left:3px;top:3px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .18s}
+.cfg-switch-row .switch input:checked + .slider{background:var(--accent)}
+.cfg-switch-row .switch input:checked + .slider:before{transform:translateX(19px)}
+.cfg-switch-row .switch input:disabled + .slider{opacity:.55;cursor:wait}
+.switch-side{display:flex;align-items:center;gap:8px;flex:none;padding-top:1px}
+.switch-state{font-size:11.5px;line-height:1;color:var(--muted);white-space:nowrap}
+.switch-state.is-on{color:var(--accent);font-weight:600}
 .cfg-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .cfg-notice{display:flex;align-items:flex-start;gap:8px;background:var(--warn-soft);border:1px solid color-mix(in srgb,var(--warn) 32%,var(--border));color:var(--text-2);border-radius:10px;padding:10px 12px;font-size:12.5px;margin-bottom:12px}
 .cfg-notice b{color:var(--warn)}
@@ -1422,7 +1425,7 @@ const I18N = {
     up_proxy_guide_verge:"在 Clash Verge / Clash Verge Rev 里这样设置：\n1. 导入订阅并启用，选好可用节点；\n2. 设置 → Clash 设置 → 端口设置：混合代理端口保持默认 7897；\n3. 回到这里点「测试连接」，成功就保存。不需要打开系统代理或 TUN。",
     up_proxy_guide_v2rayn:"在 v2rayN 里这样设置：\n1. 导入订阅/节点并选中节点，确认内核已启动；\n2. 设置 → 参数设置 →「本地混合监听端口」保持默认 10808；\n3. 回到这里点「测试连接」，成功就保存。",
     up_proxy_guide_custom:"自定义代理这样填：\n1. 打开你的代理软件，找到「本地 SOCKS5 端口」或「混合端口」；\n2. 同一台机器填 socks5h://127.0.0.1:端口；代理在别的设备上填 socks5h://那台设备的IP:端口（并开启允许局域网连接）；\n3. 点「测试连接」，成功就保存。",
-    up_ecs_label:"向上游发送 ECS（客户端子网）", up_presets:"常用预设", up_test_btn:"测试连接", up_save:"保存并生效", up_saving:"保存中…", up_testing:"测试中…",
+    up_ecs_label:"向上游发送 ECS（客户端子网）", up_ecs_help:"开启后由本上游按全局 ECS 设置附带子网，CDN 可返回更近节点；私有来源默认不发送。", up_ecs_on:"已开启", up_ecs_off:"未开启", up_presets:"常用预设", up_test_btn:"测试连接", up_save:"保存并生效", up_saving:"保存中…", up_testing:"测试中…",
     up_foreign_proxy_hint:"同一台机器装了 Passwall / OpenClash / Clash / v2rayN 等代理时，在下面选对应代理即可；没装就选「不用代理」。",
     up_foreign_raw_hint:"DoT/DoQ 暂不支持单独代理，走直连；受限网络建议改用可填写代理的 DoH。",
     up_proxy_setup_summary:"不会设置代理软件？点这里看分步操作指南（OpenWrt：Passwall / OpenClash；Windows：v2rayN / Clash Verge / FlClash / CMFA）",
@@ -1683,7 +1686,7 @@ const I18N = {
     up_proxy_guide_verge:"In Clash Verge / Clash Verge Rev:\n1. Import and enable a profile, select a working node;\n2. Settings → Clash Settings → Port Settings: keep Mixed Port at 7897;\n3. Back here, click Test connection and save. System Proxy and TUN are not required.",
     up_proxy_guide_v2rayn:"In v2rayN:\n1. Import a subscription or nodes, select a node and start the core;\n2. Settings → Parameter Settings → Local mixed listening port: keep the default 10808;\n3. Back here, click Test connection and save.",
     up_proxy_guide_custom:"Custom proxy:\n1. Find the local SOCKS5 / mixed port in your proxy app;\n2. Same machine: socks5h://127.0.0.1:PORT; another device: socks5h://LAN-IP:PORT (allow LAN connections);\n3. Click Test connection and save.",
-    up_ecs_label:"Send ECS (client subnet) to upstream", up_presets:"Quick presets", up_test_btn:"Test connection", up_save:"Save & apply", up_saving:"Saving…", up_testing:"Testing…",
+    up_ecs_label:"Send ECS (client subnet) to upstream", up_ecs_help:"When on, this upstream receives the client subnet per the global ECS settings so CDNs can return closer nodes; private client addresses are not sent by default.", up_ecs_on:"On", up_ecs_off:"Off", up_presets:"Quick presets", up_test_btn:"Test connection", up_save:"Save & apply", up_saving:"Saving…", up_testing:"Testing…",
     up_foreign_proxy_hint:"If Passwall / OpenClash / Clash / v2rayN is running on this machine, pick the matching proxy below; otherwise choose No proxy.",
     up_foreign_raw_hint:"DoT/DoQ do not support a per-upstream proxy yet and connect directly; switch to DoH with a proxy on restricted networks.",
     up_proxy_setup_summary:"New to proxy setup? Step-by-step guide (OpenWrt: Passwall / OpenClash; Windows: v2rayN / Clash Verge / FlClash / CMFA)",
@@ -2491,10 +2494,10 @@ function openUpstreamModal(existing) {
               '<input class="input mono" id="upBootstrap" value="' + esc(u.bootstrap) + '" placeholder="' + esc(t("up_bootstrap_ph")) + '" spellcheck="false">' +
               '<div class="help">' + esc(t("up_bootstrap_help")) + '</div>' +
             '</div>' +
-            '<div class="setting-switch" style="border-bottom:0;padding-top:2px">' +
-              '<div><b>' + esc(t("up_ecs_label")) + '</b></div>' +
-              '<label class="switch"><input type="checkbox" id="upEcs"' + (u.ecs ? " checked" : "") + '><span class="track"></span></label>' +
-            '</div>' +
+            '<label class="setting-switch" style="border-bottom:0;padding-top:2px;cursor:pointer">' +
+              '<div><b>' + esc(t("up_ecs_label")) + '</b><small>' + esc(t("up_ecs_help")) + '</small></div>' +
+              '<span class="switch-side"><span class="switch-state" id="upEcsState" aria-hidden="true"></span><span class="switch"><input type="checkbox" id="upEcs"' + (u.ecs ? " checked" : "") + '><span class="track"></span></span></span>' +
+            '</label>' +
           '</details>' +
           '<div class="test-result" id="upTestResult"></div>' +
         '</form>' +
@@ -2509,6 +2512,13 @@ function openUpstreamModal(existing) {
   const root = $("#modalRoot");
   root.innerHTML = "";
   root.appendChild(modal);
+  const ecsCb = $("#upEcs", modal), ecsState = $("#upEcsState", modal);
+  function syncEcsState() {
+    if (!ecsCb || !ecsState) return;
+    ecsState.textContent = t(ecsCb.checked ? "up_ecs_on" : "up_ecs_off");
+    ecsState.classList.toggle("is-on", ecsCb.checked);
+  }
+  if (ecsCb) { ecsCb.addEventListener("change", syncEcsState); syncEcsState(); }
   let group = u.group;
   let protocol = u.protocol;
   const addrInput = $("#upAddress", modal), help = $("#upAddressHelp", modal), chips = $("#upPresetChips", modal);
