@@ -125,3 +125,10 @@ CARGO_TARGET_DIR=/root/.hermes/workspace/NSGoGoGo/target CARGO_NET_OFFLINE=true 
 - `src/config.rs`：Windows 默认配置模板/路径、`update_home_panel_toml`、`pick_available_port`、默认官方更新清单、纯函数单测。
 - `src/home_panel.rs` + `assets/home.html`：统一“配置与调试”页（见 `docs/unified-config-panel.md`）。
 - `windows/` 安装脚本/说明、`scripts/build-windows.sh` 打包脚本。
+
+## 0.4.4：Windows IPv6 DNS 与回环双监听（2026-12-26 真机）
+
+- Windows 在路由器开启 IPv6 时会通过 RA 下发 IPv6 DNS（常见 `fe80::1`），系统解析会优先走 IPv6 DNS；只把 IPv4 DNS 设为 `127.0.0.1` 时 Home 可能完全收不到系统查询（办公室 Windows 11 真机实测）。
+- 0.4.4 起当 `[home].listen = "127.0.0.1"` 时，Home 自动额外监听 `[::1]:53`（UDP/TCP），绑定失败只记录告警、不影响 IPv4。网络体检会读取活动网卡的 IPv4+IPv6 DNS：若仍有非 Home 的 IPv6 DNS（如 `fe80::1`）会提示把 IPv6 DNS 改为 `::1`（或暂时关闭该网卡的 IPv6 DNS），并给出 `ipconfig /flushdns` 步骤。
+- 浏览器（Chrome/Edge）自己的「安全 DNS（DoH）」也会绕过系统 DNS；网络体检新增 `browser_doh` 检查，读取 `%LOCALAPPDATA%` 下 Chrome/Edge `Local State` 的 `dns_over_https`（`mode=secure`）并给出关闭步骤，不会自动修改浏览器配置。
+- 办公室 Windows 11 实测：在 0.0.0.0:53 被 ICS svchost 占用时，`listen = "127.0.0.1"` 可同时绑定 `127.0.0.1:53` 与 `[::1]:53`；系统 DNS 设 IPv4 `127.0.0.1` + IPv6 `::1` 后 `nslookup` 默认服务器变为 `::1`，Home 查询数真实增加。

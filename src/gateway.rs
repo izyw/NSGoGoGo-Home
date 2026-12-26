@@ -81,6 +81,154 @@ fn detect_windows_gateway() -> Option<String> {
     parse_windows_route_print(&text)
 }
 
+/// 读取 Windows 当前活动网卡的系统 DNS 服务器（IPv4 + IPv6，`GetAdaptersAddresses`，无子进程、毫秒级）。
+/// 只取路由/接口 metric 最小的活动网卡（通常是正在上网的 Wi-Fi/以太网），避免 WSL 等虚拟网卡干扰。
+/// 非 Windows 或读取失败返回 None；其它平台不做推断，避免 systemd-resolved 等造成误报。
+pub fn detect_active_dns_servers() -> Option<Vec<String>> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::net::{Ipv4Addr, Ipv6Addr};
+        use windows_sys::Win32::Foundation::ERROR_BUFFER_OVERFLOW;
+        use windows_sys::Win32::NetworkManagement::IpHelper::{
+            GAA_FLAG_SKIP_ANYCAST, GAA_FLAG_SKIP_FRIENDLY_NAME, GAA_FLAG_SKIP_MULTICAST,
+            GetAdaptersAddresses, IP_ADAPTER_ADDRESSES_LH,
+        };
+        use windows_sys::Win32::NetworkManagement::Ndis::IfOperStatusUp;
+        use windows_sys::Win32::Networking::WinSock::{AF_INET, AF_INET6, SOCKADDR_IN, SOCKADDR_IN6};
+
+        let flags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_FRIENDLY_NAME;
+        let mut size: u32 = 0;
+        let mut rc = unsafe {
+            GetAdaptersAddresses(
+                0, // AF_UNSPEC
+                flags,
+                std::ptr::null(),
+                std::ptr::null_mut(),
+                &mut size,
+            )
+        };
+        if rc != ERROR_BUFFER_OVERFLOW {
+            return if rc == 0 { Some(Vec::new()) } else { None };
+        }
+        let mut buf = vec![0u64; (size as usize).div_ceil(8) + 2];
+        size = (buf.len() * std::mem::size_of::<u64>()) as u32;
+        let first = buf.as_mut_ptr().cast::<IP_ADAPTER_ADDRESSES_LH>();
+        rc = unsafe { GetAdaptersAddresses(0, flags, std::ptr::null(), first, &mut size) };
+        if rc != 0 {
+            return None;
+        }
+        let mut best: Option<(u32, Vec<String>)> = None;
+        let mut adapter = first;
+        unsafe {
+            while !adapter.is_null() {
+                let info = &*adapter;
+                if info.OperStatus == IfOperStatusUp {
+                    let mut servers: Vec<String> = Vec::new();
+                    let mut dns = info.FirstDnsServerAddress;
+                    while !dns.is_null() {
+                        let address = (*dns).Address;
+                        if !address.lpSockaddr.is_null() {
+                            let family = (*address.lpSockaddr).sa_family;
+                            if family == AF_INET {
+                                let sin = &*(address.lpSockaddr as *const SOCKADDR_IN);
+                                let b = sin.sin_addr.S_un.S_un_b;
+                                let text = Ipv4Addr::new(b.s_b1, b.s_b2, b.s_b3, b.s_b4).to_string();
+                                if !servers.contains(&text) {
+                                    servers.push(text);
+                                }
+                            } else if family == AF_INET6 {
+                                let sin6 = &*(address.lpSockaddr as *const SOCKADDR_IN6);
+                                let text = Ipv6Addr::from(sin6.sin6_addr.u.Byte).to_string();
+                                if !servers.contains(&text) {
+                                    servers.push(text);
+                                }
+                            }
+                        }
+                        dns = (*dns).Next;
+                    }
+                    if !servers.is_empty() {
+                        let metric = info.Ipv4Metric.min(info.Ipv6Metric);
+                        if best.as_ref().is_none_or(|(best_metric, _)| metric < *best_metric) {
+                            best = Some((metric, servers));
+                        }
+                    }
+                }
+                adapter = info.Next;
+            }
+        }
+        Some(best.map(|(_, servers)| servers).unwrap_or_default())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        None
+    }
+}
+
+/// 检测 Windows 活动 TUN/TAP/WireGuard 等代理虚拟网卡（仅描述名匹配，读取失败返回空）。
+/// 用于网络体检提示：TUN 模式会接管系统 DNS/流量，需确认代理软件的 DNS 指向 Home。
+pub fn detect_tun_adapters() -> Vec<String> {
+    #[cfg(target_os = "windows")]
+    {
+        use windows_sys::Win32::Foundation::ERROR_BUFFER_OVERFLOW;
+        use windows_sys::Win32::NetworkManagement::IpHelper::{
+            GAA_FLAG_SKIP_ANYCAST, GAA_FLAG_SKIP_FRIENDLY_NAME, GAA_FLAG_SKIP_MULTICAST,
+            GetAdaptersAddresses, IP_ADAPTER_ADDRESSES_LH,
+        };
+        use windows_sys::Win32::NetworkManagement::Ndis::IfOperStatusUp;
+        fn pwstr_text(ptr: windows_sys::core::PWSTR) -> String {
+            if ptr.is_null() {
+                return String::new();
+            }
+            unsafe {
+                let mut len = 0usize;
+                while *ptr.add(len) != 0 {
+                    len += 1;
+                }
+                String::from_utf16_lossy(std::slice::from_raw_parts(ptr, len))
+            }
+        }
+        let flags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_FRIENDLY_NAME;
+        let mut size: u32 = 0;
+        let mut rc = unsafe {
+            GetAdaptersAddresses(0, flags, std::ptr::null(), std::ptr::null_mut(), &mut size)
+        };
+        if rc != ERROR_BUFFER_OVERFLOW {
+            return Vec::new();
+        }
+        let mut buf = vec![0u64; (size as usize).div_ceil(8) + 2];
+        size = (buf.len() * std::mem::size_of::<u64>()) as u32;
+        let first = buf.as_mut_ptr().cast::<IP_ADAPTER_ADDRESSES_LH>();
+        rc = unsafe { GetAdaptersAddresses(0, flags, std::ptr::null(), first, &mut size) };
+        if rc != 0 {
+            return Vec::new();
+        }
+        let mut out: Vec<String> = Vec::new();
+        let mut adapter = first;
+        unsafe {
+            while !adapter.is_null() {
+                let info = &*adapter;
+                if info.OperStatus == IfOperStatusUp {
+                    let desc = pwstr_text(info.Description);
+                    let lower = desc.to_ascii_lowercase();
+                    let looks_tun = ["wintun", "tap-windows", "wireguard", "openvpn", "wintun", "sing-box", "clash", "v2rayn tun"]
+                        .iter()
+                        .any(|kw| lower.contains(kw))
+                        || (info.IfType == 131 && (lower.contains("tun") || lower.contains("virtual")));
+                    if looks_tun && !desc.is_empty() && !out.contains(&desc) {
+                        out.push(desc);
+                    }
+                }
+                adapter = info.Next;
+            }
+        }
+        out
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Vec::new()
+    }
+}
+
 /// 读取本机浏览器系统代理（Windows 的 WinINET `ProxyEnable/ProxyServer`；其它平台不做推断）。
 /// 返回 `Some(server)` 仅在代理开启时；用于网络体检提示“浏览器经代理时 DNS 不经过 Home”。
 pub fn detect_system_proxy() -> Option<String> {

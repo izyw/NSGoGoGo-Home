@@ -23,6 +23,7 @@ mod health;
 mod home_dns;
 mod home_panel;
 mod logbuf;
+mod browser_dns;
 mod netcheck;
 mod home_settings;
 mod hosts;
@@ -367,6 +368,18 @@ pub(crate) async fn server_main(cli: Cli) -> Result<()> {
     let dns_addr = parse_addr(&cfg.home.listen, cfg.home.dns_port, "home.listen")?;
     print_startup(&cfg, &panel_addr, &dns_addr, &settings_path);
 
+    // Windows 家庭网络常由路由器 RA 下发 IPv6 DNS（如 fe80::1），Windows 会优先走 IPv6 DNS，
+    // 即使 IPv4 DNS 填了 127.0.0.1 也可能绕过 Home。监听 127.0.0.1 时自动顺带监听 [::1]:53，
+    // 这样用户可把 IPv6 DNS 也设为 ::1，让系统解析真正落到 Home。绑定失败不影响 IPv4。
+    if let Some(v6_cfg) = ipv6_loopback_companion(&cfg.home) {
+        let v6_resolver = resolver.clone();
+        tokio::spawn(async move {
+            if let Err(err) = home_dns::run(&v6_cfg, v6_resolver).await {
+                warn!(error = %format!("{err:#}"), "IPv6 回环 DNS [::1] 监听未启用，Home 继续通过 IPv4 工作");
+            }
+        });
+    }
+
     let mut restart = false;
     let dns_result = {
         let dns_home = cfg.home.clone();
@@ -401,6 +414,17 @@ pub(crate) async fn server_main(cli: Cli) -> Result<()> {
         exec_restart(&exe_path)?;
     }
     Ok(())
+}
+
+/// 当主 DNS 监听为 IPv4 回环 127.0.0.1 时，生成一份仅把 listen 改为 ::1 的配置作为伴随监听。
+fn ipv6_loopback_companion(home: &crate::config::HomeConfig) -> Option<crate::config::HomeConfig> {
+    let ip: std::net::IpAddr = home.listen.trim().parse().ok()?;
+    if ip != std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST) {
+        return None;
+    }
+    let mut cfg = home.clone();
+    cfg.listen = "::1".to_string();
+    Some(cfg)
 }
 
 /// 等待 Ctrl-C 或 SIGTERM（systemd / procd 停止服务时发 SIGTERM），

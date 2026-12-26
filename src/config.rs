@@ -2332,6 +2332,58 @@ pub fn update_rules_url_toml(text: &str, url: &str) -> String {
     result
 }
 
+/// 将 `[router_overrides]` 的 `domestic` 行替换为给定的域名列表（单行数组）；保留其它配置与注释。
+/// 若缺少该键则插到段末；缺少 `[router_overrides]` 段则追加。写入前调用方仍会做完整 TOML 校验。
+pub fn update_router_overrides_domestic_toml(text: &str, domains: &[String]) -> String {
+    let escaped: Vec<String> = domains
+        .iter()
+        .map(|d| format!("\"{}\"", d.replace('\\', "\\\\").replace('\"', "\\\"")))
+        .collect();
+    let line_value = format!("domestic = [{}]", escaped.join(", "));
+    let mut out: Vec<String> = Vec::new();
+    let mut in_section = false;
+    let mut seen_section = false;
+    let mut wrote = false;
+    for line in text.lines() {
+        let trimmed = line.trim_start();
+        let header = trimmed.split('#').next().unwrap_or("").trim();
+        if header.starts_with('[') {
+            if in_section && !wrote {
+                out.push(line_value.clone());
+            }
+            in_section = header == "[router_overrides]";
+            if in_section {
+                seen_section = true;
+                wrote = false;
+            }
+            out.push(line.to_string());
+            continue;
+        }
+        if in_section {
+            let key = trimmed.split('=').next().unwrap_or("").trim();
+            if key == "domestic" {
+                out.push(line_value.clone());
+                wrote = true;
+                continue;
+            }
+        }
+        out.push(line.to_string());
+    }
+    if in_section && !wrote {
+        out.push(line_value.clone());
+    }
+    if !seen_section {
+        if out.last().is_some_and(|line| !line.trim().is_empty()) {
+            out.push(String::new());
+        }
+        out.push("[router_overrides]".to_string());
+        out.push(line_value);
+    }
+    let mut result = out.join("\n");
+    result.push('\n');
+    result
+}
+
 /// 更新 TOML 文本中 `[cache]` 段的 `optimistic`，保留其他配置与注释；缺少 `[cache]` 或键时补入。
 pub fn update_cache_optimistic_toml(text: &str, optimistic: bool) -> String {
     let optimistic_line = format!("optimistic = {optimistic}");
@@ -2404,6 +2456,32 @@ mod windows_config_tests {
         let out2 = update_cache_optimistic_toml(no_cache, true);
         assert!(out2.contains("[cache]\noptimistic = true"));
         assert_eq!(out2.matches("[cache]").count(), 1);
+    }
+
+    #[test]
+    fn update_router_overrides_domestic_replaces_line_and_roundtrips() {
+        let original = include_str!("../config/home.toml.example");
+        let domains = vec![
+            "www.apple.com".to_string(),
+            "support.apple.com".to_string(),
+            "www.icloud.com".to_string(),
+            "www.bing.com".to_string(),
+        ];
+        let out = update_router_overrides_domestic_toml(original, &domains);
+        assert!(out.contains("domestic = [\"www.apple.com\", \"support.apple.com\", \"www.icloud.com\", \"www.bing.com\"]"));
+        assert!(out.contains("foreign = []"));
+        assert_eq!(out.matches("domestic = [\"www.apple.com\"").count(), 1);
+        assert!(out.contains("domestic = [\"alidns\", \"dnspod\"]"));
+        let base = std::path::Path::new(".");
+        let cfg = Config::parse_str(&out, base, false).expect("updated toml parses");
+        assert_eq!(cfg.router_overrides.domestic, domains);
+        // 缺键时插入到段内；不破坏其它段
+        let no_key = "[home]\nlisten = \"0.0.0.0\"\n[router_overrides]\nforeign = []\n";
+        let out2 = update_router_overrides_domestic_toml(no_key, &domains);
+        assert!(out2.contains("foreign = []\ndomestic = ["));
+        let no_sec = "[home]\nlisten = \"0.0.0.0\"\n";
+        let out3 = update_router_overrides_domestic_toml(no_sec, &["example.cn".to_string()]);
+        assert!(out3.contains("[router_overrides]\ndomestic = [\"example.cn\"]"));
     }
 
     #[test]

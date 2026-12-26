@@ -31,10 +31,11 @@
 ## API（均需管理面板登录 + `X-Requested-With: nsgogogo-home` 的写请求）
 
 - `GET /api/network/checkup`：返回 `report{generated_at_ms, platform, version, gateway, system_proxy, summary{total,ok,warn,issue,fixable}, checks[{id,status,category,fix,data}]}`（`clients_using` 数据为 `queries/cache_hits/cache_misses/uptime_secs`）。`status` = `ok | warn | issue`；`fix` 仅是可一键执行的动作 ID。
-- `POST /api/network/fix`，body `{ "action": "add_router_dns" | "prune_domestic" | "enable_optimistic" }`：
+- `POST /api/network/fix`，body `{ "action": "add_router_dns" | "prune_domestic" | "enable_optimistic" | "apply_cn_cdn" }`：
   - `add_router_dns`：检测默认网关并在国内组添加 UDP 上游（已存在返回 `changed:false`；检测不到默认网关返回 400 `gateway_not_found`）。
   - `prune_domestic`：按当前延迟保留最快 2 个国内上游并删除其余（不可用时返回 400 `nothing_to_prune`）。
   - `enable_optimistic`：保留注释地修改 `config.toml` 的 `[cache].optimistic=true`，返回 `restart_required:true`。
+  - `apply_cn_cdn`：把验证过的国内 CDN 域名合并进 `[router_overrides].domestic`（保留其它配置与注释）、校验 TOML、热重载并清空 DNS 缓存；`changed:false` 表示已存在。
 - `GET /api/system/gateway` 额外返回 `system_proxy`（Windows 系统代理开启时的地址；其它平台为 `null`）。上游页快捷预设的文案改为「路由器 DNS · <网关IP>:53」，不再写「本地网关 UDP」「国内最快」等容易误解的说法；其原理与限制在快捷区说明和网络体检卡片里写清。
 
 ## 设计依据（0.4.1 真实 Windows 办公电脑实测）
@@ -47,7 +48,7 @@
 
 - 后端：`src/netcheck.rs`（纯检查/精简计划/单测）、`src/home_panel.rs`（`/api/network/checkup`、`/api/network/fix`、上游/统计映射）、`src/gateway.rs`（默认网关与 Windows 系统代理读取）、`src/config.rs`（`update_cache_optimistic_toml`）。
 - 前端：`assets/home.html` 侧边栏「网络体检」、`#page-network`、`nc*` i18n 与 `loadNetworkCheckup/renderNetworkCheckup/runNetworkFix/copyNetworkReport`。
-- 测试：`cargo test --locked` 146 passed；覆盖 `netcheck` 的路由器 DNS 缺失/存在、慢上游精简计划、故障上游、国外代理/系统代理、回环监听/非 53 端口/乐观缓存/默认密码、OpenWrt 跳过与接入模式，以及配置 `optimistic` 写入单测。
+- 测试：`cargo test --locked` 151 passed；覆盖 `netcheck` 的路由器 DNS 缺失/存在、慢上游精简计划、故障上游、国外代理/系统代理、回环监听/非 53 端口/乐观缓存/默认密码、OpenWrt 跳过与接入模式，以及配置 `optimistic` 写入单测。
 
 ## 真实 Windows 验证（0.4.2 发布前）
 
@@ -67,3 +68,64 @@
   3. v2rayN 路由用「绕过大陆/白名单」：国内域名直连并由 Home 解析；国外域名仍经代理，页面速度由代理节点决定，Home 无法加速节点。
   4. 改完打开国内网站，回网络体检点「重新体检」；「设备是否真的在用 Home」查询数应开始增加。若仍为 0，检查 DirectDNS 格式（`127.0.0.1:53` vs `localhost`）并确认核心已重启。
 - 不想用系统代理时，也可以让浏览器只代理国外域名（PAC/插件），或把 Home 放 OpenWrt + Passwall/OpenClash 与流量同一套分流。
+
+## 0.4.4 大幅补齐「实际用得上」的检查与优化（2026-12-26，办公室 Windows 11 真机实测）
+
+### 1. 修复「系统代理与浏览器 DNS」提示一直不消失
+
+- 旧逻辑只要检测到 Windows 系统代理就永久报「可优化」，即使用户已经把系统 DNS / 代理 DNS 指向 Home；现在 `browser_proxy` 只在 Home 收到真实查询（`queries_total > 0`）时作为「已通过」显示（说明代理已接通），若 Home 没收到查询则完全交给「设备是否真的在用 Home」统一提示；不再出现“改好以后还挂一条无法消除的可优化”。
+- 实测：办公室电脑配置完成后体检显示 `clients_using=ok(queries>0)`、`system_dns=ok`、`browser_proxy=ok`，不再是可优化告警。
+
+### 2. Windows 系统 DNS 检测（IPv4 + IPv6）与 IPv6 DNS 绕过修复
+
+- 真机发现：只把 Windows Wi-Fi 的 IPv4 DNS 设为 `127.0.0.1` 时，`nslookup` 默认服务器仍是路由器 RA 下发的 **IPv6 DNS `fe80::1`**，Windows 优先使用 IPv6 DNS，Home 查询数保持 0。`GetNetworkParams` 只返回 IPv4，会误报“已通过”。
+- 0.4.4 改动：
+  - `gateway::detect_active_dns_servers` 改用 `GetAdaptersAddresses` 读取活动上网网卡（metric 最小）的 IPv4+IPv6 DNS，无子进程、毫秒级；
+  - Home 在主监听为 `127.0.0.1` 时自动额外监听 `[::1]:53`（两个监听同时存在，实测 `Get-NetUDPEndpoint` 显示 `127.0.0.1:53` 与 `::1:53`）；`listen=0.0.0.0` 仍保持单 IPv4 监听；
+  - 新检查 `system_dns`：列出当前活动 DNS；若存在非 Home 的 IPv6 DNS（如 `fe80::1`）直接告警并给「Windows IPv4 DNS 改 127.0.0.1 / IPv6 DNS 改 ::1 + ipconfig /flushdns」等步骤，支持复制步骤；
+  - 真机把 IPv6 DNS 设为 `::1` 后，`nslookup www.163.com` 默认服务器变为 `::1`，Home 查询数真实增长（10→13），网页访问正常，体检 `system_dns=ok(non_home_ipv6=[])`。
+
+### 3. 浏览器自带「安全 DNS」（DoH）检测
+
+- 真机发现办公室 Chrome 与 Edge 的 `Local State` 都设置了 `dns_over_https={"mode":"secure","templates":"https://dns.alidns.com/dns-query"}`：浏览器直接向 AliDNS 发 DoH，完全绕过 Windows DNS 和 Home。即使系统 DNS 与代理 DNS 都指向 Home，浏览器页面仍不会用 Home 的缓存/分流。
+- 新增 `src/browser_dns.rs`（只读 `%LOCALAPPDATA%` 下 Chrome/Edge 的 `User Data\Local State` 与各 `Profile\Preferences`），检查项 `browser_doh`：发现 `mode=secure` 时告警并给 Chrome/Edge/Firefox 关闭步骤（`chrome://settings/security` → 使用您的当前服务提供商；`edge://settings/privacy` → 安全性 → 关闭安全 DNS）。不会修改浏览器配置。
+- 真机体检已正确识别 Chrome + Edge 两处 AliDNS 安全 DNS；这也解释了为什么“改完 v2rayN DNS 后浏览器体验仍可能没变”。
+
+### 4. 国内 CDN 优化（一键应用）
+
+- 新检查 `china_cdn`：以下 4 个有国内 CDN 的国外域名当前若按国外 DoH 解析会落到海外 CDN：`www.apple.com`、`support.apple.com`、`www.icloud.com`、`www.bing.com`。
+- 一键修复 `apply_cn_cdn`：把 4 个域名合并进 `[router_overrides].domestic`，保留注释、完整校验 TOML、热重载并清空缓存；其它国外域名不受影响。
+- 真机直连浏览器 A/B（Windows 11，Home 为系统 DNS，Headless Chrome，每次清空 DNS 缓存，无系统代理；`scripts/experience-browser.mjs` + `--no-proxy-server` 变体）：
+
+| 页面 | 默认（国外 DoH）load | 国内 CDN 覆盖后 load | TTFB 变化 |
+| --- | ---: | ---: | --- |
+| https://www.apple.com/ | 3706.5 ms | **1234.0 ms** | 1073 → 49 ms |
+| https://support.apple.com/ | 5852.8 ms | **1528.8 ms** | 1350 → 259 ms |
+| https://www.icloud.com/ | 5223.9 ms | **3023.6 ms** | 1280 → 192 ms |
+| https://www.bing.com/ | 1527.0 ms | **432.1 ms** | 1339 → 246 ms |
+
+  - `www.hp.com` 首页在覆盖后等待 `Page.loadEventFired` 超时（默认 12.1s），未纳入预设；`www.sony.com`、`www.nvidia.com`、`www.microsoft.com` 等实测无稳定收益，也未纳入。
+  - 注意：浏览器必须使用系统 DNS（关闭浏览器安全 DNS）且在代理场景中代理的直连 DNS/路由规则配合，CDN 覆盖才会影响浏览器实际拿到的 IP。
+- 本地实例 API 验证：`china_cdn=warn(apply_cn_cdn)` → POST fix 返回 `added` 4 个域名、`restart_required=false` → 1 秒后复检 `china_cdn=ok`，配置文件 `[router_overrides].domestic` 写入 4 项并热重载 `overrides=4`；重复调用返回 `changed:false`。
+
+### 5. TUN 模式检测
+
+- 新增 `gateway::detect_tun_adapters`（读取活动网卡描述中的 Wintun/TAP-Windows/WireGuard/OpenVPN/sing-box/Clash 等）；命中时显示 `tun_mode` 提示，说明 TUN 接管 DNS 时需确认代理软件 DNS/直连 DNS 指向 Home，或改用系统代理/软路由分流。办公室电脑未启用 TUN，体检未触发。
+
+### 6. 真机当前性能复测（安装 0.4.4 + 系统 DNS 指向 Home 后，25 个域名直查 Home 127.0.0.1）
+
+| 场景 | 成功 | 中位 | P95 |
+| --- | ---: | ---: | ---: |
+| 冷解析 · 16 个国内域名 | 16/16 | 8.1 ms | 20.2 ms |
+| 冷解析 · 9 个国外域名 | 9/9 | 62.4 ms | 65.3 ms |
+| 缓存命中 · 25 个域名 | 25/25 | 0.3 ms | 0.5–0.7 ms |
+
+  - 国内 2 个上游（路由器 UDP + AliDNS DoH）由 `upstream_max_parallel=2` 并发竞速，这套配置下未再出现 0.4.1 时单路由器冷缓存的 126ms 长尾；若手动加了很多慢上游，网络体检的「国内上游延迟与数量」会提示一键保留最快 2 个。
+  - 尚未纳入的候选：后台异步最快 IP 学习（`fastest_ip` 同步探测仍默认关闭）、更激进的国内 hedged 策略（跨组 hedge 的备用组是国外组，对国内长尾不是同一问题，当前并发同组最快 2 个已验证有效）。
+
+### 7. 办公室电脑安装状态（供后续复测）
+
+- 安装路径：`%LOCALAPPDATA%\Programs\NSGoGoGo Home\NSGoGoGo-Home.exe`；配置/数据：`%LOCALAPPDATA%\NSGoGoGo Home\`；开机自启 HKCU Run `NSGoGoGoHome`（登录后启动小窗口）。
+- 当前监听 `127.0.0.1:53` + `[::1]:53` 与面板 `127.0.0.1:3000`（0.0.0.0:53 被 Windows ICS 的 svchost 占用，故本机采用回环监听；只在本机使用）。Windows Wi-Fi DNS：IPv4 `127.0.0.1, 192.168.1.1`，IPv6 `::1`。
+- 上游：国内 `router`（192.168.1.1:53 UDP）+ `alidns` DoH；国外 `cloudflare` / `google` DoH 走 `socks5h://127.0.0.1:10808`。`router_overrides.domestic` 已含 4 个 CDN 域名。
+- 注意：该机 v2rayN 的直连 DNS 仍是 AliDNS DoH、Chrome/Edge 安全 DNS 仍是 AliDNS；若要让浏览器经代理直连的域名也走 Home，需要在 v2rayN 把「直连 DNS」改 Home（远程 DNS 保持国外 DoH），并在 Chrome/Edge 关闭安全 DNS。

@@ -1584,6 +1584,55 @@ async fn handle_network_checkup(state: &HomePanelState) -> HttpResponse {
         .ok()
         .flatten();
     let platform = crate::autostart::platform().to_string();
+    let active_dns = if platform == "windows" {
+        tokio::task::spawn_blocking(crate::gateway::detect_active_dns_servers)
+            .await
+            .ok()
+            .flatten()
+    } else {
+        None
+    };
+    let tun_adapters = tokio::task::spawn_blocking(crate::gateway::detect_tun_adapters)
+        .await
+        .unwrap_or_default();
+    let browser_doh: Vec<crate::netcheck::BrowserDohReport> =
+        tokio::task::spawn_blocking(crate::browser_dns::detect_browser_doh_settings)
+            .await
+            .ok()
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|b| b.mode.eq_ignore_ascii_case("secure"))
+            .map(|b| crate::netcheck::BrowserDohReport {
+                browser: b.browser,
+                profile: b.profile,
+                template: b.template,
+            })
+            .collect();
+    let system_dns = active_dns.map(|servers| {
+        let mut targets: Vec<String> = vec!["127.0.0.1".to_string()];
+        for addr in local_addresses() {
+            if !targets.contains(&addr) {
+                targets.push(addr);
+            }
+        }
+        // 主监听为 127.0.0.1 时 Home 会同时监听 [::1]:53，允许把 Windows IPv6 DNS 也指向 Home。
+        if state.info.listen.trim() == "127.0.0.1" {
+            targets.push("::1".to_string());
+        }
+        let has_home = servers.iter().any(|s| targets.contains(s));
+        let non_home_ipv6: Vec<String> = servers
+            .iter()
+            .filter(|s| s.contains(':') && !targets.contains(s))
+            .cloned()
+            .collect();
+        let using_home = has_home && non_home_ipv6.is_empty();
+        crate::netcheck::SystemDnsReport {
+            servers,
+            targets,
+            using_home,
+            non_home_ipv6,
+        }
+    });
     let openwrt_mode = if platform == "openwrt" {
         openwrt_setup_json(state)
             .get("mode")
@@ -1594,6 +1643,20 @@ async fn handle_network_checkup(state: &HomePanelState) -> HttpResponse {
     };
     let account = state.admin.snapshot();
     let cfg = &state.base_config;
+    // base_config 是进程启动时的快照；router_overrides 支持热重载，体检需要读当前配置文件。
+    let router_overrides_domestic = std::fs::read_to_string(&state.info.config_path)
+        .ok()
+        .and_then(|text| {
+            let base = state
+                .info
+                .config_path
+                .parent()
+                .unwrap_or_else(|| Path::new("."));
+            Config::parse_str(&text, base, false)
+                .ok()
+                .map(|parsed| parsed.router_overrides.domestic)
+        })
+        .unwrap_or_else(|| cfg.router_overrides.domestic.clone());
     let metrics = state.resolver.metrics.snapshot();
     let input = crate::netcheck::NetcheckInput {
         platform,
@@ -1612,6 +1675,10 @@ async fn handle_network_checkup(state: &HomePanelState) -> HttpResponse {
         cache_hits: metrics.cache_hits.saturating_add(metrics.cache_stale_hits),
         cache_misses: metrics.cache_misses,
         uptime_secs: state.started.elapsed().as_secs(),
+        system_dns,
+        browser_doh,
+        router_overrides_domestic,
+        tun_adapters,
     };
     let report = crate::netcheck::build_report(&input);
     json_resp(200, &json!({ "ok": true, "report": report }))
@@ -1630,6 +1697,7 @@ async fn handle_network_fix(req: &Req, state: &HomePanelState) -> HttpResponse {
         "add_router_dns" => fix_add_router_dns(state).await,
         "prune_domestic" => fix_prune_domestic(state).await,
         "enable_optimistic" => fix_enable_optimistic(state),
+        "apply_cn_cdn" => fix_apply_cn_cdn(state),
         _ => api_error(400, "invalid_action", "不支持的修复动作"),
     }
 }
@@ -1745,6 +1813,90 @@ async fn fix_prune_domestic(state: &HomePanelState) -> HttpResponse {
             "restart_required": false,
             "kept": plan.keep.iter().map(|u| json!({ "name": u.name, "address": u.address, "p50_ms": u.p50_ms })).collect::<Vec<_>>(),
             "removed": plan.remove.iter().map(|u| json!({ "name": u.name, "address": u.address, "p50_ms": u.p50_ms })).collect::<Vec<_>>(),
+        }),
+    )
+}
+
+fn fix_apply_cn_cdn(state: &HomePanelState) -> HttpResponse {
+    let path = &state.info.config_path;
+    let base = path.parent().unwrap_or_else(|| Path::new("."));
+    let current = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(err) => {
+            return api_error(
+                500,
+                "config_read_failed",
+                &format!("读取配置文件失败（{}）: {err}", path.display()),
+            );
+        }
+    };
+    let parsed = match Config::parse_str(&current, base, false) {
+        Ok(cfg) => cfg,
+        Err(err) => {
+            return api_error(
+                500,
+                "config_invalid",
+                &format!("当前配置无法解析：{err:#}"),
+            );
+        }
+    };
+    let covers = |entries: &[String], domain: &str| -> bool {
+        let domain = domain.trim().trim_end_matches('.').to_ascii_lowercase();
+        entries.iter().any(|entry| {
+            let entry = entry.trim().trim_end_matches('.').to_ascii_lowercase();
+            !entry.is_empty() && (domain == entry || domain.ends_with(&format!(".{entry}")))
+        })
+    };
+    let mut merged = parsed.router_overrides.domestic.clone();
+    let mut added: Vec<String> = Vec::new();
+    for domain in crate::netcheck::CN_CDN_PRESET {
+        if !covers(&merged, domain) {
+            merged.push((*domain).to_string());
+            added.push((*domain).to_string());
+        }
+    }
+    if added.is_empty() {
+        return json_resp(
+            200,
+            &json!({ "ok": true, "action": "apply_cn_cdn", "changed": false, "restart_required": false }),
+        );
+    }
+    let updated = crate::config::update_router_overrides_domestic_toml(&current, &merged);
+    let parsed2 = match Config::parse_str(&updated, base, false) {
+        Ok(cfg) => cfg,
+        Err(err) => {
+            return api_error(
+                500,
+                "config_invalid",
+                &format!("生成的配置无法通过校验（请检查 router_overrides.domestic 是否多行）：{err:#}"),
+            );
+        }
+    };
+    if !crate::netcheck::CN_CDN_PRESET
+        .iter()
+        .all(|domain| covers(&parsed2.router_overrides.domestic, domain))
+    {
+        return api_error(500, "config_invalid", "国内 CDN 优化域名未能写入配置");
+    }
+    if let Err(err) = crate::secure::write_atomic(path, updated.as_bytes(), 0o600) {
+        return api_error(
+            500,
+            "config_write_failed",
+            &format!("写入配置文件失败（{}）: {err:#}", path.display()),
+        );
+    }
+    state.reload_notify.notify_one();
+    let cleared = state.resolver.cache.clear_all();
+    info!(?added, cleared, "网络体检：已应用国内 CDN 域名覆盖并清空 DNS 缓存");
+    json_resp(
+        200,
+        &json!({
+            "ok": true,
+            "action": "apply_cn_cdn",
+            "changed": true,
+            "restart_required": false,
+            "added": added,
+            "cleared": cleared,
         }),
     )
 }

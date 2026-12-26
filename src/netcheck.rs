@@ -3,6 +3,23 @@
 
 use serde_json::{json, Value};
 
+/// 有国内 CDN、走国外 DoH 会拿到海外慢 IP 的国外域名；2026-12-26 办公室 Windows 11 真机
+/// 直连 Headless Chrome A/B 实测（系统 DNS 分别指向 Home 国外/国内路由，清理缓存后）：
+/// www.apple.com 3.7s→1.2s、support.apple.com 5.9s→1.5s、www.icloud.com 5.2s→3.0s、www.bing.com 1.5s→0.4s。
+pub const CN_CDN_PRESET: &[&str] = &[
+    "www.apple.com",
+    "support.apple.com",
+    "www.icloud.com",
+    "www.bing.com",
+];
+
+#[derive(Debug, Clone, Default)]
+pub struct BrowserDohReport {
+    pub browser: String,
+    pub profile: String,
+    pub template: String,
+}
+
 #[derive(Debug, Clone)]
 pub struct UpstreamView {
     pub id: String,
@@ -27,6 +44,14 @@ impl UpstreamView {
 }
 
 #[derive(Debug, Clone, Default)]
+pub struct SystemDnsReport {
+    pub servers: Vec<String>,
+    pub targets: Vec<String>,
+    pub using_home: bool,
+    pub non_home_ipv6: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default)]
 pub struct NetcheckInput {
     pub platform: String,
     pub version: String,
@@ -47,6 +72,14 @@ pub struct NetcheckInput {
     pub cache_hits: u64,
     pub cache_misses: u64,
     pub uptime_secs: u64,
+    /// 仅 Windows 填充：当前活动网卡的系统 DNS 与 Home 地址对比。
+    pub system_dns: Option<SystemDnsReport>,
+    /// 仅 Windows 填充：Chrome/Edge 中启用了强制安全 DNS（mode=secure）的配置。
+    pub browser_doh: Vec<BrowserDohReport>,
+    /// 当前 `[router_overrides].domestic` 列表。
+    pub router_overrides_domestic: Vec<String>,
+    /// Windows 活动 TUN/TAP/VPN 虚拟网卡描述（无则空）。
+    pub tun_adapters: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -164,6 +197,14 @@ fn push_count(summary: &mut (u32, u32, u32), status: &str) {
     }
 }
 
+fn override_covers(overrides: &[String], domain: &str) -> bool {
+    let domain = domain.trim().trim_end_matches('.').to_ascii_lowercase();
+    overrides.iter().any(|entry| {
+        let entry = entry.trim().trim_end_matches('.').to_ascii_lowercase();
+        !entry.is_empty() && (domain == entry || domain.ends_with(&format!(".{entry}")))
+    })
+}
+
 fn failed_upstream(u: &UpstreamView) -> bool {
     let total = u.successes.saturating_add(u.failures);
     u.breaker_open
@@ -201,6 +242,61 @@ pub fn build_report(input: &NetcheckInput) -> Value {
     };
     push_count(&mut summary, usage_item["status"].as_str().unwrap_or(""));
     checks.push(usage_item);
+
+    // 0b. Windows 系统 DNS 是否指向 Home。
+    if let Some(dns) = &input.system_dns
+        && !dns.servers.is_empty()
+    {
+        let item = if dns.using_home {
+                check(
+                    "system_dns",
+                    "ok",
+                    "usage",
+                    None,
+                    json!({ "servers": dns.servers, "targets": dns.targets, "non_home_ipv6": dns.non_home_ipv6 }),
+                )
+            } else {
+                check(
+                    "system_dns",
+                    "warn",
+                    "usage",
+                    None,
+                    json!({ "servers": dns.servers, "targets": dns.targets, "non_home_ipv6": dns.non_home_ipv6 }),
+                )
+            };
+        push_count(&mut summary, item["status"].as_str().unwrap_or(""));
+        checks.push(item);
+    }
+
+    // 0c. 浏览器内置安全 DNS（Chrome/Edge mode=secure）会绕过系统 DNS 与 Home。
+    if !input.browser_doh.is_empty() {
+        let item = check(
+            "browser_doh",
+            "warn",
+            "browser",
+            None,
+            json!({
+                "browsers": input.browser_doh.iter().map(|b| json!({
+                    "browser": b.browser, "profile": b.profile, "template": b.template
+                })).collect::<Vec<_>>()
+            }),
+        );
+        push_count(&mut summary, item["status"].as_str().unwrap_or(""));
+        checks.push(item);
+    }
+
+    // 0d. TUN 模式提示：TUN 接管系统 DNS 时需确认代理软件 DNS 指向 Home。
+    if !input.tun_adapters.is_empty() {
+        let item = check(
+            "tun_mode",
+            "warn",
+            "access",
+            None,
+            json!({ "adapters": input.tun_adapters }),
+        );
+        push_count(&mut summary, item["status"].as_str().unwrap_or(""));
+        checks.push(item);
+    }
 
     // 1. 路由器 DNS（本地网关）是否已作为国内 UDP 上游。
     if let Some(gateway) = input.gateway.as_deref().filter(|g| !g.trim().is_empty()) {
@@ -337,6 +433,32 @@ pub fn build_report(input: &NetcheckInput) -> Value {
         checks.push(item);
     }
 
+    // 4b. 国内 CDN 友好的国外域名是否已走国内上游。
+    let missing_cn: Vec<&str> = CN_CDN_PRESET
+        .iter()
+        .copied()
+        .filter(|domain| !override_covers(&input.router_overrides_domestic, domain))
+        .collect();
+    let cdn_item = if missing_cn.is_empty() {
+        check(
+            "china_cdn",
+            "ok",
+            "dns",
+            None,
+            json!({ "domains": CN_CDN_PRESET }),
+        )
+    } else {
+        check(
+            "china_cdn",
+            "warn",
+            "dns",
+            Some("apply_cn_cdn"),
+            json!({ "domains": CN_CDN_PRESET, "missing": missing_cn }),
+        )
+    };
+    push_count(&mut summary, cdn_item["status"].as_str().unwrap_or(""));
+    checks.push(cdn_item);
+
     // 5. 乐观缓存。
     let optimistic_item = if input.optimistic {
         check(
@@ -361,19 +483,19 @@ pub fn build_report(input: &NetcheckInput) -> Value {
     );
     checks.push(optimistic_item);
 
-    // 6. Windows 系统代理提示（浏览器经代理访问时由代理解析 DNS）。
-    if input.platform == "windows" {
-        let item = if let Some(proxy) = input.system_proxy.as_deref().filter(|p| !p.is_empty()) {
-            check(
-                "browser_proxy",
-                "warn",
-                "browser",
-                None,
-                json!({ "proxy": proxy }),
-            )
-        } else {
-            check("browser_proxy", "ok", "browser", None, json!({}))
-        };
+    // 6. Windows 系统代理：只要 Home 已经收到真实查询，就视为已接通（ok）；
+    //    若 Home 还没收到查询，由 clients_using 告警与步骤统一提示，不再永久挂一条无法消除的"可优化"。
+    if input.platform == "windows"
+        && let Some(proxy) = input.system_proxy.as_deref().filter(|p| !p.is_empty())
+        && input.queries_total > 0
+    {
+        let item = check(
+            "browser_proxy",
+            "ok",
+            "browser",
+            None,
+            json!({ "proxy": proxy, "queries": input.queries_total }),
+        );
         push_count(&mut summary, item["status"].as_str().unwrap_or(""));
         checks.push(item);
     }
@@ -509,6 +631,10 @@ mod tests {
             cache_hits: 30,
             cache_misses: 12,
             uptime_secs: 600,
+            system_dns: None,
+            browser_doh: Vec::new(),
+            router_overrides_domestic: CN_CDN_PRESET.iter().map(|s| s.to_string()).collect(),
+            tun_adapters: Vec::new(),
             upstreams: vec![
                 up("router", "domestic", "udp", "192.168.1.1:53", Some(8.0)),
                 up("ali", "domestic", "doh", "https://dns.alidns.com/dns-query", Some(20.0)),
@@ -579,7 +705,7 @@ mod tests {
         assert_eq!(fp["status"], "ok");
         assert_eq!(fp["data"]["mode"], "system_proxy");
         let bp = checks2.iter().find(|c| c["id"] == "browser_proxy").unwrap();
-        assert_eq!(bp["status"], "warn");
+        assert_eq!(bp["status"], "ok");
     }
 
     #[test]
@@ -635,6 +761,86 @@ mod tests {
         assert_eq!(first2["id"], "clients_using");
         assert_eq!(first2["status"], "ok");
         assert_eq!(first2["data"]["queries"], 7);
+    }
+
+    #[test]
+    fn flags_system_dns_not_pointing_to_home_and_passes_when_pointed() {
+        let mut i = input();
+        i.system_dns = Some(SystemDnsReport {
+            servers: vec!["192.168.1.1".into(), "9.9.0.2".into()],
+            targets: vec!["127.0.0.1".into(), "192.168.1.3".into()],
+            using_home: false,
+            non_home_ipv6: vec!["fe80::1".into()],
+        });
+        let r = build_report(&i);
+        let checks = r["checks"].as_array().unwrap();
+        let dns = checks.iter().find(|c| c["id"] == "system_dns").unwrap();
+        assert_eq!(dns["status"], "warn");
+        assert_eq!(dns["data"]["servers"][0], "192.168.1.1");
+        assert_eq!(dns["data"]["non_home_ipv6"][0], "fe80::1");
+        i.system_dns = Some(SystemDnsReport {
+            servers: vec!["127.0.0.1".into()],
+            targets: vec!["127.0.0.1".into(), "::1".into()],
+            using_home: true,
+            non_home_ipv6: Vec::new(),
+        });
+        let r2 = build_report(&i);
+        let dns2 = r2["checks"].as_array().unwrap().iter().find(|c| c["id"] == "system_dns").unwrap();
+        assert_eq!(dns2["status"], "ok");
+    }
+
+    #[test]
+    fn browser_proxy_is_not_a_permanent_warning_after_home_has_queries() {
+        let mut i = input();
+        i.system_proxy = Some("127.0.0.1:10808".into());
+        i.queries_total = 5;
+        let r = build_report(&i);
+        let checks = r["checks"].as_array().unwrap();
+        let bp = checks.iter().find(|c| c["id"] == "browser_proxy").unwrap();
+        assert_eq!(bp["status"], "ok");
+        assert_eq!(bp["data"]["queries"], 5);
+        i.queries_total = 0;
+        let r2 = build_report(&i);
+        assert!(r2["checks"].as_array().unwrap().iter().all(|c| c["id"] != "browser_proxy"));
+    }
+
+    #[test]
+    fn flags_browser_doh_bypass_and_china_cdn_preset() {
+        let mut i = input();
+        i.router_overrides_domestic = Vec::new();
+        i.browser_doh = vec![BrowserDohReport {
+            browser: "Chrome".into(),
+            profile: "Default".into(),
+            template: "https://dns.alidns.com/dns-query".into(),
+        }];
+        let r = build_report(&i);
+        let checks = r["checks"].as_array().unwrap();
+        let doh = checks.iter().find(|c| c["id"] == "browser_doh").unwrap();
+        assert_eq!(doh["status"], "warn");
+        assert_eq!(doh["data"]["browsers"][0]["template"], "https://dns.alidns.com/dns-query");
+        let cdn = checks.iter().find(|c| c["id"] == "china_cdn").unwrap();
+        assert_eq!(cdn["status"], "warn");
+        assert_eq!(cdn["fix"], "apply_cn_cdn");
+        // 更宽的 override（例如 bing.com）应覆盖子域。
+        i.router_overrides_domestic = vec![
+            "www.apple.com".into(),
+            "support.apple.com".into(),
+            "www.icloud.com".into(),
+            "bing.com".into(),
+        ];
+        let r2 = build_report(&i);
+        let cdn2 = r2["checks"].as_array().unwrap().iter().find(|c| c["id"] == "china_cdn").unwrap();
+        assert_eq!(cdn2["status"], "ok");
+    }
+
+    #[test]
+    fn warns_when_tun_adapter_is_active() {
+        let mut i = input();
+        i.tun_adapters = vec!["Wintun Userspace Tunnel".into()];
+        let r = build_report(&i);
+        let tun = r["checks"].as_array().unwrap().iter().find(|c| c["id"] == "tun_mode").unwrap();
+        assert_eq!(tun["status"], "warn");
+        assert_eq!(tun["data"]["adapters"][0], "Wintun Userspace Tunnel");
     }
 
 }

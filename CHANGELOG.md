@@ -1,3 +1,18 @@
+## 0.4.4 - 2026-12-26
+
+- **修复「系统代理与浏览器 DNS」永久提示**：`browser_proxy` 不再只要系统代理开启就报“可优化”；Home 收到真实查询（`queries_total > 0`）时作为已通过显示，未收到查询则由第一项「设备是否真的在用 Home」统一提示，改好后不会再残留无法消除的告警。
+- **Windows 系统 DNS 检测（IPv4+IPv6）+ IPv6 回环双监听**：
+  - 办公室 Windows 11 真机实测发现：只改 IPv4 DNS=127.0.0.1 时，Windows 仍优先使用路由器 RA 下发的 IPv6 DNS `fe80::1`，Home 查询数保持 0；原 `GetNetworkParams` 只看 IPv4 会误判。
+  - `gateway::detect_active_dns_servers` 改用 `GetAdaptersAddresses` 读取活动上网网卡（metric 最小）的 IPv4+IPv6 DNS；Home 在主监听为 `127.0.0.1` 时自动同时监听 `[::1]:53`；新检查 `system_dns` 会指出非 Home 的 IPv6 DNS 并给出 IPv4/IPv6 DNS 与 `ipconfig /flushdns` 步骤；支持卡片内「复制步骤」。真机设置 IPv6 DNS=::1 后 `nslookup` 默认服务器变为 ::1，Home 查询数 10→13，网页访问正常。
+- **浏览器安全 DNS（DoH）检测**：新增 `src/browser_dns.rs`，只读 `%LOCALAPPDATA%` 下 Chrome/Edge 的 `Local State` 与各 profile `Preferences`。办公室真机发现 Chrome 与 Edge 的 `dns_over_https` 均为 `mode=secure` + `https://dns.alidns.com/dns-query`，会绕过系统 DNS 与 Home；新检查 `browser_doh` 给出 Chrome/Edge/Firefox 关闭步骤与复制按钮。
+- **国内 CDN 优化检查 + 一键应用**：
+  - 新检查 `china_cdn` 与修复动作 `apply_cn_cdn`：将 `www.apple.com`、`support.apple.com`、`www.icloud.com`、`www.bing.com` 合并写入 `[router_overrides].domestic`，保留注释/校验 TOML/热重载并清空缓存；其它国外域名不变，重复调用返回 `changed:false`。
+  - 办公室真机 Headless Chrome 直连 A/B（清空缓存、无系统代理、Home 为系统 DNS）：Apple 3706→1234ms、support Apple 5853→1529ms、iCloud 5224→3024ms、Bing 1527→432ms；HP 首页超时未纳入，Sony/NVIDIA/Microsoft 无稳定收益未纳入。
+  - 同步更新 `docs/network-checkup.md` 真机数据与表格；修复检查读到的 `router_overrides` 改为读取当前配置文件（热重载后即时反映）。
+- **TUN 模式提示**：`gateway::detect_tun_adapters` 检测活动 Wintun/TAP-WireGuard 等虚拟网卡；有 TUN 时 `tun_mode` 给出代理 DNS/直连 DNS 指向 Home 或改用系统代理/软路由的步骤；真机未启用 TUN 未触发。
+- **真机验证与安装**：在办公室 Windows 11 电脑安装 0.4.4（`%LOCALAPPDATA%\Programs\NSGoGoGo Home`、配置/数据 `%LOCALAPPDATA%\NSGoGoGo Home`、HKCU Run 开机自启），监听 `127.0.0.1:53` + `[::1]:53`、面板 3000；Wi-Fi IPv4 DNS `127.0.0.1, 192.168.1.1`、IPv6 DNS `::1`；25 域名直查 Home 冷解析国内 8.1ms/P95 20.2ms（16/16）、国外 62.4/P95 65.3（9/9）、缓存 0.3ms（P95 0.5–0.7）。上游为路由器 UDP + AliDNS DoH、国外 Cloudflare/Google DoH 走 10808。
+- 测试：`cargo test --locked` **151 passed**；Linux clippy 零警告、Windows 目标二进制 clippy 零警告；本地实例 API 实测 `apply_cn_cdn` 写入/热重载/复检通过。
+
 ## 0.4.3 - 2026-12-26
 
 - **网络体检新增「设备是否真的在用 Home」检查（`clients_using`）**：之前网络体检只检查 Home 自己的配置是否最优，没有检查客户端是否真的把 DNS 指到 Home；如果设备和路由器 DNS 仍指向路由器/别处，上游和缓存调得再好也不会让用户变快。现在：
