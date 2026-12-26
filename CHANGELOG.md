@@ -1,5 +1,12 @@
 # NSGoGoGo Home 更新日志
 
+## 0.4.0 - 2026-12-26
+
+- **移除 0.3.9 的 `[fastest_ip].probe = "https"`（HTTPS 首字节选路）**：恢复 `fastest_ip` 为仅 TCP 建连探测（默认仍关闭）；0.3.9 遗留的 `probe = "https"` 配置项被忽略而不报错。删除 `FastestIpProbe`、`probe_fastest_candidate_https` 及相关模板/单测/日志字段。
+  - **移除依据（真实用户链路 A/B，而非只看服务器数据）**：客户端 `/etc/resolv.conf` 临时指向监听 `127.0.0.1:53` 的 Home，用 `scripts/experience-browser.mjs` 启动真实无头 Chromium 通过 Home 解析并访问站点；每个变体前清空 Home 缓存、独立 Chrome profile、禁用 HTTP 缓存；off/tcp/https 各 2 轮。两轮中位：Cloudflare DNS 2.0→（https）59.5 ms、TTFB 25.9→80.1 ms、load 1641.9→5044.1 ms；百度 DNS 5.3→164.4 ms、TTFB 154.7→320.0 ms；淘宝 DNS 6.0→23.4 ms、TTFB 21.9→39.3 ms、load 12589→21480.7 ms。`tcp` 模式 DNS 3.5–10.9 ms、TTFB 无稳定改善、load 波动大，继续默认关闭。浏览器运行期间 Home 计数 0→68（cache_hits=12/cache_misses=56），确认走 Home 解析。原始数据 `docs/benchmarks/browser-through-home-0.3.9.json`，详细表见 `docs/experience-check.md`。
+  - 其余 0.3.8 功能（默认关闭的 AAAA 过滤、整页资源近似、浏览器整页测速脚本）保留不变。
+- **验证**：`cargo test --locked` **134 passed**（移除 probe 单测），Linux clippy 零警告；Linux/Windows/OpenWrt 全量重建并校验；下一轮继续以“真实浏览器通过 Home”的 A/B 作为默认值/功能去留依据，避免堆砌只会增加延迟的“优化”。
+
 ## 0.3.9 - 2026-12-26
 
 - **`[fastest_ip].probe = "tcp" | "https"`（默认 `tcp`，`fastest_ip.enabled` 仍默认关闭）**：

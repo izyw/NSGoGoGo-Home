@@ -96,8 +96,6 @@ filter_aaaa = false
 # 可选最快 IP 测速选路（默认关闭；openwrt 上开启会增加路由器的 TCP 探测连接）
 # 固定为 reorder：最快 IP 置前，其余候选按原顺序保留（仅启用时生效）
 enabled = false
-# 探测方式：tcp（默认）/ https（测 HTTPS 首字节 TTFB，timeout_ms 至少按 1000ms 执行）
-probe = "tcp"
 ports = [443, 80]
 timeout_ms = 300
 max_candidates = 8

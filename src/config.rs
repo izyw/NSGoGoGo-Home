@@ -291,23 +291,11 @@ pub struct Config {
 }
 
 /// 最快 IP 测路：对上游返回的多个 A/AAAA 候选并发 TCP 连接测速，选最先连通的 IP。
-/// 最快 IP 选路的探测方式：tcp=只测 TCP 建连（默认，轻量）；https=测 HTTPS 首字节 TTFB（更贴近真实网页，但较慢且会产生 HTTPS 请求）。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum FastestIpProbe {
-    #[default]
-    Tcp,
-    Https,
-}
-
 #[derive(Debug, Clone, Deserialize)]
 pub struct FastestIpConfig {
     /// 是否启用（默认关闭；开启后仅对含 2 个以上同类型 A/AAAA 记录的应答生效）。
     #[serde(default)]
     pub enabled: bool,
-    /// 探测方式：tcp（默认）/ https（测首字节 TTFB，timeout_ms 至少按 1000ms 执行）。
-    #[serde(default)]
-    pub probe: FastestIpProbe,
     /// 探测 TCP 端口列表（默认 [443, 80]）；所有 IP×端口并发连接，最先成功者胜出。
     #[serde(default = "default_fastest_ip_ports")]
     pub ports: Vec<u16>,
@@ -323,7 +311,6 @@ impl Default for FastestIpConfig {
     fn default() -> Self {
         Self {
             enabled: false,
-            probe: FastestIpProbe::Tcp,
             ports: default_fastest_ip_ports(),
             timeout_ms: default_fastest_ip_timeout_ms(),
             max_candidates: default_fastest_ip_max_candidates(),
@@ -2470,17 +2457,6 @@ mod windows_config_tests {
         let enabled = text.replace("filter_aaaa = false", "filter_aaaa = true");
         let reparsed = Config::parse_str(&enabled, Path::new("."), false).unwrap();
         assert!(reparsed.performance.filter_aaaa);
-    }
-
-    #[test]
-    fn fastest_ip_probe_defaults_tcp_and_parses_https() {
-        assert_eq!(FastestIpConfig::default().probe, FastestIpProbe::Tcp);
-        let text = std::fs::read_to_string(Path::new("config/home.toml.example")).unwrap();
-        let cfg = Config::parse_str(&text, Path::new("."), false).unwrap();
-        assert_eq!(cfg.fastest_ip.probe, FastestIpProbe::Tcp);
-        let enabled = text.replace("probe = \"tcp\"", "probe = \"https\"");
-        let reparsed = Config::parse_str(&enabled, Path::new("."), false).unwrap();
-        assert_eq!(reparsed.fastest_ip.probe, FastestIpProbe::Https);
     }
 
     #[test]

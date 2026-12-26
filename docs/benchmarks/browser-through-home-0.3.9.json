@@ -1,0 +1,245 @@
+{
+  "version_tested": "0.3.9",
+  "description": "真实 Chromium 通过 NSGoGoGo Home（127.0.0.1:53，/etc/resolv.conf 临时指向 Home）访问站点；每个变体前清 Home DNS 缓存；Chrome 新 profile、禁用 HTTP 缓存。",
+  "environment": {
+    "host": "container arm64",
+    "browser": "Chromium 156.0.8078.159 headless",
+    "network": "container 直连（非家庭宽带）",
+    "panel_port": 18210,
+    "dns_port": 53
+  },
+  "method": "scripts/experience-browser.mjs --json https://www.cloudflare.com/ https://www.baidu.com/ https://www.taobao.com/；3 个变体 ×2 轮，变体顺序按每轮 off/tcp/https；每个变体前等待 4.3s 热重载并 POST /api/cache/clear；测试后恢复 resolv.conf 与配置。",
+  "variants": {
+    "off": "[fastest_ip] enabled=false",
+    "tcp": "[fastest_ip] enabled=true probe=\"tcp\" timeout_ms=300 max_candidates=4",
+    "https": "[fastest_ip] enabled=true probe=\"https\" timeout_ms=2000 max_candidates=4"
+  },
+  "observations": [
+    "fastest_ip=https：浏览器 DNS 耗时从 2–6ms 涨到 20–175ms；Cloudflare TTFB 从 ~26ms 涨到 ~80ms，百度 TTFB 从 ~155ms 涨到 ~320ms；Cloudflare load 1.6s→5.0s，淘宝 load 5–20s→15–27s。",
+    "fastest_ip=tcp：DNS 3.5–10.9ms，相比 off 的 1.7–6.2ms 略有增加；TTFB/load 没有稳定改善（且 tcp-1 的 taobao 出现一次 Page.loadEventFired 超时未计入）。",
+    "所有浏览器查询都经过 Home：测试前 queries 计数 0；Cloudflare+百度一次运行后 totals.queries=68（cache_hits=12, cache_misses=56），说明链路走 Home DNS。",
+    "结论：fastest_ip=https 对整页体验明显有害，不应默认或推荐；应在下一版移除/不鼓励。off 最优；tcp 保持可选但无稳定收益。"
+  ],
+  "runs": {
+    "https-1": [
+      {
+        "url": "https://www.cloudflare.com/",
+        "dns_ms": 56.3,
+        "tcp_ms": 10.3,
+        "tls_ms": 10,
+        "ttfb_ms": 77.7,
+        "dcl_ms": 2263.5,
+        "load_ms": 5063.9,
+        "wall_ms": 5892,
+        "resources": 183,
+        "transfer_bytes": 2167364
+      },
+      {
+        "url": "https://www.baidu.com/",
+        "dns_ms": 174.6,
+        "tcp_ms": 64,
+        "tls_ms": 60.7,
+        "ttfb_ms": 322.2,
+        "dcl_ms": 3335.3,
+        "load_ms": 3941.7,
+        "wall_ms": 4752,
+        "resources": 51,
+        "transfer_bytes": 911706
+      },
+      {
+        "url": "https://www.taobao.com/",
+        "dns_ms": 26.2,
+        "tcp_ms": 6.9,
+        "tls_ms": 5.1,
+        "ttfb_ms": 42.9,
+        "dcl_ms": 1030.4,
+        "load_ms": 15766.2,
+        "wall_ms": 16588,
+        "resources": 250,
+        "transfer_bytes": 3610236
+      }
+    ],
+    "https-2": [
+      {
+        "url": "https://www.cloudflare.com/",
+        "dns_ms": 62.7,
+        "tcp_ms": 9.7,
+        "tls_ms": 9.5,
+        "ttfb_ms": 82.4,
+        "dcl_ms": 2265.5,
+        "load_ms": 5024.3,
+        "wall_ms": 5839,
+        "resources": 184,
+        "transfer_bytes": 2167886
+      },
+      {
+        "url": "https://www.baidu.com/",
+        "dns_ms": 154.2,
+        "tcp_ms": 70.1,
+        "tls_ms": 66.5,
+        "ttfb_ms": 317.9,
+        "dcl_ms": 3539.4,
+        "load_ms": 4974.9,
+        "wall_ms": 5791,
+        "resources": 51,
+        "transfer_bytes": 911706
+      },
+      {
+        "url": "https://www.taobao.com/",
+        "dns_ms": 20.7,
+        "tcp_ms": 7.7,
+        "tls_ms": 5.8,
+        "ttfb_ms": 35.8,
+        "dcl_ms": 982.7,
+        "load_ms": 27195.1,
+        "wall_ms": 28005,
+        "resources": 250,
+        "transfer_bytes": 3617306
+      }
+    ],
+    "off-1": [
+      {
+        "url": "https://www.cloudflare.com/",
+        "dns_ms": 2.3,
+        "tcp_ms": 11.5,
+        "tls_ms": 11.3,
+        "ttfb_ms": 25.5,
+        "dcl_ms": 1234.1,
+        "load_ms": 1638.2,
+        "wall_ms": 2471,
+        "resources": 143,
+        "transfer_bytes": 1621355
+      },
+      {
+        "url": "https://www.baidu.com/",
+        "dns_ms": 5.7,
+        "tcp_ms": 63.4,
+        "tls_ms": 60.2,
+        "ttfb_ms": 155.9,
+        "dcl_ms": 3302,
+        "load_ms": 4016.5,
+        "wall_ms": 4827,
+        "resources": 47,
+        "transfer_bytes": 911706
+      },
+      {
+        "url": "https://www.taobao.com/",
+        "dns_ms": 5.8,
+        "tcp_ms": 7.9,
+        "tls_ms": 6,
+        "ttfb_ms": 21,
+        "dcl_ms": 990.6,
+        "load_ms": 5011.4,
+        "wall_ms": 5822,
+        "resources": 250,
+        "transfer_bytes": 3664693
+      }
+    ],
+    "off-2": [
+      {
+        "url": "https://www.cloudflare.com/",
+        "dns_ms": 1.7,
+        "tcp_ms": 11.8,
+        "tls_ms": 11.6,
+        "ttfb_ms": 26.3,
+        "dcl_ms": 1178.6,
+        "load_ms": 1645.6,
+        "wall_ms": 2472,
+        "resources": 142,
+        "transfer_bytes": 1616282
+      },
+      {
+        "url": "https://www.baidu.com/",
+        "dns_ms": 5,
+        "tcp_ms": 63.2,
+        "tls_ms": 60.1,
+        "ttfb_ms": 153.5,
+        "dcl_ms": 3395.3,
+        "load_ms": 5668.4,
+        "wall_ms": 6478,
+        "resources": 52,
+        "transfer_bytes": 911706
+      },
+      {
+        "url": "https://www.taobao.com/",
+        "dns_ms": 6.2,
+        "tcp_ms": 7.8,
+        "tls_ms": 5.6,
+        "ttfb_ms": 22.7,
+        "dcl_ms": 1058.2,
+        "load_ms": 20166.7,
+        "wall_ms": 20978,
+        "resources": 250,
+        "transfer_bytes": 3643878
+      }
+    ],
+    "tcp-1": [
+      {
+        "url": "https://www.cloudflare.com/",
+        "dns_ms": 3.5,
+        "tcp_ms": 12.4,
+        "tls_ms": 12.1,
+        "ttfb_ms": 28.8,
+        "dcl_ms": 1219.5,
+        "load_ms": 1656.7,
+        "wall_ms": 2509,
+        "resources": 143,
+        "transfer_bytes": 1621037
+      },
+      {
+        "url": "https://www.baidu.com/",
+        "dns_ms": 9.8,
+        "tcp_ms": 68.2,
+        "tls_ms": 65.1,
+        "ttfb_ms": 164.1,
+        "dcl_ms": 2087.7,
+        "load_ms": 2768.2,
+        "wall_ms": 3577,
+        "resources": 44,
+        "transfer_bytes": 911706
+      },
+      {
+        "url": "https://www.taobao.com/",
+        "error": "等待事件超时: Page.loadEventFired"
+      }
+    ],
+    "tcp-2": [
+      {
+        "url": "https://www.cloudflare.com/",
+        "dns_ms": 10.9,
+        "tcp_ms": 17.4,
+        "tls_ms": 16.6,
+        "ttfb_ms": 41.7,
+        "dcl_ms": 1067.2,
+        "load_ms": 1590.1,
+        "wall_ms": 2464,
+        "resources": 143,
+        "transfer_bytes": 1620920
+      },
+      {
+        "url": "https://www.baidu.com/",
+        "dns_ms": 6.9,
+        "tcp_ms": 65.5,
+        "tls_ms": 61.5,
+        "ttfb_ms": 155.7,
+        "dcl_ms": 2070.4,
+        "load_ms": 2801.2,
+        "wall_ms": 3613,
+        "resources": 51,
+        "transfer_bytes": 911706
+      },
+      {
+        "url": "https://www.taobao.com/",
+        "dns_ms": 7.6,
+        "tcp_ms": 7.3,
+        "tls_ms": 5.3,
+        "ttfb_ms": 21.2,
+        "dcl_ms": 924.4,
+        "load_ms": 5868.2,
+        "wall_ms": 6680,
+        "resources": 250,
+        "transfer_bytes": 3625655
+      }
+    ]
+  }
+}

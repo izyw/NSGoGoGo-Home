@@ -1,4 +1,4 @@
-# 打开网页体验体检（0.3.7，0.3.8/0.3.9 增强）
+# 打开网页体验体检（0.3.7–0.4.0）
 
 服务端 QPS、缓存命中耗时只能说明「NSGoGoGo Home 自己接得住请求」，不能说明用户打开网页、建立连接快不快。0.3.7 新增「设置 → 打开网页体验体检」，把测量对象前移到用户真正经历的路径：
 
@@ -97,33 +97,23 @@ node scripts/experience-browser.mjs --chrome=/path/to/chrome --json https://exam
 | baidu.com | 0 ms（浏览器/系统缓存） | 66.3 ms | 62.6 ms | 159.3 ms | 2791.4 ms | 4227.4 ms | 51 | 890.3 KB |
 | cloudflare.com | 0.2 ms | 8.8 ms | 8.6 ms | 19.5 ms | 979.3 ms | 1129.5 ms | 141 | 1577.7 KB |
 
-## 可选：按 HTTPS 首字节重排 IP（0.3.9，`fastest_ip.probe = "https"`）
+## 真实浏览器 A/B：为何 0.4.0 移除了 `fastest_ip.probe = "https"`
 
-`[fastest_ip]` 原本默认关闭，开启后只测 TCP 建连（`probe = "tcp"`，默认行为不变）。0.3.9 增加 `probe = "https"`：
+0.3.9 曾加入可选的 `[fastest_ip].probe = "https"`（并发请求候选 IP 的 HTTPS 首字节后重排）。0.4.0 已**移除该探测方式**，`fastest_ip` 恢复为仅 TCP 建连探测、默认关闭；0.3.9 的 `probe = "https"` 配置在新版本会被忽略（未知字段），不会报错。
 
-```toml
-[fastest_ip]
-enabled = true       # 默认 false，必须显式开启
-probe = "https"      # 默认 tcp；https 测 TLS 握手 + 响应头 TTFB
-timeout_ms = 2000    # 默认 300；https 模式至少按 1000ms 预算执行（最大 2000）
-max_candidates = 4
-```
+移除依据：把客户端系统 DNS 临时指向运行 Home 的本机（Home 监听 `127.0.0.1:53`，`/etc/resolv.conf` → `127.0.0.1`），用 `scripts/experience-browser.mjs` 启动真实无头 Chromium 通过 Home 解析并打开页面；每个变体前清空 Home 缓存、每次使用新 Chrome profile 并禁用 HTTP 缓存；3 个变体 ×2 轮（off / tcp / https）。原始数据：`docs/benchmarks/browser-through-home-0.3.9.json`。
 
-工作方式：仅对冷查询/后台刷新拿到的、含 ≥2 个公网 A/AAAA 候选的应答生效（缓存命中不探测）；并发对每个候选 IP:443 发起 HTTPS GET（`no_proxy`、不跟随重定向、SNI 为原域名），以拿到响应头的时间作为 TTFB，最快者移到同类型首地址，其余候选全部保留；预算内没有候选返回则原样返回。会产生真实 HTTPS 请求、最坏增加一个预算的冷查询延迟，且不适用于本机无法直连 HTTPS 的站点（这类网络请保留 `tcp` 或关闭）。`MAX_CANDIDATES` 2–16；日志 debug 输出 `fastest-ip selected ... probe=Https`。
+| 站点 | 指标（两轮中位） | `fastest_ip` 关闭 | `probe="tcp"` | `probe="https"` |
+| --- | --- | ---: | ---: | ---: |
+| www.cloudflare.com | DNS / TTFB / load | 2.0 / 25.9 / 1641.9 ms | 7.2 / 35.2 / 1623.4 ms | **59.5 / 80.1 / 5044.1 ms** |
+| www.baidu.com | DNS / TTFB / load | 5.3 / 154.7 / 4842.4 ms | 8.4 / 159.9 / 2784.7 ms | **164.4 / 320.0 / 4458.3 ms** |
+| www.taobao.com | DNS / TTFB / load | 6.0 / 21.9 / 12589.0 ms | 7.6 / 21.2 / 5868.2 ms | **23.4 / 39.3 / 21480.7 ms** |
 
-0.3.9 本机实测（列表为单次冷查询，数据随网络波动）：测试实例开启 `probe="https"`、`timeout_ms=2000`、候选 4 个后冷查询：
+- `probe="https"` 让每个冷查询的子域名都额外等待 HTTPS 探测；浏览器一页会解析几十个子域，DNS 耗时从 2–6 ms 涨到几十至 164 ms，百度首字节从 155 ms 涨到 320 ms，Cloudflare 整页 load 从 1.6 s 涨到 5.0 s。**这是明确的用户侧退步，因此不应保留为“优化选项”。**
+- `tcp` 模式仅增加少量 TCP 探测（DNS 3.5–10.9 ms），TTFB 无稳定改善、load 波动大（淘宝一次加载事件超时未计入）；继续保持默认关闭、可用 TCP 旧行为。
+- 同一轮实验也验证了“真实浏览器确实经过 Home”：测试前计数 0，Cloudflare+百度一次运行后 Home `queries=68`（cache_hits=12 / cache_misses=56）。
 
-| 域名 | 冷查询耗时 | 最快候选被置前 | 日志 |
-| --- | ---: | --- | --- |
-| www.baidu.com | 164.3 ms | 98.98.225.192（2 候选） | `probe=Https` |
-| www.bilibili.com | 348.1 ms | 103.151.151.133（4 候选） | `probe=Https` |
-| www.cloudflare.com | 75.7 ms | 104.16.123.96（2 候选） | `probe=Https` |
-| www.taobao.com | 44.6 ms | 155.102.209.237（2 候选） | `probe=Https` |
-| www.jd.com | 20.4 ms | 14.0.46.18（2 候选） | `probe=Https` |
-
-这些耗时包含 HTTPS 探测成本，因此只适合愿意用冷查询延迟换首包质量、且确认客户端网络与 Home 主机路径一致的用户；默认仍关闭。未做自动启用或把体检结果写回查询路径的选择。
-
-## 0.3.7 同机实测记录（2026-12-26，测试实例）
+## 0.3.7 同机实测记录（2026-12-26，测试实例）## 0.3.7 同机实测记录（2026-12-26，测试实例）
 
 环境：当前开发容器（4 vCPU ARM64），测试实例 `exp-037`，上游为 AliDNS / DNSPod DoH（国内）+ Cloudflare / Google DoH（国外），ECS 开（回环来源默认不发 ECS）。
 

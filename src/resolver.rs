@@ -15,7 +15,7 @@ use tokio::task::JoinSet;
 
 use crate::acl::{AccessControl, RateDecision};
 use crate::cache::{CacheKey, DnsCache};
-use crate::config::{FastestIpConfig, FastestIpProbe, PerformanceConfig, StalePolicy};
+use crate::config::{FastestIpConfig, PerformanceConfig, StalePolicy};
 use crate::diagnostics::{
     DiagnoseAnswer, DiagnoseAttempt, DiagnoseReport, MAX_DIAGNOSE_ANSWERS, MAX_DIAGNOSE_UPSTREAMS,
 };
@@ -1450,29 +1450,13 @@ impl Resolver {
         if candidates.len() < 2 {
             return;
         }
-        let chosen = match cfg.probe {
-            FastestIpProbe::Tcp => probe_fastest_candidate(&candidates, &cfg).await,
-            FastestIpProbe::Https => {
-                let domain = response
-                    .queries
-                    .first()
-                    .map(|q| q.name().to_ascii().trim_end_matches('.').to_ascii_lowercase())
-                    .unwrap_or_default();
-                if domain.is_empty() {
-                    None
-                } else {
-                    probe_fastest_candidate_https(&domain, &candidates, &cfg).await
-                }
-            }
-        };
-        let Some(chosen) = chosen else {
+        let Some(chosen) = probe_fastest_candidate(&candidates, &cfg).await else {
             return;
         };
         if apply_fastest_to_answers(&mut response.answers, qtype, chosen) {
             tracing::debug!(
                 selected = %chosen,
                 candidates = candidates.len(),
-                probe = ?cfg.probe,
                 "fastest-ip selected (reorder)"
             );
         }
@@ -1588,65 +1572,6 @@ async fn probe_fastest_candidate(candidates: &[IpAddr], cfg: &FastestIpConfig) -
     }
     probes.abort_all();
     chosen
-}
-
-/// HTTPS 首字节 TTFB 探测（`fastest_ip.probe = "https"`）：并发对候选公共 IP 建立 HTTPS 请求，
-/// 取最早拿到响应头者；总预算至少 1000ms（TLS 握手远慢于 TCP SYN）。任何 HTTP 状态都算可达。
-async fn probe_fastest_candidate_https(
-    domain: &str,
-    candidates: &[IpAddr],
-    cfg: &FastestIpConfig,
-) -> Option<IpAddr> {
-    let budget_ms = cfg.timeout_ms.max(1000);
-    let budget = Duration::from_millis(budget_ms);
-    let mut probes = tokio::task::JoinSet::new();
-    for ip in candidates.iter().copied() {
-        let domain_owned = domain.to_string();
-        probes.spawn(async move {
-            let addr = std::net::SocketAddr::new(ip, 443);
-            let client = reqwest::Client::builder()
-                .https_only(true)
-                .no_proxy()
-                .redirect(reqwest::redirect::Policy::none())
-                .timeout(budget)
-                .connect_timeout(budget)
-                .resolve(&domain_owned, addr)
-                .user_agent("NSGoGoGo-Home-FastestIP/1.0")
-                .build()
-                .ok()?;
-            let started = std::time::Instant::now();
-            let response = client
-                .get(format!("https://{domain_owned}/"))
-                .header(
-                    reqwest::header::ACCEPT,
-                    "text/html,application/xhtml+xml,*/*;q=0.8",
-                )
-                .send()
-                .await
-                .ok()?;
-            drop(response);
-            Some((ip, started.elapsed()))
-        });
-    }
-    let deadline = tokio::time::Instant::now() + budget;
-    let mut best: Option<(Duration, IpAddr)> = None;
-    loop {
-        let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
-        if remaining.is_zero() {
-            break;
-        }
-        match tokio::time::timeout(remaining, probes.join_next()).await {
-            Ok(Some(Ok(Some((ip, elapsed))))) => {
-                if best.as_ref().is_none_or(|(current, _)| elapsed < *current) {
-                    best = Some((elapsed, ip));
-                }
-            }
-            Ok(Some(_)) => continue,
-            Ok(None) | Err(_) => break,
-        }
-    }
-    probes.abort_all();
-    best.map(|(_, ip)| ip)
 }
 
 /// 将测速选出的最快 IP 移到同类型首条 A/AAAA 记录位置，其余候选按原顺序保留。
