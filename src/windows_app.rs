@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 use std::sync::{Mutex, OnceLock};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
@@ -44,7 +44,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     FindWindowW, GetClientRect, GetCursorPos, GetMessageW, GetSystemMetrics, GetWindowTextLengthW,
     GetWindowTextW, HICON, ICON_BIG, ICON_SMALL, IDC_ARROW, IDI_APPLICATION, IMAGE_ICON, IsIconic,
     IsWindowVisible, KillTimer, LR_DEFAULTCOLOR, LoadCursorW, LoadIconW, LoadImageW, MB_ICONERROR,
-    MB_ICONQUESTION, MB_OK, MB_YESNO, MF_SEPARATOR, MF_STRING, MSG, MessageBoxW, PostMessageW,
+    MB_ICONINFORMATION, MB_ICONQUESTION, MB_OK, MB_YESNO, MF_SEPARATOR, MF_STRING, MSG, MessageBoxW, PostMessageW,
     PostQuitMessage, RegisterClassExW, RegisterWindowMessageW, SIZE_MINIMIZED, SM_CXICON,
     SM_CXSCREEN, SM_CXSMICON, SM_CYICON, SM_CYSCREEN, SM_CYSMICON, SW_HIDE, SW_RESTORE, SW_SHOW,
     SW_SHOWNORMAL, SendMessageW, SetForegroundWindow, SetProcessDPIAware, SetTimer, SetWindowTextW,
@@ -159,7 +159,11 @@ fn launcher_log(message: &str) {
             .append(true)
             .open(dir.join("launcher.log"))
     {
-        let _ = writeln!(file, "{message}");
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_millis())
+            .unwrap_or(0);
+        let _ = writeln!(file, "[{stamp}] {message}");
     }
 }
 
@@ -383,22 +387,31 @@ fn run_launcher(cli: Cli) -> i32 {
     unsafe {
         SetProcessDPIAware();
     }
-    // 单实例：重复启动时优先唤起已有窗口；找不到窗口才提示。
+    // 单实例：重复启动时优先唤起已有窗口；开机自启的备用脚本/重复触发若带 --hidden，则静默退出。
     if let Some(handle) = ensure_single_instance()
         && handle == 0
     {
-        let class_name = wide("NSGoGoGoHomeLauncher");
-        let existing = unsafe { FindWindowW(class_name.as_ptr(), std::ptr::null()) };
-        if !existing.is_null() {
-            show_main_window(existing as isize);
-            return 0;
+        if !hidden_arg {
+            let class_name = wide("NSGoGoGoHomeLauncher");
+            let mut existing = std::ptr::null_mut();
+            for _ in 0..20 {
+                existing = unsafe { FindWindowW(class_name.as_ptr(), std::ptr::null()) };
+                if !existing.is_null() {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            if !existing.is_null() {
+                show_main_window(existing as isize);
+                return 0;
+            }
+            msg_box(
+                0,
+                "NSGoGoGo Home 已经在启动中，请稍候查看桌面窗口或右下角系统托盘图标。",
+                "NSGoGoGo Home",
+                MB_OK | MB_ICONINFORMATION,
+            );
         }
-        msg_box(
-            0,
-            "NSGoGoGo Home 已经在运行。\n请查看桌面上的主窗口或右下角系统托盘图标。",
-            "NSGoGoGo Home",
-            MB_OK | MB_ICONERROR,
-        );
         return 0;
     }
     let config_path = cli
@@ -417,6 +430,10 @@ fn run_launcher(cli: Cli) -> i32 {
             return 1;
         }
     };
+    // 已开启自启时自动修复过期的注册表命令行/备用启动脚本（程序路径变化、隐藏偏好变化等）。
+    if let Some(message) = autostart::ensure_healthy(&config_path) {
+        launcher_log(&message);
+    }
     let prefs = load_launcher_prefs(&config_path);
     let force_show = std::env::var_os("NSGG_FORCE_SHOW").is_some();
     let hinstance = unsafe { GetModuleHandleW(std::ptr::null()) };
@@ -564,9 +581,9 @@ fn run_launcher(cli: Cli) -> i32 {
     }
     let should_hide = (prefs.hide_on_startup || hidden_arg) && !force_show;
     if should_hide {
-        // 登录自启可能在任务栏就绪前运行：先隐藏，后台每 1.5 秒重试注册托盘图标；
+        // 登录自启可能在任务栏就绪前运行：先隐藏，后台每 1.5 秒验证/重试托盘图标（最多约 60 秒）；
         // 全部重试仍失败时再显示主窗口，避免用户在无托盘且无窗口的情况下找不到程序。
-        TRAY_RETRY_LEFT.store(8, Ordering::Relaxed);
+        TRAY_RETRY_LEFT.store(40, Ordering::Relaxed);
         unsafe {
             SetTimer(hwnd, TRAY_RETRY_TIMER, 1500, None);
         }
@@ -1483,6 +1500,64 @@ fn try_launch_update_helper(launcher: &mut Launcher) -> bool {
     }
 }
 
+/// 子进程退出（如网页修改网页端口后重启）时，从 config.toml 重新同步启动器显示的端口到小窗口，
+/// 端口被占用时自动顺延并写回配置，保证网页与小窗口两处互通。
+fn sync_port_from_config_locked(launcher: &mut Launcher) {
+    let Ok(text) = fs::read_to_string(&launcher.config_path) else {
+        launcher_log("sync port: read config failed");
+        return;
+    };
+    let base = launcher
+        .config_path
+        .parent()
+        .unwrap_or_else(|| Path::new("."));
+    let cfg = match Config::parse_str(&text, base, false) {
+        Ok(cfg) => cfg,
+        Err(err) => {
+            launcher_log(&format!("sync port: config invalid: {err:#}"));
+            return;
+        }
+    };
+    let desired = if cfg.home.panel_port == 0 {
+        3000
+    } else {
+        cfg.home.panel_port
+    };
+    let actual = match pick_panel_port(desired, cfg.home.dns_port) {
+        Ok(port) => port,
+        Err(err) => {
+            launcher_log(&format!("sync port: pick failed: {err}"));
+            return;
+        }
+    };
+    if actual != desired {
+        launcher_log(&format!(
+            "sync port: desired {desired} occupied, auto shifted to {actual}"
+        ));
+        let updated =
+            config::update_home_panel_toml(&text, &cfg.home.panel_listen, actual);
+        let base = launcher
+            .config_path
+            .parent()
+            .unwrap_or_else(|| Path::new("."));
+        if Config::parse_str(&updated, base, false).is_ok()
+            && let Err(err) =
+                crate::secure::write_atomic(&launcher.config_path, updated.as_bytes(), 0o600)
+        {
+            launcher_log(&format!("sync port: save failed: {err}"));
+        }
+    }
+    if launcher.port != actual {
+        launcher_log(&format!(
+            "sync port: launcher port {} -> {} from config",
+            launcher.port, actual
+        ));
+        launcher.port = actual;
+        update_url_locked(launcher);
+    }
+    launcher.handles.probe_failures = 0;
+}
+
 fn timer_tick() {
     let mut guard = match LAUNCHER.try_lock() {
         Ok(g) => g,
@@ -1528,6 +1603,8 @@ fn timer_tick() {
         return;
     }
     if restart {
+        // 网页或启动窗口可能在配置中改了网页面板端口：重启子进程前重新读取并同步到启动窗口。
+        sync_port_from_config_locked(launcher);
         launcher.handles.probe_failures = 0;
         set_status_locked(launcher, "正在重启服务…", 0);
         if let Err(err) = start_child_locked(launcher) {
@@ -2011,22 +2088,20 @@ unsafe extern "system" fn wnd_proc(
                 timer_tick();
             } else if wparam == TRAY_RETRY_TIMER {
                 let left = TRAY_RETRY_LEFT.load(Ordering::Relaxed);
-                if left == 0 {
+                let ok = add_tray_icon(hwnd as isize);
+                if ok {
                     unsafe { KillTimer(hwnd, TRAY_RETRY_TIMER); }
+                    launcher_log("tray icon ready/verified after startup check");
                 } else {
-                    let remaining = left - 1;
+                    let remaining = left.saturating_sub(1);
                     TRAY_RETRY_LEFT.store(remaining, Ordering::Relaxed);
-                    let ok = add_tray_icon(hwnd as isize);
-                    if ok && remaining == 0 {
-                        unsafe { KillTimer(hwnd, TRAY_RETRY_TIMER); }
-                        launcher_log("tray icon ready after startup retry");
-                    } else if !ok && remaining == 0 {
+                    if remaining == 0 {
                         unsafe {
                             KillTimer(hwnd, TRAY_RETRY_TIMER);
                             ShowWindow(hwnd, SW_SHOW);
                             InvalidateRect(hwnd, std::ptr::null(), 0);
                         }
-                        launcher_log("tray icon still unavailable; showing main window");
+                        launcher_log("tray icon unavailable after retries; showing main window");
                     }
                 }
             }

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
+<meta name="nsgg-version" content="__NSGG_VERSION__">
 <title>NSGoGoGo Home</title>
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <style>
@@ -440,6 +441,7 @@ html[data-theme="dark"] .btn-primary{background:linear-gradient(135deg,#3b82f6,#
 details.card>summary{outline:none}
 .restart-hint code{word-break:break-all}
 .trace-box summary{cursor:pointer}
+.cfg-launch-diag{white-space:pre-wrap;word-break:break-all;font-size:11.5px;line-height:1.55;margin-top:8px;max-height:190px;overflow:auto;background:var(--surface-2);padding:8px;border-radius:8px;border:1px solid var(--border)}
 </style>
 </head>
 <body>
@@ -585,7 +587,10 @@ details.card>summary{outline:none}
       <div class="banner warn" id="pwBanner" hidden>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 16H3z"/><path d="M12 9v5M12 17h.01"/></svg>
         <span data-i18n="pw_banner">您仍在使用默认密码 admin，请立即修改以保护管理面板。</span>
-        <button type="button" class="btn btn-sm btn-primary" data-jump="config" data-scroll="pwCard" data-i18n="pw_banner_btn">去修改密码</button>
+        <div style="display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap">
+          <button type="button" class="btn btn-sm btn-primary" data-jump="config" data-scroll="pwCard" data-i18n="pw_banner_btn">去修改密码</button>
+          <button type="button" class="btn btn-sm btn-ghost" id="pwDismissBtn" data-i18n="pw_banner_dismiss">不再提示</button>
+        </div>
       </div>
       <!-- Dashboard -->
       <section class="page" id="page-dashboard">
@@ -729,19 +734,6 @@ details.card>summary{outline:none}
             <p style="margin:4px 0" data-i18n="up_guide_common_d">测试失败怎么办：先确认代理软件正在运行、节点可用；端口改过就选「自定义代理地址」填实际端口；代理软件和本软件必须在同一台机器上才用 127.0.0.1，装在其他设备上请填那台设备的局域网 IP 并开启「允许局域网连接」。</p>
           </div>
         </details>
-        <div class="card" id="updRulesCard">
-          <div class="card-head">
-            <div><h3 data-i18n="upd_rules_title">国内网站直连规则</h3><span class="sub" data-i18n="upd_rules_sub">命中这些后缀的域名走「国内上游」，其余走「国外上游」</span></div>
-            <span class="badge gray" id="updRulesBadge">—</span>
-          </div>
-          <div class="rules-line" id="updRulesLine" style="font-size:16px;font-weight:700;margin-bottom:8px"></div>
-          <div class="help" data-i18n="upd_rules_help">规则决定哪些网站使用国内上游解析。点「手动更新规则」从官方仓库下载最新规则，校验通过后立即生效；下载的规则保存在数据目录。</div>
-          <div class="upd-buttons" style="margin-top:14px;align-items:center">
-            <button type="button" class="btn btn-primary" id="updateRulesBtn" data-i18n="upd_rules_btn">手动更新规则</button>
-            <span class="muted small" id="updRulesStatus"></span>
-          </div>
-          <div class="help mono" id="updRulesSource" style="margin-top:8px"></div>
-        </div>
         <div class="card" id="upQuickCard">
           <div class="card-head">
             <div><h3 data-i18n="up_quick_title">一键添加推荐上游</h3><span class="sub" data-i18n="up_quick_sub">点一下加入对应分组，不用填写参数；已存在则不会重复添加</span></div>
@@ -853,6 +845,19 @@ details.card>summary{outline:none}
             <div class="guide-step"><div class="num">3</div><b data-i18n="upd_how3_t">替换与重启</b><span data-i18n="upd_how3_d">备份旧版本并自动替换，重启服务后生效。</span></div>
           </div>
         </details>
+        <div class="card" id="updRulesCard">
+          <div class="card-head">
+            <div><h3 data-i18n="upd_rules_title">国内网站直连规则</h3><span class="sub" data-i18n="upd_rules_sub">命中这些后缀的域名走「国内上游」，其余走「国外上游」</span></div>
+            <span class="badge gray" id="updRulesBadge">—</span>
+          </div>
+          <div class="rules-line" id="updRulesLine" style="font-size:16px;font-weight:700;margin-bottom:8px"></div>
+          <div class="help" data-i18n="upd_rules_help">规则决定哪些网站使用国内上游解析。点「手动更新规则」从官方仓库下载最新规则，校验通过后立即生效；下载的规则保存在数据目录。</div>
+          <div class="upd-buttons" style="margin-top:14px;align-items:center">
+            <button type="button" class="btn btn-primary" id="updateRulesBtn" data-i18n="upd_rules_btn">手动更新规则</button>
+            <span class="muted small" id="updRulesStatus"></span>
+          </div>
+          <div class="help mono" id="updRulesSource" style="margin-top:8px"></div>
+        </div>
       </section>
 
       <!-- Config & diagnostics（全平台共用：Windows / Linux / OpenWrt） -->
@@ -893,6 +898,20 @@ details.card>summary{outline:none}
                 <span class="slider"></span>
               </label>
             </div>
+            <div class="form-row" style="margin-top:12px">
+              <label for="cfgPanelPort" data-i18n="cfg_panel_port_label">网页端口</label>
+              <div class="cfg-toolbar" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">
+                <input class="input" id="cfgPanelPort" type="number" min="1" max="65535" step="1" inputmode="numeric" style="max-width:130px">
+                <button type="button" class="btn btn-primary btn-sm" id="cfgPanelPortSave" data-i18n="cfg_panel_port_save">保存端口</button>
+                <span class="sub" id="cfgPanelPortMsg" style="align-self:center"></span>
+              </div>
+              <div class="help" data-i18n="cfg_panel_port_help">保存后与桌面启动小窗口双向同步：Windows 自动切换并跳转，Linux/OpenWrt 重启服务后生效。</div>
+            </div>
+            <details class="advanced-details" id="cfgWinDiag" hidden>
+              <summary data-i18n="cfg_launch_diag_title">开机自启自检（Windows）</summary>
+              <div class="help" data-i18n="cfg_launch_diag_help">显示注册表启动命令、备用启动脚本和最近启动器日志；程序升级或路径变化后打开本页会自动修复。</div>
+              <div class="cfg-launch-diag mono" id="cfgLaunchDiag"></div>
+            </details>
             <div class="hint-box" style="margin-top:14px">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:none;margin-top:1px"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
               <span id="cfgPortNote"></span>
@@ -1052,6 +1071,7 @@ details.card>summary{outline:none}
 
 <script>
 "use strict";
+const PAGE_VERSION = (document.querySelector('meta[name="nsgg-version"]') || {}).content || "";
 /* ============================================================
    NSGoGoGo Home 面板脚本：无外部依赖，中英文切换 + 账号会话 + 图表
    ============================================================ */
@@ -1086,9 +1106,9 @@ const I18N = {
     cfg_start_title:"启动与访问", cfg_start_sub_windows:"Windows 小型启动窗口管理网页端口与开机自启", cfg_start_sub_other:"由系统服务管理进程；本页统一配置与调试",
     cfg_platform:"运行平台", cfg_web_url:"网页管理地址", cfg_web_port:"网页端口", cfg_dns_listen:"DNS 监听", cfg_runtime:"运行方式",
     cfg_runtime_windows:"后台服务 + 桌面小型启动窗口", cfg_runtime_linux:"系统服务 / 手动运行", cfg_runtime_openwrt:"OpenWrt procd 服务（dnsmasq 转发）",
-    cfg_autostart:"开机自启", cfg_autostart_help:"登录 Windows 后自动启动 NSGoGoGo Home（当前用户启动项，无需管理员权限）。", cfg_autostart_managed:"由系统服务管理", cfg_autostart_on:"已开启", cfg_autostart_off:"未开启",
+    cfg_autostart:"开机自启", cfg_autostart_help:"登录 Windows 后自动启动 NSGoGoGo Home（注册表 Run 项 + 启动文件夹备用脚本，无需管理员权限）。", cfg_autostart_managed:"由系统服务管理", cfg_autostart_on:"已开启", cfg_autostart_off:"未开启",
     cfg_autostart_saved_on:"已开启开机自启", cfg_autostart_saved_off:"已关闭开机自启",
-    cfg_win_port_note:"Windows 版的网页端口与开机自启由桌面小型启动窗口设置：默认端口 3000，被占用时自动向后顺延；修改端口后服务会自动重启。", cfg_other_port_note:"网页监听地址/端口可在下方完整配置中修改，保存后需要重启服务生效；开机自启由系统服务管理器维护。",
+    cfg_win_port_note:"网页端口可在上方直接修改（与桌面启动小窗口双向同步）：默认 3000，被占用时自动顺延；Windows 保存后自动切换端口并跳转。", cfg_other_port_note:"网页端口可在上方修改，保存后重启服务生效；监听地址可在下方完整配置中修改；开机自启由系统服务管理器维护。",
     cfg_diag_title:"运行诊断", cfg_copy_diag:"复制诊断", cfg_diag_version:"服务版本", cfg_diag_platform:"运行平台", cfg_diag_arch:"架构", cfg_diag_uptime:"运行时长",
     cfg_diag_upstreams:"上游数量", cfg_diag_rules:"国内规则", cfg_diag_querylog:"查询日志", cfg_diag_update:"自动更新", cfg_diag_config:"配置文件", cfg_diag_logs:"日志来源",
     cfg_logs_title:"实时日志", cfg_logs_sub:"进程内存环形日志（所有平台共用，最近 300 行）", cfg_logs_meta:"最近 {n} 行 · {source}", cfg_logs_empty:"暂无日志输出。", cfg_copy_logs:"复制日志",
@@ -1102,7 +1122,10 @@ const I18N = {
     cfg_config_saved:"配置已保存并触发热重载", cfg_config_saved_restart:"配置已保存；部分设置需要重启服务后生效", cfg_config_restart_fields:"需要重启服务后生效的配置：{fields}", cfg_no_file_dirty:"",
     cfg_autostart_failed:"切换开机自启失败", cfg_copy_done:"已复制到剪贴板",
     err_panel_managed_by_window:"Windows 版的网页端口/监听地址由桌面小型启动窗口管理，请在启动窗口中修改。", err_config_invalid:"配置校验失败", err_config_too_large:"配置文件过大（上限 200 KiB）", err_config_empty:"配置文件内容不能为空", err_autostart_failed:"切换开机自启失败", err_config_read_failed:"读取配置文件失败", err_config_write_failed:"写入配置文件失败", err_unsupported:"当前平台不支持该操作",
-    pw_banner:"您仍在使用默认密码 admin，请立即修改以保护管理面板。", pw_banner_btn:"去修改密码",
+    pw_banner:"您仍在使用默认密码 admin，请立即修改以保护管理面板。", pw_banner_btn:"去修改密码", pw_banner_dismiss:"不再提示",
+    cfg_panel_port_label:"网页端口", cfg_panel_port_help:"保存后与桌面启动小窗口双向同步：Windows 自动切换并跳转，Linux/OpenWrt 重启服务后生效。", cfg_panel_port_save:"保存端口",
+    cfg_panel_port_invalid:"网页端口必须是 1–65535 之间的整数", cfg_panel_port_same:"与当前端口相同，无需修改", cfg_panel_port_restarting:"端口已改为 {port}，服务正在重启并切换…", cfg_panel_port_saved_restart:"端口已保存为 {port}，重启服务后生效", cfg_panel_port_saved:"端口已保存",
+    cfg_launch_diag_title:"开机自启自检（Windows）", cfg_launch_diag_help:"显示注册表启动命令、备用启动脚本和最近启动器日志；程序升级或路径变化后打开本页会自动修复。", cfg_launch_diag_cmd:"注册表启动命令", cfg_launch_diag_backup:"启动文件夹备用脚本", cfg_launch_diag_yes:"已写入", cfg_launch_diag_no:"未写入（注册表方式仍可用）", cfg_launch_diag_repair:"检测到启动项与当前程序不一致，已自动尝试修复。", cfg_launch_diag_empty:"暂无启动器日志",
     view_update:"查看更新", update_available_banner:"发现新版本 {version}，当前版本 {current}。",
     stat_queries:"总查询量", stat_qps:"当前 QPS", stat_hit:"缓存命中率", stat_latency:"平均响应延迟",
     stat_queries_sub:"自服务启动以来累计", stat_qps_sub:"最近一个采样周期", stat_hit_sub:"缓存命中 / 查询总数", stat_latency_sub:"累计平均 · P95 {p95}",
@@ -1232,9 +1255,9 @@ const I18N = {
     cfg_start_title:"Startup & access", cfg_start_sub_windows:"The small Windows launcher manages the web port and autostart", cfg_start_sub_other:"Process lifecycle is managed by the system service; this page unifies config and debugging",
     cfg_platform:"Platform", cfg_web_url:"Web admin URL", cfg_web_port:"Web port", cfg_dns_listen:"DNS listener", cfg_runtime:"Run mode",
     cfg_runtime_windows:"Background service + small desktop launcher", cfg_runtime_linux:"System service / manual run", cfg_runtime_openwrt:"OpenWrt procd service (dnsmasq forwarder)",
-    cfg_autostart:"Start on sign-in", cfg_autostart_help:"Start NSGoGoGo Home automatically after signing in to Windows (current-user startup entry, no admin required).", cfg_autostart_managed:"Managed by the system service", cfg_autostart_on:"Enabled", cfg_autostart_off:"Disabled",
+    cfg_autostart:"Start on sign-in", cfg_autostart_help:"Start NSGoGoGo Home automatically after signing in to Windows (HKCU Run entry + Startup folder fallback script; no admin required).", cfg_autostart_managed:"Managed by the system service", cfg_autostart_on:"Enabled", cfg_autostart_off:"Disabled",
     cfg_autostart_saved_on:"Start on sign-in enabled", cfg_autostart_saved_off:"Start on sign-in disabled",
-    cfg_win_port_note:"On Windows, the web port and start-on-sign-in option are set in the small desktop launcher: default port 3000, automatically incremented when busy; changing the port restarts the service.", cfg_other_port_note:"The panel listen address/port can be edited in the full config below and takes effect after a service restart; autostart is managed by the system service manager.",
+    cfg_win_port_note:"The web port can be edited above and stays in sync with the desktop launcher: default 3000, auto-incremented when busy; on Windows saving switches port and redirects automatically.", cfg_other_port_note:"The web port can be edited above and takes effect after restarting the service; the listen address can be changed in the full config below; autostart is managed by the system service manager.",
     cfg_diag_title:"Diagnostics", cfg_copy_diag:"Copy diagnostics", cfg_diag_version:"Version", cfg_diag_platform:"Platform", cfg_diag_arch:"Arch", cfg_diag_uptime:"Uptime",
     cfg_diag_upstreams:"Upstreams", cfg_diag_rules:"Domestic rules", cfg_diag_querylog:"Query log", cfg_diag_update:"Auto-update", cfg_diag_config:"Config file", cfg_diag_logs:"Log source",
     cfg_logs_title:"Live logs", cfg_logs_sub:"In-memory ring buffer (shared by all platforms, latest 300 lines)", cfg_logs_meta:"last {n} lines · {source}", cfg_logs_empty:"No log output yet.", cfg_copy_logs:"Copy logs",
@@ -1248,7 +1271,10 @@ const I18N = {
     cfg_config_saved:"Configuration saved and hot-reloaded", cfg_config_saved_restart:"Configuration saved; some settings require a service restart", cfg_config_restart_fields:"Settings that require a restart: {fields}", cfg_no_file_dirty:"",
     cfg_autostart_failed:"Failed to change start-on-sign-in", cfg_copy_done:"Copied to clipboard",
     err_panel_managed_by_window:"On Windows, the web port/listen address is managed by the small desktop launcher; change it there.", err_config_invalid:"Configuration validation failed", err_config_too_large:"Configuration file is too large (max 200 KiB)", err_config_empty:"Configuration content cannot be empty", err_autostart_failed:"Failed to change start-on-sign-in", err_config_read_failed:"Failed to read the config file", err_config_write_failed:"Failed to write the config file", err_unsupported:"This operation is not supported on this platform",
-    pw_banner:"You are still using the default password \"admin\". Change it now to protect the panel.", pw_banner_btn:"Change password",
+    pw_banner:"You are still using the default password \"admin\". Change it now to protect the panel.", pw_banner_btn:"Change password", pw_banner_dismiss:"Don't show again",
+    cfg_panel_port_label:"Web panel port", cfg_panel_port_help:"Synced with the desktop launcher: on Windows saving switches the port and redirects automatically; on Linux/OpenWrt it takes effect after restarting the service.", cfg_panel_port_save:"Save port",
+    cfg_panel_port_invalid:"The web port must be an integer between 1 and 65535", cfg_panel_port_same:"Same as the current port", cfg_panel_port_restarting:"Port changed to {port}; restarting and switching…", cfg_panel_port_saved_restart:"Port saved as {port}; effective after restarting the service", cfg_panel_port_saved:"Port saved",
+    cfg_launch_diag_title:"Autostart diagnostics (Windows)", cfg_launch_diag_help:"Shows the Run registry command, Startup folder fallback script and recent launcher log; automatically repaired when the app path changes.", cfg_launch_diag_cmd:"Run registry command", cfg_launch_diag_backup:"Startup folder fallback script", cfg_launch_diag_yes:"present", cfg_launch_diag_no:"missing (Run entry still works)", cfg_launch_diag_repair:"Startup entry did not match this program and was automatically repaired.", cfg_launch_diag_empty:"No launcher log yet",
     view_update:"View update", update_available_banner:"Version {version} is available (current {current}).",
     stat_queries:"Total queries", stat_qps:"Current QPS", stat_hit:"Cache hit rate", stat_latency:"Avg response latency",
     stat_queries_sub:"Since service start", stat_qps_sub:"Last sampling interval", stat_hit_sub:"Cache hits / all lookups", stat_latency_sub:"Cumulative avg · P95 {p95}",
@@ -1530,6 +1556,16 @@ function updateLoginHint() {
   const hint = $("#defaultCredHint");
   if (hint) hint.hidden = !state.defaultMustChange;
 }
+const PW_BANNER_DISMISS_KEY = "nsgg_home_pw_banner_dismissed";
+function pwBannerDismissed() {
+  try { return localStorage.getItem(PW_BANNER_DISMISS_KEY) === "1"; } catch (_) { return false; }
+}
+function syncPwBanner() {
+  const el = $("#pwBanner");
+  if (!el) return;
+  const must = !!(state.session && state.session.must_change_password);
+  el.hidden = !must || pwBannerDismissed();
+}
 function showLogin(message) {
   state.session = null;
   state.page = "dashboard";
@@ -1546,8 +1582,7 @@ function showApp() {
   $("#appView").hidden = false;
   $("#userName").textContent = (state.session && state.session.username) || "admin";
   $("#userAvatar").textContent = ((state.session && state.session.username) || "a").slice(0, 1).toUpperCase();
-  const pwBanner = $("#pwBanner");
-  if (state.session && state.session.must_change_password) pwBanner.hidden = false; else pwBanner.hidden = true;
+  syncPwBanner();
 }
 function onSessionExpired() {
   if (!state.session) return;
@@ -1569,7 +1604,7 @@ async function switchPage(page) {
   try {
     if (page === "dashboard") { await refreshOverview(); }
     else if (page === "queries") { await loadQueries(); }
-    else if (page === "upstreams") { await Promise.all([loadUpstreams(), loadUpdate()]); }
+    else if (page === "upstreams") { await loadUpstreams(); }
     else if (page === "update") { await loadUpdate(); }
     else if (page === "config") { await loadConfigPage(); }
   } catch (err) {
@@ -1583,8 +1618,8 @@ async function refreshOverview() {
   const data = await api("/api/overview");
   state.overview = data;
   state.defaultMustChange = !!(data.account && data.account.must_change_password);
-  const pwBanner = $("#pwBanner");
-  if (pwBanner) pwBanner.hidden = !state.defaultMustChange;
+  if (state.session) state.session.must_change_password = state.defaultMustChange;
+  syncPwBanner();
   renderSideInfo();
   renderUpdateBadge();
   renderDashboard();
@@ -2307,8 +2342,9 @@ async function pollForRestart() {
         if (data.authenticated === false) {
           clearInterval(state.updatePoll); state.updatePoll = null;
           state.updateStatus = null;
-          showLogin(t("toast_updated_relogin"));
-          updateLoginHint();
+          // 新版本已重启：带版本参数强制获取新页面，避免浏览器继续使用旧页面缓存。
+          location.replace("/?v=" + Date.now());
+          return;
         }
       }
     } catch (_) { /* still restarting */ }
@@ -2403,6 +2439,26 @@ function renderConfig() {
   const cb = $("#cfgAutostart");
   if (cb && !cb.dataset.busy) { cb.disabled = false; cb.checked = !!auto.enabled; }
   $("#cfgPortNote").textContent = isWin ? t("cfg_win_port_note") : t("cfg_other_port_note");
+
+  const portInput = $("#cfgPanelPort");
+  if (portInput && document.activeElement !== portInput) portInput.value = h.panel_port || "";
+  const winDiag = $("#cfgWinDiag");
+  if (winDiag) {
+    if (isWin && auto.supported) {
+      winDiag.hidden = false;
+      const parts = [
+        t("cfg_launch_diag_cmd") + ": " + ((auto.command || "").trim() || "—"),
+        t("cfg_launch_diag_backup") + ": " + (auto.backup_script ? t("cfg_launch_diag_yes") : t("cfg_launch_diag_no")),
+      ];
+      if (auto.needs_repair) parts.push(t("cfg_launch_diag_repair"));
+      const logLines = sys.launcher_log || [];
+      parts.push("---- launcher.log ----");
+      parts.push(logLines.length ? logLines.join("\n") : t("cfg_launch_diag_empty"));
+      $("#cfgLaunchDiag").textContent = parts.join("\n");
+    } else {
+      winDiag.hidden = true;
+    }
+  }
 
   const ql = sys.query_log || {};
   const upd = sys.update || {};
@@ -2754,6 +2810,46 @@ function restartServiceFromWeb() {
     }
   });
 }
+async function savePanelPort() {
+  const input = $("#cfgPanelPort"), btn = $("#cfgPanelPortSave"), msg = $("#cfgPanelPortMsg");
+  const cur = Number((state.system && state.system.home && state.system.home.panel_port) || 0);
+  const port = Number(input && input.value);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    const text = t("cfg_panel_port_invalid");
+    if (msg) msg.textContent = text;
+    toast(text, "err");
+    return;
+  }
+  if (port === cur) {
+    if (msg) msg.textContent = t("cfg_panel_port_same");
+    return;
+  }
+  setBusy(btn, true, t("saving"));
+  if (msg) msg.textContent = "";
+  try {
+    const res = await api("/api/system/panel-port", { method: "POST", body: { port } });
+    if (res.restarting) {
+      const text = t("cfg_panel_port_restarting", { port });
+      if (msg) msg.textContent = text;
+      toast(text, "ok");
+      const url = res.url || (location.protocol + "//" + (location.hostname || "127.0.0.1") + ":" + port);
+      setTimeout(() => { location.href = url; }, 3300);
+    } else {
+      if (state.system && state.system.home) state.system.home.panel_port = port;
+      state.configNeedsRestart = Array.from(new Set([...(state.configNeedsRestart || []), "home.panel_port"]));
+      renderConfig();
+      const text = t("cfg_panel_port_saved_restart", { port });
+      if (msg) msg.textContent = text;
+      toast(text, "ok");
+      scrollToRestartNotice();
+    }
+  } catch (err) {
+    if (msg) msg.textContent = "";
+    toast(errText(err), "err");
+  } finally {
+    setBusy(btn, false);
+  }
+}
 async function saveConfigFromEditor() {
   const btn = $("#cfgConfigSave");
   const tab = $("#cfgToml");
@@ -2829,7 +2925,7 @@ async function changePassword(e) {
     $("#pwCurrent").value = ""; $("#pwNew").value = ""; $("#pwConfirm").value = "";
     state.defaultMustChange = false;
     if (state.session) state.session.must_change_password = false;
-    $("#pwBanner").hidden = true;
+    syncPwBanner();
     toast(t("toast_pw_changed"), "ok");
   } catch (err) {
     const code = err && err.data && err.data.code;
@@ -2990,6 +3086,15 @@ function bindEvents() {
   }
   const pwShow = $("#pwShow");
   if (pwShow) pwShow.addEventListener("change", () => { ["pwCurrent","pwNew","pwConfirm"].forEach(id => { const el = document.getElementById(id); if (el) el.type = pwShow.checked ? "text" : "password"; }); });
+  const pwDismiss = $("#pwDismissBtn");
+  if (pwDismiss) pwDismiss.addEventListener("click", () => {
+    try { localStorage.setItem(PW_BANNER_DISMISS_KEY, "1"); } catch (_) {}
+    const b = $("#pwBanner"); if (b) b.hidden = true;
+  });
+  const cfgPanelPortSave = $("#cfgPanelPortSave");
+  if (cfgPanelPortSave) cfgPanelPortSave.addEventListener("click", savePanelPort);
+  const cfgPanelPort = $("#cfgPanelPort");
+  if (cfgPanelPort) cfgPanelPort.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); savePanelPort(); } });
   const cfgLogsRefresh = $("#cfgLogsRefresh");
   if (cfgLogsRefresh) cfgLogsRefresh.addEventListener("click", refreshConfigLogs);
   const cfgLogsCopy = $("#cfgLogsCopy");
@@ -3043,6 +3148,25 @@ function startPolling() {
   }, 12000);
 }
 
+/* ---------- auto refresh after server update ---------- */
+async function checkServerVersion() {
+  if (!PAGE_VERSION || PAGE_VERSION.startsWith("__NSGG")) return;
+  try {
+    const resp = await fetch("/api/health?t=" + Date.now(), { cache: "no-store", credentials: "same-origin" });
+    if (!resp.ok) return;
+    const data = await resp.json();
+    if (data && data.version && data.version !== PAGE_VERSION) {
+      location.replace("/?v=" + encodeURIComponent(data.version) + "&t=" + Date.now());
+    }
+  } catch (_) { /* restarting or offline */ }
+}
+function startVersionWatch() {
+  setInterval(checkServerVersion, 5000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkServerVersion(); });
+  window.addEventListener("focus", checkServerVersion);
+  setTimeout(checkServerVersion, 1200);
+}
+
 /* ---------- boot ---------- */
 async function boot() {
   // 初始语言/主题：localStorage > 系统语言 > 服务端默认
@@ -3054,6 +3178,7 @@ async function boot() {
   }
   state.theme = localStorage.getItem("nsgg_home_theme") || "auto";
   bindEvents();
+  startVersionWatch();
   applyTheme();
   try {
     const sess = await api("/api/session");

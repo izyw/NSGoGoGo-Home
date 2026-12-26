@@ -8,14 +8,14 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MITNC--1.0%20(No%20Claude)-red.svg" alt="License: MITNC-1.0"></a>
   <img src="https://img.shields.io/badge/Rust-1.88%2B-orange.svg" alt="Rust 1.88+">
   <img src="https://img.shields.io/badge/platform-Linux%20%7C%20OpenWrt%20%7C%20Windows-lightgrey.svg" alt="Linux / OpenWrt / Windows">
-  <img src="https://img.shields.io/badge/tests-118%20passed-brightgreen.svg" alt="118 tests passed">
+  <img src="https://img.shields.io/badge/tests-119%20passed-brightgreen.svg" alt="119 tests passed">
 </p>
 
 面向家庭与小型局域网的 DNS 转发网关：局域网设备把 DNS 指向本机（UDP/TCP 53），
 本机按国内 / 国外域名分流，默认通过 **DoH / DoH3 / DoT / DoQ** 加密转发，也支持显式添加 **UDP / TCP** 明文上游（国内运营商 DNS 直连最快），
 并提供带账号登录、中英文切换、查询统计、查询日志和自动更新的可视化管理面板。
 
-- 版本：0.3.1
+- 版本：0.3.2
 - 可执行文件：`NSGoGoGo-Home`
 - 配置文件：`/etc/nsgogogo-home/config.toml`
 - 数据目录：`/var/lib/nsgogogo-home`
@@ -64,7 +64,7 @@ NSGoGoGo Home 运行在局域网里的一台常开设备（软路由、NAS、树
 | 每个上游独立代理 | DoH 上游支持 `proxy`（`socks5h://` / `socks5://` / `http://` / `https://`，如 `socks5h://127.0.0.1:1070`）；代理失败不回退直连；UDP/TCP/DoT/DoQ 走直连 |
 | 本地域名条件转发 | `[local_forward]`：`enabled=true` 时把 `zones` 后缀（默认 `.lan`、`home.arpa`、`local`、私网反向 PTR）转发到本机 `address`（如 `127.0.0.1:53` dnsmasq）；不写入缓存，公网域名路径不变 |
 | 国内外分流 | 二进制内嵌约 10.7 万条国内域名后缀表（开箱即用）；也支持外部规则文件 + `router_overrides` 强制指定；国内 → `domestic` 组，其余 → `foreign` 组 |
-| 规则手动更新 | 「上游 DNS」页显示当前规则数量（已收录 N 条国内域名后缀），可一键从官方仓库下载最新规则；校验 1000–100 万条有效后缀后原子写入 `data_dir/domestic-domains.txt` 并热重载（`[update].rules_url` 可改镜像） |
+| 规则手动更新 | 「更新」页下方显示当前规则数量（已收录 N 条国内域名后缀），可一键从官方仓库下载最新规则；校验 1000–100 万条有效后缀后原子写入 `data_dir/domestic-domains.txt` 并热重载（`[update].rules_url` 可改镜像） |
 | 上游管理 | 面板自由增删改国内/国外上游：协议（DoH/DoH3/DoT/DoQ/UDP/TCP）、地址、引导 IP（可自动解析一次；UDP/TCP 不需要）、ECS 开关、DoH 独立代理、常用预设、在线测试连接；原子写入并热重载 |
 | 缓存 | 内存缓存（默认 100,000 条 / 64 MB），TTL 与负缓存；**乐观缓存（0.3.0 起，手动开关，默认关闭，对齐 AdGuard Home）**：可在「设置 → DNS 缓存 / 乐观缓存」开启；开启后新鲜 TTL 过期仍默认保留 **12 小时**（`stale_secs=43200`），命中立即回旧值（TTL 10 秒）并后台刷新，后台刷新同键 5 秒去重；可选 `verify`/`failure`；TTL 尾段预取、失败短缓存；**0.3.1 起面板显示缓存条目/内存占用并可一键清空缓存**；快照持久化保存乐观窗口内的过期条目（重启后仍可秒回，旧 C02 快照兼容）；0.1.7 起 A/AAAA 命中走 **wire 模板快路径**；0.1.8 起 UDP 为 **共享阻塞 socket + OS 线程 + recvmmsg/sendmmsg 批 16**；0.1.9 起 TCP 为 **阻塞连接线程 + BufReader + TCP_NODELAY**；**0.2.0 起缓存 wire-only 存储** |
 | 账号登录 | 默认 `admin` / `admin`，PBKDF2-HMAC-SHA256 加盐哈希（100,000 次迭代）存于 `admin.json`（0600）；HttpOnly + SameSite=Lax 会话 Cookie（内存会话，重启失效）；登录失败节流；修改密码后其他会话失效 |
@@ -81,8 +81,8 @@ NSGoGoGo Home 运行在局域网里的一台常开设备（软路由、NAS、树
 | 热重载 | 配置、`home-settings.json`、ACL allow_file、域名规则文件约 3 秒自动检测；面板保存立即触发；`SIGHUP` 立即重载；监听/端口/面板账号等启动项需重启 |
 | 跨架构 | x86_64 / aarch64 静态 musl 发布包，不依赖目标机 glibc；另提供 OpenWrt 版（`.ipk` / tar.gz，支持 x86_64、aarch64、armv7） |
 | OpenWrt 集成 |  `openwrt/` 打包：procd 服务、dnsmasq 自动转发与还原、真实客户端 IP 还原（`add-subnet` ECS）、OpenWrt 默认配置；详见 [`openwrt/README.openwrt.md`](openwrt/README.openwrt.md) |
-| Windows 版 | 单 exe：默认打开 580×448 现代卡片式 Win32 小型启动窗口（状态、网页地址/打开网页、网页端口默认 `127.0.0.1:3000` 占用自动顺延、开机自启、启动时隐藏到托盘、重启服务）；后台无窗口子进程跑 DNS/面板；端口与自启在小窗口，其余全部在网页配置；详见 [`docs/windows.md`](docs/windows.md) |
-| 配置与调试（全平台统一） | 所有版本共用网页“配置与调试”页：平台/入口、4 个快捷入口、启动与访问、运行诊断、实时日志（内存环）、完整 `config.toml` 在线校验/保存/热重载/重启提示；Windows 显示开机自启开关与重启服务；详见 [`docs/unified-config-panel.md`](docs/unified-config-panel.md) |
+| Windows 版 | 单 exe：默认打开 580×448 现代卡片式 Win32 小型启动窗口（状态、网页地址/打开网页、网页端口默认 `127.0.0.1:3000` 占用自动顺延、开机自启、启动时隐藏到托盘、重启服务）；后台无窗口子进程跑 DNS/面板；网页端口可在小窗口或网页「设置」修改并双向同步，开机自启写入 Run 项 + 启动文件夹备用脚本；其余全部在网页配置；详见 [`docs/windows.md`](docs/windows.md) |
+| 设置页（全平台统一） | 所有版本共用网页面板：启动与访问（网页端口、开机自启与 Windows 自启自检）、运行诊断、账号与语言外观、DNS 缓存/乐观缓存（统计/清空/容量）、测试域名解析、实时日志、高级完整 `config.toml`；页面版本变化自动刷新；详见 [`docs/unified-config-panel.md`](docs/unified-config-panel.md) |
 
 ## 性能实测（0.2.1，五方同轮）
 
@@ -330,11 +330,11 @@ geo_enabled = false
 Windows 版没有传统软件主界面，只有一个**小型启动窗口** + 全网页管理（详见 [`docs/windows.md`](docs/windows.md)）：
 
 1. 下载 `NSGoGoGo-Home-<版本>-windows-x86_64.zip` 并解压；直接双击 `NSGoGoGo-Home.exe` 可便携运行；或双击 `install-windows.cmd` 安装到 `%LOCALAPPDATA%\Programs\NSGoGoGo Home` 并建开始菜单快捷方式（均无需管理员权限）。
-2. 现代卡片式小窗口显示网页管理地址（默认 `http://127.0.0.1:3000`；**3000 被占用会从 3000 向后自动顺延**并显示实际端口）、“打开网页”、“网页端口 + 应用”、“开机自启（登录 Windows 后自动启动）”、“启动时隐藏到托盘（后台运行，不显示窗口）”、“重启服务”。点击右上角 X 隐藏到系统托盘（DNS 服务继续运行）；托盘左键单击/双击恢复窗口，右键菜单可显示主窗口、打开网页面板或退出；再次双击程序也会唤起已有窗口。
-3. 网页首次登录 `admin` / `admin`，立即改密；左侧 **“配置与调试”** 页集中所有 DNS/上游/缓存/ECS/ACL/日志/调试设置，并可在“完整配置（config.toml）”中在线校验、保存、热重载；监听/缓存/查询日志等需重启的设置会提示并可用“重启服务”自动重启。
+2. 现代卡片式小窗口显示网页管理地址（默认 `http://127.0.0.1:3000`；**3000 被占用会从 3000 向后自动顺延**并显示实际端口）、“打开网页”、“网页端口 + 应用”、“开机自启（登录 Windows 后自动启动）”、“启动时隐藏到托盘（后台运行，不显示窗口）”、“重启服务”。网页端口也可直接在网页「设置 → 启动与访问」修改，两处共用 `config.toml` 并双向同步（网页修改后自动重启并跳转新地址）。点击右上角 X 隐藏到系统托盘（DNS 服务继续运行）；托盘左键单击/双击恢复窗口，右键菜单可显示主窗口、打开网页面板或退出；再次双击程序也会唤起已有窗口。
+3. 网页首次登录 `admin` / `admin`，立即改密（默认密码提示可点「不再提示」关闭）；左侧 **“设置”** 页集中账号/外观、缓存与解析测试、运行诊断、日志与高级配置；小程序升级后页面自动刷新，无需强制刷新缓存。
 4. 局域网设备把 DNS 指向这台 Windows 电脑的局域网 IP（程序默认监听 `0.0.0.0:53`，UDP/TCP）；概览页 DNS 地址卡片优先显示本机 `127.0.0.1`（标注“本机”），再显示局域网地址（标注“其他设备”）。首次启动如弹出 Windows 防火墙提示请允许“专用网络”，否则需手动放行 UDP/TCP 53 入站。管理面板只监听 `127.0.0.1`。
 5. **国外上游与代理**：每个 DoH 上游可单独填写代理（推荐，如 Passwall 本地 SOCKS `socks5h://127.0.0.1:1070`）；留空时 Windows 自动使用系统代理（例如 Clash / v2rayN 开启“系统代理”），Linux/OpenWrt 直连。DoT/DoQ/UDP/TCP 走直连。上游编辑框的“引导 IP”留空或失效时，测试/保存会自动在预设与系统解析的候选 IP 中实测并修正（UDP/TCP 不需要引导 IP）。
-6. 配置文件、管理员账号、上游/更新设置、启动器偏好与缓存快照都在 `%LOCALAPPDATA%\NSGoGoGo Home\`（`config.toml`、`launcher.json`、`data\`、`logs\server.log`）；入口目录与程序目录分离，替换 exe 不会丢数据。开机自启写在当前用户 `HKCU\…\Run`（注册表 Run 项），无需管理员。
+6. 配置文件、管理员账号、上游/更新设置、启动器偏好与缓存快照都在 `%LOCALAPPDATA%\NSGoGoGo Home\`（`config.toml`、`launcher.json`、`data\`、`logs\server.log`、`logs\launcher.log`）；入口目录与程序目录分离，替换 exe 不会丢数据。开机自启同时写入当前用户 `HKCU\…\Run` 注册表项和启动文件夹 `NSGoGoGoHome.vbs` 备用脚本（均已带 `--config` / `--hidden`），程序升级或路径变化后打开设置页会自动修复；设置页「开机自启自检」可查看注册表命令、备用脚本状态和最近启动器日志。无需管理员权限。
 7. **升级**：在网页“更新”页检查并点击更新即可（默认使用官方 GitHub Release 清单，也支持自建清单）；Windows 由启动器下载校验并暂存新 exe，服务退出后替换安装目录 exe（旧文件保留为 `.previous`）并自动重新启动，配置与数据保留。也可手动替换 exe。
 
 构建/打包：`CARGO_TARGET_DIR=… CARGO_NET_OFFLINE=true ./scripts/build-windows.sh`（需要 Rust `x86_64-pc-windows-gnu` 目标与 `x86_64-w64-mingw32-gcc`），产物 `dist/NSGoGoGo-Home-<版本>-windows-x86_64.zip` + `.sha256` + JSON。

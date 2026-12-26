@@ -586,7 +586,7 @@ fn render_response(resp: &HttpResponse, close: bool) -> Vec<u8> {
     let mut out = Vec::with_capacity(resp.body.len() + 512);
     out.extend_from_slice(
         format!(
-            "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: {}\r\nConnection: {}\r\n",
+            "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store, no-cache, must-revalidate, max-age=0\r\nPragma: no-cache\r\nExpires: 0\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: {}\r\nConnection: {}\r\n",
             resp.status,
             reason(resp.status),
             resp.content_type,
@@ -680,10 +680,12 @@ async fn route(req: &Req, state: &HomePanelState, peer: IpAddr) -> HttpResponse 
     let path = req.path.as_str();
     match (req.method.as_str(), path) {
         ("GET", "/") | ("GET", "/index.html") => {
+            // 注入当前版本，配合前端版本轮询在服务升级重启后自动刷新页面（无需 Ctrl+F5）。
+            let html = HOME_HTML.replace("__NSGG_VERSION__", state.info.version);
             return HttpResponse::new(
                 200,
                 "text/html; charset=utf-8",
-                HOME_HTML.as_bytes().to_vec(),
+                html.into_bytes(),
             );
         }
         ("GET", "/logo.svg") => {
@@ -773,6 +775,7 @@ async fn route(req: &Req, state: &HomePanelState, peer: IpAddr) -> HttpResponse 
         ("GET", "/api/system/autostart") => handle_autostart_get(state),
         ("POST", "/api/system/autostart") => handle_autostart_set(req, state),
         ("POST", "/api/system/restart") => handle_restart(),
+        ("POST", "/api/system/panel-port") => handle_panel_port_set(req, state),
         ("GET", "/api/config") => handle_config_get(state),
         ("POST", "/api/config") => handle_config_save(req, state),
         ("GET", "/api/logs") => handle_logs(req),
@@ -1934,6 +1937,7 @@ async fn handle_update_settings(req: &Req, state: &HomePanelState) -> HttpRespon
 }
 
 fn handle_system(state: &HomePanelState) -> HttpResponse {
+    let _ = crate::autostart::ensure_healthy(&state.info.config_path);
     let cfg = &state.base_config;
     let router = state.resolver.router.load();
     let upstream_count = state.resolver.pool.load_full().names().len();
@@ -1971,6 +1975,7 @@ fn handle_system(state: &HomePanelState) -> HttpResponse {
             "update": state.update.snapshot(),
             "platform": crate::autostart::platform(),
             "autostart": crate::autostart::status(&state.info.config_path),
+            "launcher_log": crate::autostart::launcher_log_tail(12),
             "panel_managed_by_launcher": cfg!(windows),
             "config_path": state.info.config_path,
             "openwrt_setup": openwrt_setup_json(state),
@@ -1980,6 +1985,7 @@ fn handle_system(state: &HomePanelState) -> HttpResponse {
 
 
 fn handle_autostart_get(state: &HomePanelState) -> HttpResponse {
+    let _ = crate::autostart::ensure_healthy(&state.info.config_path);
     json_resp(
         200,
         &json!({
@@ -2027,6 +2033,107 @@ fn handle_restart() -> HttpResponse {
             "当前平台不支持在网页内重启服务；请通过 systemd、procd 或系统服务管理器重启 NSGoGoGo Home",
         )
     }
+}
+
+/// 网页中修改网页面板端口（所有平台可用；与 Windows 启动小窗口共用 config.toml 的 home.panel_port）。
+/// - Windows：写入配置后子进程以退出码 75 结束，启动器重新读取配置、更新小窗口端口并拉起新端口；前端自动跳转。
+/// - Linux/OpenWrt：写入配置并提示重启服务生效。
+fn handle_panel_port_set(req: &Req, state: &HomePanelState) -> HttpResponse {
+    #[derive(Deserialize)]
+    struct PanelPortReq {
+        port: u32,
+    }
+    let body: PanelPortReq = match req.json() {
+        Ok(body) => body,
+        Err(resp) => return resp,
+    };
+    if body.port == 0 || body.port > u16::MAX as u32 {
+        return api_error(400, "invalid_panel_port", "网页端口必须是 1–65535 之间的整数");
+    }
+    let port = body.port as u16;
+    if port == state.base_config.home.dns_port {
+        return api_error(
+            400,
+            "panel_port_conflict_dns",
+            &format!("网页端口不能与 DNS 端口 {} 相同", state.base_config.home.dns_port),
+        );
+    }
+    if port == state.info.panel_port {
+        return api_error(400, "panel_port_unchanged", "网页端口与当前端口相同，无需修改");
+    }
+    let listen_raw = state.info.panel_listen.trim();
+    let listen_for_bind = listen_raw.trim_start_matches('[').trim_end_matches(']');
+    let listen_ip: IpAddr = listen_for_bind
+        .parse()
+        .unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED));
+    let bind_addr = SocketAddr::new(listen_ip, port);
+    if let Err(err) = std::net::TcpListener::bind(bind_addr) {
+        let (code, msg) = if err.kind() == std::io::ErrorKind::AddrInUse {
+            ("panel_port_in_use", format!("端口 {port} 已被其他程序占用，请换一个端口"))
+        } else {
+            ("panel_port_unavailable", format!("无法使用端口 {port}：{err}"))
+        };
+        return api_error(400, code, &msg);
+    }
+    let path = &state.info.config_path;
+    let base = path.parent().unwrap_or_else(|| Path::new("."));
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(err) => {
+            return api_error(
+                500,
+                "config_read_failed",
+                &format!("读取配置文件失败（{}）：{err}", path.display()),
+            );
+        }
+    };
+    let updated = crate::config::update_home_panel_toml(
+        &text,
+        &state.base_config.home.panel_listen,
+        port,
+    );
+    if let Err(err) = Config::parse_str(&updated, base, false) {
+        return api_error(400, "config_invalid", &format!("更新网页端口后的配置校验失败：{err:#}"));
+    }
+    if let Err(err) = crate::secure::write_atomic(path, updated.as_bytes(), 0o600) {
+        return api_error(
+            500,
+            "config_write_failed",
+            &format!("写入配置文件失败（{}）：{err:#}", path.display()),
+        );
+    }
+    state.reload_notify.notify_one();
+    info!(port, current = state.info.panel_port, "面板网页端口已更新到配置");
+    #[cfg(windows)]
+    {
+        // 让响应先发送给浏览器，再通知启动器切换新端口并重启服务进程。
+        tokio::spawn(async {
+            tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+            crate::request_restart();
+            crate::request_shutdown();
+        });
+    }
+    let restarting = cfg!(windows);
+    let url = if restarting {
+        format!("http://127.0.0.1:{port}")
+    } else {
+        String::new()
+    };
+    json_resp(
+        200,
+        &json!({
+            "ok": true,
+            "port": port,
+            "restarting": restarting,
+            "restart_required": !restarting,
+            "url": url,
+            "message": if restarting {
+                "网页端口已修改，正在重启服务并切换端口"
+            } else {
+                "网页端口已保存，重启服务后生效"
+            },
+        }),
+    )
 }
 
 fn handle_config_get(state: &HomePanelState) -> HttpResponse {
@@ -2141,7 +2248,7 @@ fn handle_config_save(req: &Req, state: &HomePanelState) -> HttpResponse {
         return api_error(
             400,
             "panel_managed_by_window",
-            "Windows 版的网页端口与监听地址由桌面小型启动窗口管理，请在启动窗口中修改。",
+            "Windows 版的网页端口请在「设置 → 启动与访问 → 网页端口」中修改（或使用桌面启动小窗口），完整配置编辑器不能直接改 panel_port / panel_listen。",
         );
     }
     let restart_required = restart_required_fields(&state.base_config, &parsed);
