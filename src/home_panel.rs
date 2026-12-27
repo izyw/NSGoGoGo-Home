@@ -682,6 +682,14 @@ async fn route(req: &Req, state: &HomePanelState, peer: IpAddr) -> HttpResponse 
         return api_error(403, "forbidden", "缺少 X-Requested-With 请求头");
     }
     let path = req.path.as_str();
+    // Windows 启动器在接管“开机前置后台服务”时通过本机回环接口请求重启；
+    // 仅 Windows + 回环来源 + 启动器自定义头生效，不暴露给正常网页会话（仍要求 X-Requested-With 头）。
+    if req.method == "POST" && path == "/api/system/restart-local" {
+        if cfg!(windows) && peer.is_loopback() && req.header("x-nsgg-launcher") == Some("1") {
+            return handle_restart();
+        }
+        return api_error(403, "forbidden", "该接口仅允许本机启动器调用");
+    }
     match (req.method.as_str(), path) {
         ("GET", "/") | ("GET", "/index.html") => {
             // 注入当前版本，配合前端版本轮询在服务升级重启后自动刷新页面（无需 Ctrl+F5）。

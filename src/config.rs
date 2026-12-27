@@ -549,6 +549,9 @@ pub struct PerformanceConfig {
     /// 主组超过该毫秒数仍未返回时，提前启动备用组（0 表示禁用 hedge，只在主组失败后回退）。
     #[serde(default = "default_hedge_delay_ms")]
     pub hedge_delay_ms: u64,
+    /// 国内路由也启用跨组 hedge（默认开启；备用组为国外组）。
+    #[serde(default = "default_true")]
+    pub hedge_domestic: bool,
     #[serde(default = "default_breaker_failures")]
     pub circuit_breaker_failures: u32,
     #[serde(default = "default_breaker_cooldown_secs")]
@@ -592,6 +595,7 @@ impl Default for PerformanceConfig {
             background_refresh_preferred: false,
             servfail_cache_secs: 0,
             hedge_delay_ms: default_hedge_delay_ms(),
+            hedge_domestic: true,
             circuit_breaker_failures: default_breaker_failures(),
             circuit_breaker_cooldown_secs: default_breaker_cooldown_secs(),
             upstream_keepalive_secs: default_upstream_keepalive_secs(),
@@ -2673,6 +2677,22 @@ mod windows_config_tests {
         let enabled = text.replace("filter_aaaa = false", "filter_aaaa = true");
         let reparsed = Config::parse_str(&enabled, Path::new("."), false).unwrap();
         assert!(reparsed.performance.filter_aaaa);
+    }
+
+    #[test]
+    fn hedge_domestic_defaults_true_and_roundtrips_false() {
+        assert!(PerformanceConfig::default().hedge_domestic);
+        assert_eq!(PerformanceConfig::default().hedge_delay_ms, 300);
+        let text = std::fs::read_to_string(Path::new("config/home.toml.example")).unwrap();
+        let cfg = Config::parse_str(&text, Path::new("."), false).unwrap();
+        assert!(cfg.performance.hedge_domestic);
+        let legacy = text.replace("hedge_domestic = true\n", "");
+        let legacy_cfg = Config::parse_str(&legacy, Path::new("."), false).unwrap();
+        assert!(legacy_cfg.performance.hedge_domestic);
+        assert_eq!(legacy_cfg.performance.hedge_delay_ms, 300);
+        let disabled = text.replace("hedge_domestic = true", "hedge_domestic = false");
+        let reparsed = Config::parse_str(&disabled, Path::new("."), false).unwrap();
+        assert!(!reparsed.performance.hedge_domestic);
     }
 
     #[test]

@@ -1122,7 +1122,7 @@ impl Resolver {
         let secondary_available = plan.secondary_available;
         let hedge_delay_ms = pool.adaptive_hedge_delay(primary_group, perf.hedge_delay_ms);
 
-        if secondary_available && hedge_enabled_for(plan.route, hedge_delay_ms) {
+        if secondary_available && hedge_enabled_for(plan.route, hedge_delay_ms, perf.hedge_domestic) {
             return self
                 .query_upstreams_hedged(plan, &qname, request, src, hedge_delay_ms)
                 .await;
@@ -1675,10 +1675,11 @@ fn finalize_response(response: &mut Message, request: &Message) {
     }
 }
 
-/// 跨组 hedge 只对海外路由启用；国内路由必须拿到主组结果，失败后才走 fallback，
-/// 避免海外备用组先返回导致 ECS/CDN 就近解析偏差。
-fn hedge_enabled_for(route: Route, hedge_delay_ms: u64) -> bool {
-    matches!(route, Route::Foreign) && hedge_delay_ms > 0
+/// 跨组 hedge：海外路由始终启用；国内路由默认也启用（`[performance].hedge_domestic = true`），
+/// 仅当国内主组超过 hedge 延迟仍未返回时才会并发询问国外备用组，正常国内应答（通常远低于延迟）不受影响。
+/// 关闭 `hedge_domestic` 可恢复“国内只用主组结果、失败后才走 fallback”的严格模式。
+fn hedge_enabled_for(route: Route, hedge_delay_ms: u64, hedge_domestic: bool) -> bool {
+    hedge_delay_ms > 0 && (matches!(route, Route::Foreign) || (matches!(route, Route::Domestic) && hedge_domestic))
 }
 
 fn restore_client_header(response: &mut Message, request: &Message) {
@@ -1704,11 +1705,13 @@ mod tests {
     use std::str::FromStr;
 
     #[test]
-    fn only_foreign_route_uses_cross_group_hedge() {
-        assert!(hedge_enabled_for(Route::Foreign, 300));
-        assert!(!hedge_enabled_for(Route::Foreign, 0));
-        assert!(!hedge_enabled_for(Route::Domestic, 300));
-        assert!(!hedge_enabled_for(Route::Domestic, 0));
+    fn domestic_hedge_defaults_on_and_can_be_disabled() {
+        assert!(hedge_enabled_for(Route::Foreign, 300, true));
+        assert!(hedge_enabled_for(Route::Foreign, 300, false));
+        assert!(!hedge_enabled_for(Route::Foreign, 0, true));
+        assert!(hedge_enabled_for(Route::Domestic, 300, true));
+        assert!(!hedge_enabled_for(Route::Domestic, 300, false));
+        assert!(!hedge_enabled_for(Route::Domestic, 0, true));
     }
 
     #[test]

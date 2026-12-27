@@ -91,6 +91,10 @@ edns_padding = false
 # IPv6 优化：过滤 AAAA 记录（默认关闭，可在面板「设置 → IPv6 优化」开关）。
 # 开启后 AAAA 查询直接返回空应答，并从 HTTPS/SVCB 应答中移除 ipv6hint；DNSSEC 严格校验客户端请勿开启。
 filter_aaaa = false
+# 主组超过 hedge_delay_ms 仍未返回时，提前并发询问备用组（0 表示禁用跨组 hedge）。
+hedge_delay_ms = 300
+# 国内路由也启用跨组 hedge（默认开启；备用组为国外组）。
+hedge_domestic = true
 
 [fastest_ip]
 # 可选最快 IP 测速选路（默认关闭；openwrt 上开启会增加路由器的 TCP 探测连接）

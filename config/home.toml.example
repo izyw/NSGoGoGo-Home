@@ -133,6 +133,10 @@ upstream_selection = "balanced"
 upstream_selection_wait_ms = 200
 # consensus 模式同一类负向应答需要的票数（1..=4，默认 2）
 upstream_consensus_votes = 2
+# 主组超过 hedge_delay_ms 仍未返回时，提前并发询问备用组（0 表示禁用跨组 hedge，只在主组失败后回退）。
+hedge_delay_ms = 300
+# 国内路由也启用跨组 hedge（默认开启；备用组为国外组）。如希望国内只用国内主组结果可设为 false。
+hedge_domestic = true
 
 [fastest_ip]
 # 可选：对上游返回的多个 A/AAAA 候选并发 TCP 建连测速，返回最快 IP（类似 SmartDNS speed-check）。

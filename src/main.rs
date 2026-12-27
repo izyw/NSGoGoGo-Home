@@ -113,6 +113,18 @@ pub(crate) struct Cli {
     /// 内部使用：登录自启时直接隐藏到托盘（不显示启动窗口）
     #[arg(long, hide = true)]
     pub(crate) hidden: bool,
+
+    /// 内部使用（Windows）：开机前置后台服务监管模式（无窗口、由计划任务启动）
+    #[arg(long, hide = true)]
+    pub(crate) service: bool,
+
+    /// Windows：注册开机前置后台服务计划任务（需管理员）
+    #[arg(long, hide = true)]
+    pub(crate) install_service: bool,
+
+    /// Windows：删除开机前置后台服务计划任务（需管理员）
+    #[arg(long, hide = true)]
+    pub(crate) uninstall_service: bool,
 }
 
 #[cfg(not(windows))]

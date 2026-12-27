@@ -4,7 +4,7 @@
 //! - 所有 DNS、上游、缓存、ECS、日志、调试与完整配置都在网页面板中完成。
 
 use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -222,6 +222,8 @@ struct Launcher {
     child: Option<Child>,
     handles: Handles,
     hide_on_startup: bool,
+    /// 启动时发现后台服务（开机计划任务）已在运行：不启动自己的子进程，只作为界面外壳接管显示。
+    external: bool,
 }
 
 static LAUNCHER: Mutex<Option<Launcher>> = Mutex::new(None);
@@ -235,10 +237,339 @@ pub fn entry(cli: Cli) -> i32 {
     if std::env::var_os("NSGG_FINISH_UPDATE").is_some() {
         return finish_update_process(cli);
     }
+    if cli.install_service {
+        return install_prelogin_task(cli);
+    }
+    if cli.uninstall_service {
+        return uninstall_prelogin_task();
+    }
+    if cli.service {
+        return run_background_service(cli);
+    }
     if cli.server || cli.check {
         return run_server_process(cli);
     }
     run_launcher(cli)
+}
+
+const SERVICE_TASK_NAME: &str = "NSGoGoGoHomeService";
+
+fn probe_home_health(port: u16) -> bool {
+    let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port);
+    let Ok(mut stream) = TcpStream::connect_timeout(&addr, Duration::from_millis(250)) else {
+        return false;
+    };
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(500)));
+    let _ = stream.set_write_timeout(Some(Duration::from_millis(400)));
+    let req = "GET /api/health HTTP/1.0\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n";
+    if stream.write_all(req.as_bytes()).is_err() {
+        return false;
+    }
+    let mut buf = Vec::with_capacity(1024);
+    let mut chunk = [0u8; 256];
+    loop {
+        match stream.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => {
+                buf.extend_from_slice(&chunk[..n]);
+                if buf.len() >= 4096 {
+                    break;
+                }
+            }
+            Err(_) => break,
+        }
+    }
+    let text = String::from_utf8_lossy(&buf);
+    text.contains("\"service\":\"NSGoGoGo Home\"") && text.contains("\"status\":\"ok\"")
+}
+
+fn configured_panel_port(config_path: &Path) -> u16 {
+    let Ok(text) = fs::read_to_string(config_path) else {
+        return 3000;
+    };
+    let base = config_path.parent().unwrap_or_else(|| Path::new("."));
+    Config::parse_str(&text, base, false)
+        .map(|cfg| if cfg.home.panel_port == 0 { 3000 } else { cfg.home.panel_port })
+        .unwrap_or(3000)
+}
+
+fn detect_existing_home_service(config_path: &Path) -> Option<u16> {
+    if !config_path.is_file() {
+        return None;
+    }
+    let port = configured_panel_port(config_path);
+    probe_home_health(port).then_some(port)
+}
+
+fn post_local_restart(port: u16) -> bool {
+    let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port);
+    let Ok(mut stream) = TcpStream::connect_timeout(&addr, Duration::from_millis(500)) else {
+        return false;
+    };
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(1200)));
+    let _ = stream.set_write_timeout(Some(Duration::from_millis(500)));
+    let req = "POST /api/system/restart-local HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Requested-With: nsgogogo-home\r\nX-NSGG-Launcher: 1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    if stream.write_all(req.as_bytes()).is_err() {
+        return false;
+    }
+    let mut buf = Vec::with_capacity(1024);
+    let mut chunk = [0u8; 256];
+    loop {
+        match stream.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => {
+                buf.extend_from_slice(&chunk[..n]);
+                if buf.len() >= 2048 {
+                    break;
+                }
+            }
+            Err(_) => break,
+        }
+    }
+    String::from_utf8_lossy(&buf).contains("\"ok\":true")
+}
+
+fn ensure_default_config_if_missing(config_path: &Path) -> Result<(), String> {
+    if config_path.exists() {
+        return Ok(());
+    }
+    if let Some(parent) = config_path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent).map_err(|err| format!("创建配置目录失败：{err}"))?;
+    }
+    let text = config::windows_default_config_toml(3000);
+    crate::secure::write_atomic(config_path, text.as_bytes(), 0o600)
+        .map_err(|err| format!("写入默认配置失败：{err}"))
+}
+
+/// 开机前置后台服务监管模式（由计划任务在用户登录前以当前用户 S4U 启动）。
+/// 无窗口：拉起 `--server` 子进程、子进程退出 75（网页重启/更新）时按需替换并重启，异常退出自动重启。
+fn run_background_service(cli: Cli) -> i32 {
+    let config_path = cli.config.unwrap_or_else(config::default_config_path);
+    launcher_log(&format!(
+        "service supervisor start pid={} config={}",
+        std::process::id(),
+        config_path.display()
+    ));
+    let name = wide("Global\\NSGoGoGoHomeService");
+    let handle = unsafe { CreateMutexW(std::ptr::null(), 0, name.as_ptr()) } as isize;
+    if handle != 0 && unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+        launcher_log("service supervisor: another instance already running; exiting");
+        return 0;
+    }
+    if let Err(err) = ensure_default_config_if_missing(&config_path) {
+        launcher_log(&format!("service supervisor config init failed: {err}"));
+        return 1;
+    }
+    loop {
+        let port = configured_panel_port(&config_path);
+        if probe_home_health(port) {
+            launcher_log(&format!(
+                "service supervisor: Home already serving on port {port}; exiting supervisor"
+            ));
+            return 0;
+        }
+        let log_dir = config::windows_log_dir();
+        if let Err(err) = fs::create_dir_all(&log_dir) {
+            launcher_log(&format!("service supervisor create log dir failed: {err}"));
+            std::thread::sleep(Duration::from_secs(2));
+            continue;
+        }
+        let log_path = log_dir.join("server.log");
+        let file = match OpenOptions::new().create(true).append(true).open(&log_path) {
+            Ok(file) => file,
+            Err(err) => {
+                launcher_log(&format!("service supervisor open server.log failed: {err}"));
+                std::thread::sleep(Duration::from_secs(2));
+                continue;
+            }
+        };
+        let _ = writeln!(&file, "\n===== 后台服务启动 NSGoGoGo Home =====");
+        let stdout = match file.try_clone() {
+            Ok(clone) => clone,
+            Err(err) => {
+                launcher_log(&format!("service supervisor clone log handle failed: {err}"));
+                std::thread::sleep(Duration::from_secs(2));
+                continue;
+            }
+        };
+        let exe = match std::env::current_exe() {
+            Ok(path) => path,
+            Err(err) => {
+                launcher_log(&format!("service supervisor current_exe failed: {err}"));
+                return 1;
+            }
+        };
+        let mut cmd = Command::new(&exe);
+        cmd.arg("--server")
+            .arg("--config")
+            .arg(&config_path)
+            .stdin(Stdio::null())
+            .stdout(Stdio::from(stdout))
+            .stderr(Stdio::from(file))
+            .creation_flags(CREATE_NO_WINDOW);
+        if let Some(dir) = exe.parent() {
+            cmd.current_dir(dir);
+        }
+        let mut child = match cmd.spawn() {
+            Ok(child) => child,
+            Err(err) => {
+                launcher_log(&format!("service supervisor spawn server failed: {err}"));
+                std::thread::sleep(Duration::from_secs(2));
+                continue;
+            }
+        };
+        launcher_log(&format!(
+            "service supervisor started child pid={} port={}",
+            child.id(),
+            port
+        ));
+        let code = loop {
+            match child.try_wait() {
+                Ok(Some(status)) => break status.code().unwrap_or(-1),
+                Ok(None) => std::thread::sleep(Duration::from_millis(200)),
+                Err(err) => {
+                    launcher_log(&format!("service supervisor wait failed: {err}"));
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    break -1;
+                }
+            }
+        };
+        launcher_log(&format!("service supervisor child exited code={code}"));
+        if code == 75 {
+            if spawn_update_helper(&config_path, true) {
+                return 0;
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        } else {
+            std::thread::sleep(Duration::from_secs(1));
+        }
+    }
+}
+
+fn xml_escape(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
+}
+
+fn current_user_sid() -> Option<String> {
+    let output = Command::new("whoami.exe")
+        .args(["/user", "/fo", "csv", "/nh"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&output.stdout);
+    text.split([',', '"', '\r', '\n', ' '])
+        .map(str::trim)
+        .find(|part| part.starts_with("S-1-"))
+        .map(ToString::to_string)
+}
+
+fn prelogin_task_xml(exe: &Path, config_path: &Path, sid: &str) -> String {
+    let cmd = xml_escape(&format!("\"{}\"", exe.display()));
+    let args = xml_escape(&format!("--service --config \"{}\"", config_path.display()));
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\n<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\n  <Triggers><BootTrigger><Enabled>true</Enabled><Delay>PT5S</Delay></BootTrigger></Triggers>\n  <Principals><Principal id=\"Author\"><UserId>{sid}</UserId><LogonType>S4U</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>\n  <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><AllowHardTerminate>true</AllowHardTerminate><StartWhenAvailable>true</StartWhenAvailable><RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable><IdleSettings><StopOnIdleEnd>false</StopOnIdleEnd><RestartOnIdle>false</RestartOnIdle></IdleSettings><AllowStartOnDemand>true</AllowStartOnDemand><Enabled>true</Enabled><Hidden>false</Hidden><RunOnlyIfIdle>false</RunOnlyIfIdle><WakeToRun>false</WakeToRun><ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Priority>7</Priority></Settings>\n  <Actions Context=\"Author\"><Exec><Command>{cmd}</Command><Arguments>{args}</Arguments></Exec></Actions>\n</Task>\n"
+    )
+}
+
+fn install_prelogin_task(cli: Cli) -> i32 {
+    let config_path = cli.config.unwrap_or_else(config::default_config_path);
+    if let Err(err) = ensure_default_config_if_missing(&config_path) {
+        launcher_log(&format!("install service: {err}"));
+        return 1;
+    }
+    let exe = match std::env::current_exe() {
+        Ok(path) => path,
+        Err(err) => {
+            launcher_log(&format!("install service: current_exe failed: {err}"));
+            return 1;
+        }
+    };
+    let Some(sid) = current_user_sid() else {
+        launcher_log("install service: failed to resolve current user SID");
+        return 1;
+    };
+    let xml = prelogin_task_xml(&exe, &config_path, &sid);
+    let parent = config_path.parent().unwrap_or_else(|| Path::new("."));
+    let xml_path = parent.join("service-task.xml");
+    let mut bytes = Vec::with_capacity(xml.len() * 2 + 2);
+    bytes.extend_from_slice(&[0xFF, 0xFE]);
+    for unit in xml.encode_utf16() {
+        bytes.extend_from_slice(&unit.to_le_bytes());
+    }
+    if let Err(err) = fs::write(&xml_path, &bytes) {
+        launcher_log(&format!("install service: write xml failed: {err}"));
+        return 1;
+    }
+    let _ = Command::new("schtasks.exe")
+        .args(["/End", "/TN", SERVICE_TASK_NAME])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output();
+    let output = Command::new("schtasks.exe")
+        .args(["/Create", "/TN", SERVICE_TASK_NAME, "/XML"])
+        .arg(&xml_path)
+        .arg("/F")
+        .creation_flags(CREATE_NO_WINDOW)
+        .output();
+    let _ = fs::remove_file(&xml_path);
+    match output {
+        Ok(out) if out.status.success() => {
+            launcher_log(&format!(
+                "install service: scheduled task {SERVICE_TASK_NAME} created for {} config={}",
+                exe.display(),
+                config_path.display()
+            ));
+            0
+        }
+        Ok(out) => {
+            launcher_log(&format!(
+                "install service: schtasks failed status={} stderr={} stdout={}",
+                out.status,
+                String::from_utf8_lossy(&out.stderr).trim(),
+                String::from_utf8_lossy(&out.stdout).trim()
+            ));
+            1
+        }
+        Err(err) => {
+            launcher_log(&format!("install service: spawn schtasks failed: {err}"));
+            1
+        }
+    }
+}
+
+fn uninstall_prelogin_task() -> i32 {
+    let _ = Command::new("schtasks.exe")
+        .args(["/End", "/TN", SERVICE_TASK_NAME])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output();
+    match Command::new("schtasks.exe")
+        .args(["/Delete", "/TN", SERVICE_TASK_NAME, "/F"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+    {
+        Ok(out) if out.status.success() => {
+            launcher_log("uninstall service: scheduled task deleted");
+            0
+        }
+        Ok(out) => {
+            launcher_log(&format!(
+                "uninstall service: schtasks failed status={} stderr={}",
+                out.status,
+                String::from_utf8_lossy(&out.stderr).trim()
+            ));
+            1
+        }
+        Err(err) => {
+            launcher_log(&format!("uninstall service: spawn schtasks failed: {err}"));
+            1
+        }
+    }
 }
 
 fn run_server_process(cli: Cli) -> i32 {
@@ -293,8 +624,9 @@ fn finish_update_process(cli: Cli) -> i32 {
         .ok()
         .and_then(|value| value.parse::<u32>().ok());
     let pending_path = std::env::var_os("NSGG_UPDATE_PENDING").map(PathBuf::from);
+    let relaunch_service = std::env::var("NSGG_UPDATE_SERVICE").as_deref() == Ok("1");
     launcher_log(&format!(
-        "update helper started pid={} target={:?} wait_pid={wait_pid:?}",
+        "update helper started pid={} target={:?} wait_pid={wait_pid:?} service={relaunch_service}",
         std::process::id(),
         target
     ));
@@ -347,6 +679,9 @@ fn finish_update_process(cli: Cli) -> i32 {
         let _ = fs::remove_file(path);
     }
     let mut cmd = Command::new(&target);
+    if relaunch_service {
+        cmd.arg("--service");
+    }
     cmd.arg("--config")
         .arg(&config_path)
         .env_remove("NSGG_FINISH_UPDATE")
@@ -354,13 +689,20 @@ fn finish_update_process(cli: Cli) -> i32 {
         .env_remove("NSGG_UPDATE_CONFIG")
         .env_remove("NSGG_UPDATE_WAIT_PID")
         .env_remove("NSGG_UPDATE_PENDING")
-        .env("NSGG_FORCE_SHOW", "1")
-        .stdin(Stdio::null())
+        .env_remove("NSGG_UPDATE_SERVICE");
+    if !relaunch_service {
+        cmd.env("NSGG_FORCE_SHOW", "1");
+    }
+    cmd.stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
     match cmd.spawn() {
         Ok(_) => {
-            launcher_log(&format!("update helper installed and relaunched {}", target.display()));
+            launcher_log(&format!(
+                "update helper installed and relaunched {}{}",
+                target.display(),
+                if relaunch_service { " (service mode)" } else { "" }
+            ));
             0
         }
         Err(err) => {
@@ -417,18 +759,28 @@ fn run_launcher(cli: Cli) -> i32 {
     let config_path = cli
         .config
         .unwrap_or_else(config::default_config_path);
-    let (config_path, port) = match ensure_config_and_port(config_path) {
-        Ok(value) => value,
-        Err(err) => {
-            launcher_log(&format!("init config failed: {err}"));
-            msg_box(
-                0,
-                &format!("无法初始化 NSGoGoGo Home：\n{err}"),
-                "NSGoGoGo Home",
-                MB_OK | MB_ICONERROR,
-            );
-            return 1;
-        }
+    // 开机前置后台服务已在运行时：只作为界面外壳附着，不再启动第二个服务进程，也不改写配置端口。
+    let existing_service = detect_existing_home_service(&config_path);
+    let (config_path, port, external) = if let Some(port) = existing_service {
+        launcher_log(&format!(
+            "existing background service detected on port {port}; attaching launcher UI"
+        ));
+        (config_path, port, true)
+    } else {
+        let (config_path, port) = match ensure_config_and_port(config_path) {
+            Ok(value) => value,
+            Err(err) => {
+                launcher_log(&format!("init config failed: {err}"));
+                msg_box(
+                    0,
+                    &format!("无法初始化 NSGoGoGo Home：\n{err}"),
+                    "NSGoGoGo Home",
+                    MB_OK | MB_ICONERROR,
+                );
+                return 1;
+            }
+        };
+        (config_path, port, false)
     };
     // 已开启自启时自动修复过期的注册表命令行/备用启动脚本（程序路径变化、隐藏偏好变化等）。
     if let Some(message) = autostart::ensure_healthy(&config_path) {
@@ -547,6 +899,7 @@ fn run_launcher(cli: Cli) -> i32 {
             child: None,
             handles,
             hide_on_startup: prefs.hide_on_startup,
+            external,
         });
     }
     create_controls(hwnd_isize, hinstance, dpi, port);
@@ -569,9 +922,13 @@ fn run_launcher(cli: Cli) -> i32 {
                 );
             }
             update_url_locked(launcher);
-            match start_child_locked(launcher) {
-                Ok(()) => set_status_locked(launcher, "正在启动服务…", 0),
-                Err(_err) => set_status_locked(launcher, "启动失败", 2),
+            if launcher.external {
+                set_status_locked(launcher, "服务运行中（后台）", 1);
+            } else {
+                match start_child_locked(launcher) {
+                    Ok(()) => set_status_locked(launcher, "正在启动服务…", 0),
+                    Err(_err) => set_status_locked(launcher, "启动失败", 2),
+                }
             }
         }
     }
@@ -976,6 +1333,46 @@ fn apply_port_from_control(hwnd: isize) {
     ));
     let mut guard = LAUNCHER.lock().unwrap_or_else(|e| e.into_inner());
     let Some(launcher) = guard.as_mut() else { return };
+    if launcher.external {
+        if desired == launcher.port {
+            set_status_locked(launcher, "服务运行中（后台）", 1);
+            return;
+        }
+        let old_port = launcher.port;
+        let actual = match pick_panel_port(desired, dns_port) {
+            Ok(p) => p,
+            Err(err) => {
+                launcher_log(&format!("apply port (external): pick failed: {err}"));
+                drop(guard);
+                msg_box(hwnd, &err, "网页端口", MB_OK | MB_ICONERROR);
+                return;
+            }
+        };
+        let result = (|| -> Result<(), String> {
+            let text = fs::read_to_string(&config_path).map_err(|err| format!("读取配置失败：{err}"))?;
+            let updated = config::update_home_panel_toml(&text, "127.0.0.1", actual);
+            let base = config_path.parent().unwrap_or_else(|| Path::new("."));
+            Config::parse_str(&updated, base, false)
+                .map_err(|err| format!("配置校验失败：{err:#}"))?;
+            crate::secure::write_atomic(&config_path, updated.as_bytes(), 0o600)
+                .map_err(|err| format!("保存配置失败：{err}"))
+        })();
+        if let Err(err) = result {
+            launcher_log(&format!("apply port (external): save failed: {err}"));
+            drop(guard);
+            msg_box(hwnd, &err, "网页端口", MB_OK | MB_ICONERROR);
+            return;
+        }
+        launcher.port = actual;
+        launcher.handles.probe_failures = 0;
+        update_url_locked(launcher);
+        set_status_locked(launcher, "正在重启服务…", 0);
+        launcher_log(&format!(
+            "apply port (external): desired={desired} picked={actual} old_port={old_port}; requesting background restart"
+        ));
+        let _ = post_local_restart(old_port);
+        return;
+    }
     set_status_locked(launcher, "正在重启服务…", 0);
     // 先停掉自己的旧服务再探测端口：否则应用当前相同端口时会把自己的监听误判为“被占用”而每次 +1。
     stop_child_locked(launcher, 3500);
@@ -1033,6 +1430,20 @@ fn restart_from_control(hwnd: isize) {
     let mut guard = LAUNCHER.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(launcher) = guard.as_mut() {
         set_status_locked(launcher, "正在重启服务…", 0);
+        if launcher.external {
+            let port = launcher.port;
+            drop(guard);
+            if post_local_restart(port) {
+                launcher_log(&format!(
+                    "restart from launcher requested background service restart on port {port}"
+                ));
+            } else {
+                launcher_log(&format!(
+                    "restart from launcher failed to contact background service on port {port}"
+                ));
+            }
+            return;
+        }
         stop_child_locked(launcher, 3500);
         if let Err(err) = start_child_locked(launcher) {
             set_status_locked(launcher, "启动失败", 2);
@@ -1278,10 +1689,20 @@ fn show_main_window(hwnd: isize) {
 }
 
 fn exit_launcher(hwnd: isize, confirm: bool) {
+    let external = LAUNCHER
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .is_some_and(|launcher| launcher.external);
     if confirm {
+        let question = if external {
+            "退出启动窗口后，后台 DNS 服务会继续运行（适合系统 DNS 指向 127.0.0.1）。\n确定退出启动窗口吗？"
+        } else {
+            "退出 NSGoGoGo Home 将停止 DNS 服务。\n确定要退出吗？"
+        };
         let answer = msg_box(
             hwnd,
-            "退出 NSGoGoGo Home 将停止 DNS 服务。\n确定要退出吗？",
+            question,
             "NSGoGoGo Home",
             MB_YESNO | MB_ICONQUESTION,
         );
@@ -1289,7 +1710,11 @@ fn exit_launcher(hwnd: isize, confirm: bool) {
             return;
         }
     }
-    launcher_log("exit requested");
+    if external {
+        launcher_log("exit requested (background service remains)");
+    } else {
+        launcher_log("exit requested");
+    }
     remove_tray_icon(hwnd);
     unsafe {
         KillTimer(hwnd as HWND, TIMER_ID);
@@ -1317,9 +1742,18 @@ fn hide_to_tray(hwnd: isize) {
 }
 
 fn show_tray_menu(hwnd: isize) {
+    let external = LAUNCHER
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .is_some_and(|launcher| launcher.external);
     let show_text = wide("显示主窗口");
     let web_text = wide("打开网页面板");
-    let exit_text = wide("退出 NSGoGoGo Home");
+    let exit_text = wide(if external {
+        "退出启动窗口（后台 DNS 继续）"
+    } else {
+        "退出 NSGoGoGo Home"
+    });
     unsafe {
         let menu = CreatePopupMenu();
         if menu.is_null() {
@@ -1435,7 +1869,12 @@ fn config_data_dir(config_path: &Path) -> Option<PathBuf> {
 /// 服务进程因更新请求退出（退出码 75）时，若存在待应用更新则启动新 exe 作为更新助手，
 /// 由助手等待旧启动器退出后替换 exe 并重新拉起；成功接管时返回 true。
 fn try_launch_update_helper(launcher: &mut Launcher) -> bool {
-    let Some(data_dir) = config_data_dir(&launcher.config_path) else {
+    spawn_update_helper(&launcher.config_path, false)
+}
+
+/// 启动已下载的暂存新版本作为更新助手；service_mode=true 时助手替换 exe 后以 `--service` 重新拉起后台服务。
+fn spawn_update_helper(config_path: &Path, service_mode: bool) -> bool {
+    let Some(data_dir) = config_data_dir(config_path) else {
         return false;
     };
     let Some(pending) = crate::update::read_pending_update(&data_dir) else {
@@ -1470,10 +1909,10 @@ fn try_launch_update_helper(launcher: &mut Launcher) -> bool {
     };
     let mut cmd = Command::new(&staged);
     cmd.arg("--config")
-        .arg(&launcher.config_path)
+        .arg(config_path)
         .env("NSGG_FINISH_UPDATE", "1")
         .env("NSGG_UPDATE_TARGET", &target)
-        .env("NSGG_UPDATE_CONFIG", &launcher.config_path)
+        .env("NSGG_UPDATE_CONFIG", config_path)
         .env("NSGG_UPDATE_WAIT_PID", std::process::id().to_string())
         .env(
             "NSGG_UPDATE_PENDING",
@@ -1483,13 +1922,17 @@ fn try_launch_update_helper(launcher: &mut Launcher) -> bool {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .creation_flags(CREATE_NO_WINDOW);
+    if service_mode {
+        cmd.env("NSGG_UPDATE_SERVICE", "1");
+    }
     match cmd.spawn() {
         Ok(child) => {
             launcher_log(&format!(
-                "update helper spawned pid={} version={} staged={}",
+                "update helper spawned pid={} version={} staged={} service={}",
                 child.id(),
                 pending.version,
-                staged.display()
+                staged.display(),
+                service_mode
             ));
             true
         }
@@ -1566,6 +2009,30 @@ fn timer_tick() {
     let Some(launcher) = guard.as_mut() else {
         return;
     };
+    if launcher.external {
+        if probe_home_health(launcher.port) {
+            launcher.handles.probe_failures = 0;
+            set_status_locked(launcher, "服务运行中（后台）", 1);
+            return;
+        }
+        launcher.handles.probe_failures = launcher.handles.probe_failures.saturating_add(1);
+        if launcher.handles.probe_failures >= 12 {
+            // 后台服务长时间不可用（任务被删除/异常退出）：回退为启动器托管子进程，保证 DNS 不中断。
+            launcher_log("background service unavailable; taking over with managed child");
+            launcher.external = false;
+            launcher.handles.probe_failures = 0;
+            set_status_locked(launcher, "正在启动服务…", 0);
+            if let Err(err) = start_child_locked(launcher) {
+                launcher_log(&format!("takeover start child failed: {err}"));
+                set_status_locked(launcher, "启动失败", 2);
+            }
+            return;
+        }
+        if launcher.handles.probe_failures >= 2 {
+            set_status_locked(launcher, "正在重启服务…", 0);
+        }
+        return;
+    }
     let mut restart = false;
     let mut exit_for_update = false;
     if let Some(child) = launcher.child.as_mut() {

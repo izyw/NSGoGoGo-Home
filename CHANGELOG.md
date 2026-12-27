@@ -1,3 +1,25 @@
+## 0.4.6 - 2026-12-26
+
+- **国内路由默认开启跨组 hedge（`[performance].hedge_domestic`，默认 `true`）**：
+  - `PerformanceConfig` 新增 `hedge_domestic: bool`（serde default=true，旧配置无需修改即生效）；`hedge_delay_ms` 默认 300ms 写入 `config/home.toml.example` 与 `openwrt/config.toml`（`hedge_delay_ms = 300`）。
+  - 国内请求先走国内主组（默认 2 个上游并发）；仅当主组超过自适应 hedge 延迟（`2×EWMA+50ms` 夹在 100–300ms）仍未返回时，才并发询问国外备用组；谁先返回正向结果用谁；正常快速国内应答不受影响。日志/查询追踪的 `selection` 会显示 `hedge:primary:*` / `hedge:secondary:*`，`hedge=true`。
+  - 关闭方式：`config.toml` 的 `[performance]` 设 `hedge_domestic = false`（恢复“国内严格只用主组结果，失败后才 fallback”）。
+  - 办公室真机 A/B（Windows 11，独立测试实例 127.0.0.1:15361；Mock：国内主组 UDP 延迟 600ms，国外备用 UDP 0ms；10 个国内冷域名 `*.baidu.com`）：关闭 hedge 时 p50 **606.6ms** / p95 **624.5ms**（10/10 NOERROR）；开启时前 3 条 **321.2–336.1ms**（300ms hedge 延迟 + 20–35ms），随后主组 3 次 hedge 失败触发熔断，余下 **2.8–15.5ms**，p50 14.6ms / p95 336.1ms（10/10 NOERROR）。同一实例 `--check` 配置有效。测试配置/临时目录已清理，生产配置未受影响。
+- **Windows 开机前 DNS 后台服务（解决“系统 DNS=127.0.0.1 时重启/未登录无法解析”）**：
+  - 新增 `--service` 无窗口后台服务监管模式：作为计划任务在用户登录前启动，拉起 `--server` 子进程；子进程异常退出自动重启；网页重启（退出码 75）自动拉起新子进程；更新时复用更新助手并在替换 exe 后以 `--service --config` 重新拉起服务（新增 `NSGG_UPDATE_SERVICE=1` 环境变量路径）。
+  - 新增 `--install-service` / `--uninstall-service`（需管理员）：生成 S4U（不保存密码）计划任务 `NSGoGoGoHomeService`（BootTrigger 延迟 5 秒，按当前用户 SID，无执行时间限制）。`windows/install-windows.ps1` 在管理员运行时自动注册，并提示非管理员手动命令；`windows/README-Windows.txt` 新增说明。
+  - 启动器新增后台服务检测与附着：启动时探测 `http://127.0.0.1:<panel_port>/api/health`，若后台服务已在运行则不再启动第二个服务、不改写配置端口，窗口/托盘作为界面壳（状态“服务运行中（后台）”）；退出启动器不停止后台 DNS；若后台服务持续 6 秒不可用则自动回退为启动器托管子进程。附着模式点击「重启服务」/修改网页端口通过本机回环接口 `POST /api/system/restart-local`（仅 Windows + 回环来源 + `X-NSGG-Launcher: 1` + `X-Requested-With`）请求后台服务退出并由服务监管重启。
+  - 办公室 Windows 11 真机验证：
+    - `--install-service` 返回 0；任务 Principal=`lenovo`、LogonType=`S4U`、RunLevel=`Limited`、Trigger=`MSFT_TaskBootTrigger:True`、Action=`"...\NSGoGoGo-Home.exe" --service --config "...\config.toml"`。
+    - 触发任务：service supervisor + `--server` 子进程均运行在 **Session 0**；`/api/health` 返回 0.4.6；0.4.5 端口 3000 监听正常。
+    - 交互会话启动启动器：日志 `existing background service detected on port 3000; attaching launcher UI`，仅存在 1 个 `--server` 进程；托盘添加成功，面板健康；结束启动器进程后健康接口继续 200。
+    - 本机重启接口：`POST /api/system/restart-local` 返回 200，服务监管日志 `child exited code=75` → 拉起新子进程（pid 改变），健康恢复。
+    - 后台服务模式自动更新：本地 HTTP 清单（version 0.4.7，指向同内容 exe，SHA 校验）→ apply `updated=true,restart_required=true` → `update helper spawned ... service=true` → `update helper installed and relaunched ... (service mode)` → 新 `--service` 监管与新 `--server` 子进程启动，`/api/health` 正常。
+    - 卸载与回退：`--uninstall-service` 返回 0 且计划任务删除；无后台服务时启动器正常进入托管模式（`--server --managed`），托盘/服务/面板正常；重新 `--install-service` 后后台服务与附着均恢复。最终办公室状态：`NSGoGoGoHomeService` 运行中（Session 0：service supervisor + `--server`），交互启动器附着（Session 1，仅有 1 个 `--server` 进程），面板 3000/health 0.4.6；`nslookup www.baidu.com 127.0.0.1` 正常返回 A/AAAA；admin 已还原默认 admin/admin（`must_change_password=true`）。
+    - 托盘体验：附着模式托盘退出项显示「退出启动窗口（后台 DNS 继续）」，确认框说明退出后后台服务继续运行；托管模式仍是「退出 NSGoGoGo Home」并提示会停止 DNS。
+  - 限制与注意：未执行真实重启/登录界面测试（测试通过 `Start-ScheduledTask` 触发 Boot 计划任务模拟；任务为 S4U BootTrigger，登录前不依赖桌面会话）；开机前 v2rayN 等代理软件尚未启动，需要代理的国外上游在未登录阶段可能不可用，国内直连上游正常；如国外上游全部依赖代理，建议把国外组保留至少一个可直连 DoH 或在登录前仅依赖国内解析。
+- **测试**：`cargo test --locked` **153 passed**；Linux 全目标 clippy、Windows 目标 `--bin` clippy 零警告；新增配置单测 `hedge_domestic_defaults_true_and_roundtrips_false`（旧配置无该字段默认 true、设 false 生效）、Resolver 单测 `domestic_hedge_defaults_on_and_can_be_disabled`。
+
 ## 0.4.5 - 2026-12-26
 
 - **首次登录强制改密**：新建实例仍初始化为 `admin/admin`（`must_change_password=true`），登录后后端只放行 `/api/session`、`/api/password`、`/api/health`、`/api/login`（`/api/logout` 可选），其余 `/api/*` 返回 403 `password_change_required`；面板显示不可关闭弹窗（当前密码＋新密码＋确认），改密成功后直接进入。本地实测：改密前 `/api/overview` 403，改密后 200；办公室 0.4.5 升级后同样进入强制改密流程。网络体检移除 `default_password` 项（不再有“默认密码”告警）。

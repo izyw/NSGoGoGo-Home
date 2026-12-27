@@ -76,7 +76,19 @@ Windows 版的“网页端口/监听地址”由桌面小窗口统一管理（�
 - data\cache.bin              缓存快照（退出/重启时保存）
 - logs\server.log             进程标准输出日志（网页“实时日志”读取的是同一进程内存日志）
 
-七、版本更新
+七、开机前 DNS 后台服务（把系统 DNS 设为 127.0.0.1 时强烈建议）
+--------------------------------------------------------------------
+Windows 普通开机自启要等用户登录桌面才运行；如果系统 DNS 已指向 127.0.0.1，重启后在登录界面前
+DNS 无法解析。可在“管理员 PowerShell”运行：
+
+  & "$env:LOCALAPPDATA\Programs\NSGoGoGo Home\NSGoGoGo-Home.exe" --install-service
+
+它注册计划任务 NSGoGoGoHomeService：开机 5 秒后在后台以当前用户启动 DNS 服务（不需要保存密码），
+登录桌面后启动器会自动识别并只显示界面/托盘，不会再启动第二份服务；退出启动器不影响后台 DNS。
+取消：把 --install-service 改为 --uninstall-service 后执行；也可用“任务计划程序”删除该任务。
+说明：开机前 v2rayN 等代理软件尚未运行，需要代理的国外上游在登录前可能暂不可用；国内直连上游正常。
+
+八、版本更新
 ------------
 网页左侧“更新”页支持检查更新、自动更新设置与一键安装，默认使用 GitHub Releases 官方清单
 （https://github.com/izyw/NSGoGoGo-Home/releases/latest/download/latest.json，也可填写自建清单）。
@@ -85,8 +97,8 @@ NSGoGoGo-Home.exe（旧版保留为 NSGoGoGo-Home.exe.previous）→ 自动重�
 配置、缓存、账号与数据都保存在 %LOCALAPPDATA%\NSGoGoGo Home\，更新不会丢失。
 也可以在托盘菜单退出后，手动下载最新 Windows 压缩包并替换 exe。
 
-八、卸载
+九、卸载
 --------
-1. 取消窗口中的“开机自启”和“启动时隐藏到托盘”，再右键托盘图标选择“退出 NSGoGoGo Home”（仅点窗口 X 只会隐藏到托盘，服务仍运行）；
+1. 取消窗口中的“开机自启”和“启动时隐藏到托盘”，再右键托盘图标选择“退出 NSGoGoGo Home”（仅点窗口 X 只会隐藏到托盘，服务仍运行）；如安装过开机前服务，请在管理员 PowerShell 运行 `"$env:LOCALAPPDATA\Programs\NSGoGoGo Home\NSGoGoGo-Home.exe" --uninstall-service` 并结束后台进程；
 2. 删除 %LOCALAPPDATA%\Programs\NSGoGoGo Home 目录和开始菜单快捷方式；
 3. 如需清除全部设置/缓存，再删除 %LOCALAPPDATA%\NSGoGoGo Home 目录。

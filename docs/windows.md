@@ -142,3 +142,23 @@ CARGO_TARGET_DIR=/root/.hermes/workspace/NSGoGoGo/target CARGO_NET_OFFLINE=true 
 - **面板重启**：`POST /api/system/restart` 后子进程退出（code=75），启动器重新拉起子进程，面板恢复健康。
 - **自动更新 0.4.4 → 0.4.5**：0.4.4 面板把更新清单指向本机更新的 0.4.5 清单（HTTP 本机端口）并执行检查/安装：`/api/update/check` 返回 `has_update=true`、`latest_version=0.4.5`；`/api/update/apply` 返回 `updated=true`、`restart_required=true`；启动器日志记录 `child exited code=75` → `update helper spawned ... version=0.4.5` → `update helper installed and relaunched ...`；约 10 秒后 `/api/health` 返回 `version=0.4.5`，安装目录出现 `NSGoGoGo-Home.exe.previous`，配置、DNS 端口、开机自启和会话数据保留（`data/updates/` 中的暂存 exe 未自动删除，可手动清理）。
 - **限制**：未执行实际重启/注销再登录（办公室电脑没有可用的控制台自动登录凭据，无法在不影响现有远程连接的情况下重新登录）；需要时请在本机注销/重启后确认登录桌面时托盘出现即可。Windows 版仍是“用户登录后启动”（HKCU Run），若系统 DNS 已指向 `127.0.0.1`，重启后请先登录 Windows 再上网；需要无人登录常驻时请使用 OpenWrt/Linux 版本。
+
+
+## 0.4.6 开机前 DNS 后台服务（解决系统 DNS=127.0.0.1 时未登录无法解析）
+
+背景：Windows 普通自启项（HKCU Run）要等用户登录桌面后才运行；如果 Wi-Fi/以太网的 DNS 指向 `127.0.0.1`，重启后在登录界面阶段 Home 尚未启动，DNS 不可用（代理软件也未启动，需要代理的国外上游同样不可用）。
+
+用法（管理员 PowerShell）：
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\NSGoGoGo Home\NSGoGoGo-Home.exe" --install-service
+# 取消：
+& "$env:LOCALAPPDATA\Programs\NSGoGoGo Home\NSGoGoGo-Home.exe" --uninstall-service
+```
+
+- 注册计划任务 `NSGoGoGoHomeService`：`BootTrigger`（延迟 5 秒）、当前用户 SID、`LogonType=S4U`（不保存密码）、`RunLevel=Limited`、无执行时间限制。
+- 任务运行 `NSGoGoGo-Home.exe --service --config <config.toml>`：无窗口服务监管，负责拉起/自动重启 `--server` 子进程；网页「重启服务」退出码 75 由监管自动拉起；网页更新替换 exe 后更新助手以 `--service` 重新启动后台服务。
+- 登录桌面后启动器（HKCU Run）检测 `127.0.0.1:<panel_port>/api/health` 已由后台服务响应时**自动附着**：不再启动第二个服务、不改配置端口，仅显示小窗口/托盘；日志记录 `existing background service detected on port ...; attaching launcher UI`。退出启动器不会停止后台 DNS；后台服务持续不可用时启动器 6 秒后自动回退为托管子进程。
+- 实测（办公室 Windows 11，`Start-ScheduledTask` 模拟开机触发）：任务安装返回 0；启动后 `--service` 与 `--server` 均在 Session 0，`/api/health` 返回 0.4.6，DNS 端口 127.0.0.1:53 + [::1]:53；登录启动器附着后仅 1 个 `--server` 进程，托盘正常；结束启动器后健康继续；`POST /api/system/restart-local` 触发子进程退出 75、服务监管拉起新子进程；本地更新清单模拟升级后日志确认 `update helper ... service=true` → `relaunched ... (service mode)`，新监管/子进程健康。
+- 托盘/退出：附着后台服务时托盘菜单显示「退出启动窗口（后台 DNS 继续）」，确认框说明退出后后台服务继续；无后台服务时仍显示「退出 NSGoGoGo Home」并提示会停止 DNS。`--uninstall-service` 可卸载计划任务（已验证返回 0 且任务删除）；卸载后在启动器启动会回退普通托管模式（`--server --managed`），实测 health 0.4.6、托盘正常。
+- 注意：开机前 v2rayN/Clash 等代理软件尚未运行，国外上游若全部依赖代理在未登录阶段可能暂不可用；国内直连上游正常。若国外组需要登录前可用，请保留一个无需代理的直连上游（或待登录后代理启动自动恢复）。真实主机的重启/登录界面未在本轮自动化中执行（用 Boot 计划任务启动模拟）。
