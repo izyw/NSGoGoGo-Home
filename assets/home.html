@@ -929,7 +929,7 @@ details.card>summary{outline:none}
         </details>
         <div class="card" id="upQuickCard">
           <div class="card-head">
-            <div><h3 data-i18n="up_quick_title">一键添加推荐上游</h3><span class="sub" data-i18n="up_quick_sub">点一下加入对应分组，不用填写参数；已存在则不会重复添加。「路由器 DNS」是你当前路由器/光猫的本地 DNS 转发（不是公共 DNS，也不保证最快）；探测到且可直连的「路由器上游 DNS / 运营商 DNS」也会作为候选显示。</span></div>
+            <div><h3 data-i18n="up_quick_title">一键添加推荐上游</h3><span class="sub" data-i18n="up_quick_sub">点一下加入对应分组，不用填写参数；已存在则不会重复添加。「路由器 DNS」是你当前路由器/光猫的本地 DNS 转发（不是公共 DNS，也不保证最快），实测是否更快请看「网络体检」</span></div>
           </div>
           <div class="preset-chips" id="upQuickChips" style="margin:0"></div>
         </div>
@@ -1935,7 +1935,7 @@ const I18N = {
     up_proxy:"Proxy", up_proxy_ph:"socks5h://127.0.0.1:port or http://127.0.0.1:port", up_proxy_help:"No proxy software on this machine, or this is a domestic upstream? Choose \"Direct (no proxy)\".", up_proxy_help_auto:"The usual local proxy port is filled in automatically; choose \"Custom proxy\" if your port is different.", up_proxy_help_custom:"Use the local port shown in your proxy app: socks5h://127.0.0.1:port or http://127.0.0.1:port",
     up_proxy_none:"No proxy (direct)", up_proxy_passwall:"Passwall (local port 1070)", up_proxy_openclash:"OpenClash (local port 7893)", up_proxy_clash:"Clash / Mihomo / FlClash / CMFA (local port 7890)", up_proxy_verge:"Clash Verge (local port 7897)", up_proxy_v2rayn:"v2rayN (local port 10808)", up_proxy_custom:"Custom proxy address…",
     up_proxy_badge:"proxy",
-    up_quick_title:"One-click recommended DNS", up_quick_sub:"If unsure, keep the defaults. Click to add. “Router DNS” is your local router relay — not guaranteed to be fastest. Reachable router-upstream / operator DNS servers are also offered as candidates.", up_quick_exists:"This upstream already exists", up_quick_added:"Added; hot-reloading now",
+    up_quick_title:"One-click recommended DNS", up_quick_sub:"If unsure, keep the defaults. Click to add. “Router DNS” is your local router relay — not guaranteed to be fastest.", up_quick_exists:"This upstream already exists", up_quick_added:"Added; hot-reloading now",
     up_advanced_summary:"Advanced (bootstrap IP / ECS; usually leave unchanged)",
     q_clear:"Clear filters", q_load_more:"Load more", q_paused_expand:"Auto-refresh paused while details are expanded", q_no_more:"All entries shown",
     q_trace_toggle:"Show technical details (decision trace)",
@@ -2296,9 +2296,6 @@ const state = {
   upstreamsData: null,
   gatewayInfo: null,
   gatewayLoaded: false,
-  upstreamCandidates: [],
-  candidatesLoaded: false,
-  candidatesLoading: false,
   quickChoices: [],
   updateStatus: null,
   updatePlatform: null,
@@ -2859,21 +2856,6 @@ async function loadUpstreams(silent) {
   state.upstreamsData = data;
   if (!state.modalOpen) renderUpstreams();
   if (!state.gatewayLoaded) loadSystemGateway();
-  loadUpstreamCandidates();
-}
-async function loadUpstreamCandidates() {
-  if (state.candidatesLoaded || state.candidatesLoading) return;
-  state.candidatesLoading = true;
-  try {
-    const data = await api("/api/system/upstream-candidates");
-    state.upstreamCandidates = Array.isArray(data && data.candidates) ? data.candidates : [];
-    state.candidatesLoaded = true;
-  } catch (_) {
-    state.upstreamCandidates = [];
-  } finally {
-    state.candidatesLoading = false;
-  }
-  if (state.upstreamsData && !state.modalOpen) renderUpstreams();
 }
 async function loadSystemGateway() {
   state.gatewayLoaded = true;
@@ -2910,13 +2892,6 @@ function renderUpstreamQuickAdd() {
   if (state.gatewayInfo) {
     choices.push({ group: "domestic", protocol: "udp", address: state.gatewayInfo + ":53", bootstrap: "",
       label: "路由器 DNS · " + state.gatewayInfo + ":53", en: "Router DNS · " + state.gatewayInfo + ":53", gateway: true });
-  }
-  for (const c of (state.upstreamCandidates || [])) {
-    if (!c || !c.address) continue;
-    const cGroup = c.group || "domestic";
-    const cProto = c.protocol || "udp";
-    const cLabel = state.lang === "en" ? (c.label_en || c.label || c.address) : (c.label || c.address);
-    choices.push({ group: cGroup, protocol: cProto, address: c.address, bootstrap: c.bootstrap || "", label: cLabel, en: c.label_en || c.label || c.address, dynamic: true });
   }
   choices.push(...QUICK_UPSTREAMS);
   state.quickChoices = choices;
