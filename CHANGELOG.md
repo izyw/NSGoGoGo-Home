@@ -1,3 +1,16 @@
+## 0.4.9 - 2026-12-26
+
+- **上游页「一键添加推荐 DNS」新增「路由器上游 DNS / 运营商 DNS」候选**：
+  - 新增 `GET /api/system/upstream-candidates`（需登录，结果缓存 120 秒），返回当前网络可用的候选（`domestic` / `udp` / `:53`）：
+    - `router_upstream`（尽力探测）：向默认网关 `网关:53` 并行查询 `whoami.akamai.net`（A）、`whoami.ds.akahelp.net`（TXT）、`o-o.myaddr.l.google.com`（TXT）；从应答中提取公网 IPv4 解析器出口地址（过滤私网/回环/链路本地/CGNAT 等），再逐个直连测试 `www.baidu.com` A 查询成功才作为候选。
+    - `operator`（运营商 DNS 候选）：内置 `202.99.216.113`、`202.97.131.178`（常见中国联通运营商 DNS），每次探测直连 53 端口解析 `www.baidu.com`，仅成功时显示，标签「运营商 DNS（联通）· IP:53」。
+    - 与已有上游地址相同的去重；自定义上游等其它逻辑不变。
+  - 面板：`loadUpstreams()` 后异步拉取候选，显示为「一键添加推荐 DNS」的额外 chip（分组国内/UDP，点一下加入）；`up_quick_sub` 中英文同步说明；静态 HTML 兜底文案同步。
+  - 办公室真机实测：从办公室电脑直连两枚运营商 DNS 均可用：`202.99.216.113` 解析 baidu/qq/taobao 约 5–8ms，`202.97.131.178` 约 4–25ms；`whoami.akamai.net` 对两枚与网关均返回 `127.0.0.1`（回环被过滤），TXT 查询经网关超时，因此本机路由器上游探测无可显示候选（已如实空列表）；UPnP/SSDP 探测路由器无响应。
+  - 说明：路由器实际配置的 WAN 上游 DNS 属于路由器内部状态，LAN 侧标准 DNS 协议无法直接读取；whoami 只能拿到「递归解析器的出口 IP」且可被路由器/运营商屏蔽，因此「读取路由器上游」只能尽力而为；运营商候选按当前网络实测可用性显示。
+- **v2rayN 分步指南**：按用户要求，删除 `up_guide_v2rayn_2`（中英文）及 README 中“注意：截图里的「DNS 设置」是配置 DNS 的窗口，不是设置代理端口的地方”提示句（静态 HTML 兜底同步）。
+- 验证：`cargo test --locked` **155 passed**（新增 `router_upstream_ips_parse_a_and_txt_and_filter_private`）；Linux 全目标 clippy、Windows 目标 `--bin` clippy 零警告；三平台打包。
+
 ## 0.4.8 - 2026-12-26
 
 - **修正 v2rayN 分步指南（面板「分步操作指南」中英文 + README）**：用户反馈原步骤把代理端口设置和 v2rayN 的「DNS 设置」窗口混在一起，且缺少同机/异机前提。

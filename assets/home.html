@@ -896,7 +896,7 @@ details.card>summary{outline:none}
             <b data-i18n="up_guide_v2rayn_t">v2rayN（v2ray 客户端）</b>
             <ol>
               <li data-i18n="up_guide_v2rayn_1">打开 v2rayN，导入订阅/添加节点，选中节点并启动内核；启动后主界面底部状态栏会显示 `本地:[mixed:10808]`（这就是本地混合监听端口）。</li>
-              <li data-i18n="up_guide_v2rayn_2">查看/修改端口：设置 → 参数设置 → 第一个页签「Core: 基础设置」→「本地混合监听端口」，默认 10808（同时监听 HTTP 和 SOCKS5）。注意：截图里的「DNS 设置」是配置 DNS 的窗口，不是设置代理端口的地方。</li>
+              <li data-i18n="up_guide_v2rayn_2">查看/修改端口：设置 → 参数设置 → 第一个页签「Core: 基础设置」→「本地混合监听端口」，默认 10808（同时监听 HTTP 和 SOCKS5）。</li>
               <li data-i18n="up_guide_v2rayn_3">本页国外 DoH 上游 → 代理方式选「用 v2rayN（本机 10808 端口）」→ 点「测试连接」成功 → 保存；端口改过就选「自定义代理地址」，填 socks5h://127.0.0.1:实际端口。前提：v2rayN 与 Home 在同一台电脑（127.0.0.1 才是同一台）；Home 在别的设备时要把 127.0.0.1 换成那台电脑的局域网 IP，并在 v2rayN 打开「允许来自局域网的连接」。这一步不需要改 v2rayN 的「DNS 设置」；直连 DNS 指向 Home 是另一个用途。</li>
               <li data-i18n="up_guide_v2rayn_4">想让经 v2rayN 的直连域名也走 Home：另去「设置 → DNS 设置 → DNS 基础设置」，把「直连 DNS」填 127.0.0.1:53（下拉框只接受预设时选 localhost，并确认 Windows 系统 DNS 已设为 127.0.0.1）；「远程 DNS」保持 1.1.1.1 或国外 DoH 都可以；不要启用另外两个「自定义 DNS」页签。</li>
             </ol>
@@ -929,7 +929,7 @@ details.card>summary{outline:none}
         </details>
         <div class="card" id="upQuickCard">
           <div class="card-head">
-            <div><h3 data-i18n="up_quick_title">一键添加推荐上游</h3><span class="sub" data-i18n="up_quick_sub">点一下加入对应分组，不用填写参数；已存在则不会重复添加。「路由器 DNS」是你当前路由器/光猫的本地 DNS 转发（不是公共 DNS，也不保证最快），实测是否更快请看「网络体检」</span></div>
+            <div><h3 data-i18n="up_quick_title">一键添加推荐上游</h3><span class="sub" data-i18n="up_quick_sub">点一下加入对应分组，不用填写参数；已存在则不会重复添加。「路由器 DNS」是你当前路由器/光猫的本地 DNS 转发（不是公共 DNS，也不保证最快）；探测到且可直连的「路由器上游 DNS / 运营商 DNS」也会作为候选显示。</span></div>
           </div>
           <div class="preset-chips" id="upQuickChips" style="margin:0"></div>
         </div>
@@ -1660,7 +1660,7 @@ const I18N = {
     up_guide_windows_3:"启动你的代理软件并选中可用节点（软件保持运行），然后按下面你用的软件设置。Home 直接连代理软件的本地端口，不依赖「系统代理」开关。",
     up_guide_v2rayn_t:"v2rayN（v2ray 客户端）",
     up_guide_v2rayn_1:"打开 v2rayN，导入订阅/添加节点，选中节点并启动内核；启动后主界面底部状态栏会显示 `本地:[mixed:10808]`（这就是本地混合监听端口）。",
-    up_guide_v2rayn_2:"查看/修改端口：设置 → 参数设置 → 第一个页签「Core: 基础设置」→「本地混合监听端口」，默认 10808（同时监听 HTTP 和 SOCKS5）。注意：截图里的「DNS 设置」是配置 DNS 的窗口，不是设置代理端口的地方。",
+    up_guide_v2rayn_2:"查看/修改端口：设置 → 参数设置 → 第一个页签「Core: 基础设置」→「本地混合监听端口」，默认 10808（同时监听 HTTP 和 SOCKS5）。",
     up_guide_v2rayn_3:"本页国外 DoH 上游 → 代理方式选「用 v2rayN（本机 10808 端口）」→ 点「测试连接」成功 → 保存；端口改过就选「自定义代理地址」，填 socks5h://127.0.0.1:实际端口。前提：v2rayN 与 Home 在同一台电脑（127.0.0.1 才是同一台）；Home 在别的设备时要把 127.0.0.1 换成那台电脑的局域网 IP，并在 v2rayN 打开「允许来自局域网的连接」。这一步不需要改 v2rayN 的「DNS 设置」；直连 DNS 指向 Home 是另一个用途。",
     up_guide_v2rayn_4:"想让经 v2rayN 的直连域名也走 Home：另去「设置 → DNS 设置 → DNS 基础设置」，把「直连 DNS」填 127.0.0.1:53（下拉框只接受预设时选 localhost，并确认 Windows 系统 DNS 已设为 127.0.0.1）；「远程 DNS」保持 1.1.1.1 或国外 DoH 都可以；不要启用另外两个「自定义 DNS」页签。",
     up_guide_verge_t:"Clash Verge / Clash Verge Rev",
@@ -1935,7 +1935,7 @@ const I18N = {
     up_proxy:"Proxy", up_proxy_ph:"socks5h://127.0.0.1:port or http://127.0.0.1:port", up_proxy_help:"No proxy software on this machine, or this is a domestic upstream? Choose \"Direct (no proxy)\".", up_proxy_help_auto:"The usual local proxy port is filled in automatically; choose \"Custom proxy\" if your port is different.", up_proxy_help_custom:"Use the local port shown in your proxy app: socks5h://127.0.0.1:port or http://127.0.0.1:port",
     up_proxy_none:"No proxy (direct)", up_proxy_passwall:"Passwall (local port 1070)", up_proxy_openclash:"OpenClash (local port 7893)", up_proxy_clash:"Clash / Mihomo / FlClash / CMFA (local port 7890)", up_proxy_verge:"Clash Verge (local port 7897)", up_proxy_v2rayn:"v2rayN (local port 10808)", up_proxy_custom:"Custom proxy address…",
     up_proxy_badge:"proxy",
-    up_quick_title:"One-click recommended DNS", up_quick_sub:"If unsure, keep the defaults. Click to add. “Router DNS” is your local router relay — not guaranteed to be fastest.", up_quick_exists:"This upstream already exists", up_quick_added:"Added; hot-reloading now",
+    up_quick_title:"One-click recommended DNS", up_quick_sub:"If unsure, keep the defaults. Click to add. “Router DNS” is your local router relay — not guaranteed to be fastest. Reachable router-upstream / operator DNS servers are also offered as candidates.", up_quick_exists:"This upstream already exists", up_quick_added:"Added; hot-reloading now",
     up_advanced_summary:"Advanced (bootstrap IP / ECS; usually leave unchanged)",
     q_clear:"Clear filters", q_load_more:"Load more", q_paused_expand:"Auto-refresh paused while details are expanded", q_no_more:"All entries shown",
     q_trace_toggle:"Show technical details (decision trace)",
@@ -2092,7 +2092,7 @@ const I18N = {
     up_guide_windows_3:"Start your proxy app and select a working node (keep it running), then configure it as described below. Home connects directly to the app's local port and does not depend on the System Proxy switch.",
     up_guide_v2rayn_t:"v2rayN (v2ray client)",
     up_guide_v2rayn_1:"Open v2rayN, import a subscription/add nodes, select a node and start the core; the bottom status bar shows Local:[mixed:10808] (the local mixed listening port).",
-    up_guide_v2rayn_2:"To view/change the port: Settings → Parameter Settings → first tab \"Core: Basic Settings\" → \"Local mixed listening port\", default 10808 (HTTP and SOCKS5 share it). Note: the \"DNS Settings\" window is for DNS, not for the proxy listening port.",
+    up_guide_v2rayn_2:"To view/change the port: Settings → Parameter Settings → first tab \"Core: Basic Settings\" → \"Local mixed listening port\", default 10808 (HTTP and SOCKS5 share it).",
     up_guide_v2rayn_3:"On this page, Foreign DoH upstream → Proxy: v2rayN (local port 10808) → Test connection succeeds → Save. If the port differs, choose Custom proxy and enter socks5h://127.0.0.1:REAL_PORT. Requirement: v2rayN and Home must be on the same PC; if Home runs on another device, replace 127.0.0.1 with that PC's LAN IP and enable \"Allow LAN connections\" in v2rayN. This step does not require changing v2rayN DNS Settings; pointing Direct DNS to Home is a separate use.",
     up_guide_v2rayn_4:"To make direct domains resolved by v2rayN also go through Home: separately open Settings → DNS Settings → DNS Basic Settings and set Direct DNS to 127.0.0.1:53 (or localhost if the combo only accepts presets, with Windows system DNS set to 127.0.0.1); Remote DNS can stay 1.1.1.1 or a foreign DoH; do not enable the two Custom DNS tabs.",
     up_guide_verge_t:"Clash Verge / Clash Verge Rev",
@@ -2296,6 +2296,9 @@ const state = {
   upstreamsData: null,
   gatewayInfo: null,
   gatewayLoaded: false,
+  upstreamCandidates: [],
+  candidatesLoaded: false,
+  candidatesLoading: false,
   quickChoices: [],
   updateStatus: null,
   updatePlatform: null,
@@ -2856,6 +2859,21 @@ async function loadUpstreams(silent) {
   state.upstreamsData = data;
   if (!state.modalOpen) renderUpstreams();
   if (!state.gatewayLoaded) loadSystemGateway();
+  loadUpstreamCandidates();
+}
+async function loadUpstreamCandidates() {
+  if (state.candidatesLoaded || state.candidatesLoading) return;
+  state.candidatesLoading = true;
+  try {
+    const data = await api("/api/system/upstream-candidates");
+    state.upstreamCandidates = Array.isArray(data && data.candidates) ? data.candidates : [];
+    state.candidatesLoaded = true;
+  } catch (_) {
+    state.upstreamCandidates = [];
+  } finally {
+    state.candidatesLoading = false;
+  }
+  if (state.upstreamsData && !state.modalOpen) renderUpstreams();
 }
 async function loadSystemGateway() {
   state.gatewayLoaded = true;
@@ -2892,6 +2910,13 @@ function renderUpstreamQuickAdd() {
   if (state.gatewayInfo) {
     choices.push({ group: "domestic", protocol: "udp", address: state.gatewayInfo + ":53", bootstrap: "",
       label: "路由器 DNS · " + state.gatewayInfo + ":53", en: "Router DNS · " + state.gatewayInfo + ":53", gateway: true });
+  }
+  for (const c of (state.upstreamCandidates || [])) {
+    if (!c || !c.address) continue;
+    const cGroup = c.group || "domestic";
+    const cProto = c.protocol || "udp";
+    const cLabel = state.lang === "en" ? (c.label_en || c.label || c.address) : (c.label || c.address);
+    choices.push({ group: cGroup, protocol: cProto, address: c.address, bootstrap: c.bootstrap || "", label: cLabel, en: c.label_en || c.label || c.address, dynamic: true });
   }
   choices.push(...QUICK_UPSTREAMS);
   state.quickChoices = choices;

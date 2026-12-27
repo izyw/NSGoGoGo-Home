@@ -10,8 +10,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
-use hickory_server::proto::op::{Message, MessageType, OpCode, Query};
-use hickory_server::proto::rr::{Name, RecordType};
+use hickory_server::proto::op::{Message, MessageType, OpCode, Query, ResponseCode};
+use hickory_server::proto::rr::{Name, RData, RecordType};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
@@ -778,6 +778,7 @@ async fn route(req: &Req, state: &HomePanelState, peer: IpAddr) -> HttpResponse 
         ("GET", "/api/network/checkup") => handle_network_checkup(state).await,
         ("POST", "/api/network/fix") => handle_network_fix(req, state).await,
         ("GET", "/api/system/gateway") => handle_system_gateway().await,
+        ("GET", "/api/system/upstream-candidates") => handle_upstream_candidates().await,
         ("GET", "/api/upstreams") => handle_upstreams(state),
         ("POST", "/api/upstreams") => handle_upstream_save(req, state).await,
         ("POST", "/api/upstreams/delete") => handle_upstream_delete(req, state).await,
@@ -1555,6 +1556,238 @@ async fn handle_system_gateway() -> HttpResponse {
         200,
         &json!({ "ok": true, "gateway": gateway, "system_proxy": system_proxy }),
     )
+}
+
+/// 运营商/ISP DNS 候选：仅在当前网络直连可用时才显示为「一键添加」候选。
+/// 202.99.216.113 / 202.97.131.178 是常见的中国联通运营商 DNS（山西/北方节点）。
+const OPERATOR_DNS_CANDIDATES: &[(&str, &str, &str)] = &[
+    (
+        "202.99.216.113",
+        "运营商 DNS（联通）· 202.99.216.113:53",
+        "Operator DNS (Unicom) · 202.99.216.113:53",
+    ),
+    (
+        "202.97.131.178",
+        "运营商 DNS（联通）· 202.97.131.178:53",
+        "Operator DNS (Unicom) · 202.97.131.178:53",
+    ),
+];
+const CANDIDATE_CACHE_TTL: Duration = Duration::from_secs(120);
+
+type CandidateCache = std::sync::Mutex<Option<(Instant, Value)>>;
+
+fn candidate_cache() -> &'static CandidateCache {
+    static CACHE: std::sync::OnceLock<CandidateCache> = std::sync::OnceLock::new();
+    CACHE.get_or_init(|| std::sync::Mutex::new(None))
+}
+
+/// 直接向 `server_ip:53` 发送一次 UDP DNS 查询（用于探测路由器出口 DNS 与运营商 DNS 是否可直连）。
+async fn udp_probe_query(
+    server_ip: &str,
+    qname: &str,
+    rtype: RecordType,
+    timeout_ms: u64,
+) -> Result<(Message, u64), String> {
+    let started = Instant::now();
+    let qname = Name::from_ascii(format!("{qname}.")).map_err(|err| err.to_string())?;
+    let mut msg = Message::new(rand::random::<u16>(), MessageType::Query, OpCode::Query);
+    msg.add_query(Query::query(qname, rtype));
+    msg.metadata.recursion_desired = true;
+    let bytes = msg.to_vec().map_err(|err| err.to_string())?;
+    let socket = tokio::net::UdpSocket::bind("0.0.0.0:0")
+        .await
+        .map_err(|err| err.to_string())?;
+    socket
+        .connect(format!("{server_ip}:53"))
+        .await
+        .map_err(|err| err.to_string())?;
+    let query = async {
+        socket.send(&bytes).await.map_err(|err| err.to_string())?;
+        let mut buf = [0u8; 4096];
+        let n = socket.recv(&mut buf).await.map_err(|err| err.to_string())?;
+        Message::from_vec(&buf[..n]).map_err(|err| err.to_string())
+    };
+    let response = tokio::time::timeout(Duration::from_millis(timeout_ms), query)
+        .await
+        .map_err(|_| "timeout".to_string())??;
+    let rtt_ms = started.elapsed().as_millis().min(u64::MAX as u128) as u64;
+    Ok((response, rtt_ms))
+}
+
+fn is_public_ipv4(ip: Ipv4Addr) -> bool {
+    let o = ip.octets();
+    !(ip.is_private()
+        || ip.is_loopback()
+        || ip.is_link_local()
+        || ip.is_unspecified()
+        || ip.is_broadcast()
+        || ip.is_multicast()
+        || o[0] == 0
+        || (o[0] == 100 && (o[1] & 0xc0) == 64)
+        || (o[0] == 192 && o[1] == 0 && o[2] == 0)
+        || (o[0] == 198 && (o[1] & 0xfe) == 18))
+}
+
+fn extract_ipv4_tokens(text: &str) -> Vec<Ipv4Addr> {
+    let mut out = Vec::new();
+    for token in text.split_whitespace() {
+        let cleaned = token.trim_matches(|c: char| !c.is_ascii_digit() && c != '.');
+        if let Ok(ip) = cleaned.parse::<Ipv4Addr>() {
+            out.push(ip);
+        }
+    }
+    out
+}
+
+/// 从 whoami 类响应中提取「解析器出口 IP」：A 记录直接是 IP；TXT 记录（Google/Akamai）从文本里提取 IPv4。
+fn router_upstream_ips_from_message(msg: &Message) -> Vec<Ipv4Addr> {
+    if msg.metadata.response_code != ResponseCode::NoError {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for record in &msg.answers {
+        match &record.data {
+            RData::A(a) => {
+                let ip = a.0;
+                if is_public_ipv4(ip) && !out.contains(&ip) {
+                    out.push(ip);
+                }
+            }
+            RData::TXT(txt) => {
+                let text = txt
+                    .txt_data
+                    .iter()
+                    .map(|part| String::from_utf8_lossy(part))
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                for ip in extract_ipv4_tokens(&text) {
+                    if is_public_ipv4(ip) && !out.contains(&ip) {
+                        out.push(ip);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+async fn probe_udp_answer(server_ip: &str, qname: &str, timeout_ms: u64) -> Option<u64> {
+    let (msg, rtt) = udp_probe_query(server_ip, qname, RecordType::A, timeout_ms)
+        .await
+        .ok()?;
+    if msg.metadata.response_code != ResponseCode::NoError {
+        return None;
+    }
+    let has_a = msg
+        .answers
+        .iter()
+        .any(|record| matches!(record.data, RData::A(_)));
+    has_a.then_some(rtt)
+}
+
+fn candidate_json(
+    ip: &str,
+    source: &str,
+    label: &str,
+    label_en: &str,
+    rtt_ms: u64,
+) -> Value {
+    json!({
+        "group": "domestic",
+        "protocol": "udp",
+        "address": format!("{ip}:53"),
+        "bootstrap": "",
+        "source": source,
+        "label": label,
+        "label_en": label_en,
+        "rtt_ms": rtt_ms,
+    })
+}
+
+/// 尽力探测「路由器 DNS（网关）访问的上游 DNS」：向网关查询 whoami 类域名获取解析器出口 IP，
+/// 再逐个测试能否从本机直连 53 端口正常解析。很多路由器/运营商不会给出可用结果（返回 127.0.0.1、
+/// 超时或只允许网关访问），此时返回空列表，不影响其它候选。
+async fn discover_router_upstream_candidates(gateway: Option<&str>) -> Vec<Value> {
+    let Some(gateway) = gateway else {
+        return Vec::new();
+    };
+    let (akamai, akahelp, google) = tokio::join!(
+        udp_probe_query(gateway, "whoami.akamai.net", RecordType::A, 1200),
+        udp_probe_query(gateway, "whoami.ds.akahelp.net", RecordType::TXT, 1200),
+        udp_probe_query(gateway, "o-o.myaddr.l.google.com", RecordType::TXT, 1200),
+    );
+    let mut ips: Vec<Ipv4Addr> = Vec::new();
+    for (msg, _) in [akamai, akahelp, google].into_iter().flatten() {
+        for ip in router_upstream_ips_from_message(&msg) {
+            if !ips.contains(&ip) {
+                ips.push(ip);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for ip in ips.into_iter().take(4) {
+        let ip_text = ip.to_string();
+        if ip_text == gateway {
+            continue;
+        }
+        if let Some(rtt) = probe_udp_answer(&ip_text, "www.baidu.com", 1200).await {
+            out.push(candidate_json(
+                &ip_text,
+                "router_upstream",
+                &format!("路由器上游 DNS · {ip_text}:53"),
+                &format!("Router upstream DNS · {ip_text}:53"),
+                rtt,
+            ));
+        }
+    }
+    out
+}
+
+async fn probe_operator_candidates() -> Vec<Value> {
+    let mut out = Vec::new();
+    for (ip, label, label_en) in OPERATOR_DNS_CANDIDATES {
+        if let Some(rtt) = probe_udp_answer(ip, "www.baidu.com", 1200).await {
+            out.push(candidate_json(ip, "operator", label, label_en, rtt));
+        }
+    }
+    out
+}
+
+async fn handle_upstream_candidates() -> HttpResponse {
+    if let Some((at, value)) = candidate_cache()
+        .lock()
+        .ok()
+        .and_then(|guard| guard.as_ref().cloned())
+        && at.elapsed() < CANDIDATE_CACHE_TTL
+    {
+        return json_resp(200, &value);
+    }
+    let gateway = tokio::task::spawn_blocking(crate::gateway::detect_default_gateway_v4)
+        .await
+        .ok()
+        .flatten();
+    let (mut router, operator) = tokio::join!(
+        discover_router_upstream_candidates(gateway.as_deref()),
+        probe_operator_candidates()
+    );
+    router.extend(operator);
+    // 去重（同一地址只保留一次，优先路由器上游在前）
+    let mut seen = std::collections::HashSet::new();
+    router.retain(|item| {
+        item.get("address")
+            .and_then(Value::as_str)
+            .is_some_and(|addr| seen.insert(addr.to_string()))
+    });
+    let payload = json!({
+        "ok": true,
+        "gateway": gateway,
+        "candidates": router,
+    });
+    if let Ok(mut guard) = candidate_cache().lock() {
+        *guard = Some((Instant::now(), payload.clone()));
+    }
+    json_resp(200, &payload)
 }
 
 fn netcheck_upstream_views(
@@ -3356,4 +3589,41 @@ mod tests {
         assert!(normalize_panel_query_name("bad domain", RecordType::A).is_none());
         assert!(normalize_panel_query_name("", RecordType::A).is_none());
     }
+    #[test]
+    fn router_upstream_ips_parse_a_and_txt_and_filter_private() {
+        let mut msg = Message::new(1, MessageType::Query, OpCode::Query);
+        msg.metadata.response_code = ResponseCode::NoError;
+        let name = Name::from_ascii("whoami.akamai.net.").unwrap();
+        msg.add_answer(hickory_server::proto::rr::Record::from_rdata(
+            name.clone(),
+            60,
+            RData::A(hickory_server::proto::rr::rdata::A(
+                "202.99.216.113".parse().unwrap(),
+            )),
+        ));
+        let txt = hickory_server::proto::rr::rdata::TXT::try_new(
+            ["ns 202.97.131.178", "ip 127.0.0.1", "ecs 10.0.0.0/8"]
+                .into_iter()
+                .map(|part| part.as_bytes().to_vec()),
+        )
+        .unwrap();
+        msg.add_answer(hickory_server::proto::rr::Record::from_rdata(
+            name,
+            60,
+            RData::TXT(txt),
+        ));
+        let ips = router_upstream_ips_from_message(&msg);
+        assert_eq!(
+            ips,
+            vec![
+                "202.99.216.113".parse::<Ipv4Addr>().unwrap(),
+                "202.97.131.178".parse::<Ipv4Addr>().unwrap()
+            ]
+        );
+        assert!(!is_public_ipv4("127.0.0.1".parse().unwrap()));
+        assert!(!is_public_ipv4("192.168.1.1".parse().unwrap()));
+        assert!(!is_public_ipv4("100.64.1.1".parse().unwrap()));
+        assert!(is_public_ipv4("202.99.216.113".parse().unwrap()));
+    }
+
 }

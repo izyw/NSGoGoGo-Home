@@ -8,14 +8,14 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MITNC--1.0%20(No%20Claude)-red.svg" alt="License: MITNC-1.0"></a>
   <img src="https://img.shields.io/badge/Rust-1.88%2B-orange.svg" alt="Rust 1.88+">
   <img src="https://img.shields.io/badge/platform-Linux%20%7C%20OpenWrt%20%7C%20Windows-lightgrey.svg" alt="Linux / OpenWrt / Windows">
-  <img src="https://img.shields.io/badge/tests-154%20passed-brightgreen.svg" alt="154 tests passed">
+  <img src="https://img.shields.io/badge/tests-155%20passed-brightgreen.svg" alt="155 tests passed">
 </p>
 
 面向家庭与小型局域网的 DNS 转发网关：局域网设备把 DNS 指向本机（UDP/TCP 53），
 本机按国内 / 国外域名分流，默认通过 **DoH / DoH3 / DoT / DoQ** 加密转发，也支持显式添加 **UDP / TCP** 明文上游（国内运营商 DNS 直连最快），
 并提供带账号登录、中英文切换、查询统计、查询日志和自动更新的可视化管理面板。
 
-- 版本：0.4.8
+- 版本：0.4.9
 - 可执行文件：`NSGoGoGo-Home`
 - 配置文件：`/etc/nsgogogo-home/config.toml`
 - 数据目录：`/var/lib/nsgogogo-home`
@@ -23,6 +23,7 @@
 - Windows x64：`NSGoGoGo-Home.exe`（小型启动窗口 + 全网页管理；`%LOCALAPPDATA%\NSGoGoGo Home\config.toml`；0.4.6 起支持 `--install-service` 注册开机前后台 DNS 服务，登录前也可解析，详见 `docs/windows.md`）
 - 发布包：Linux x86_64/aarch64 静态 tar.gz、Windows x64 zip、OpenWrt x86_64/aarch64/armv7 ipk 与 tar.gz
 - 0.4.5 重点：首次登录强制改密；Windows 端口被占用自动回退 `127.0.0.1`；设置页「高级工具」折叠、更新页去掉重复清单格式；WSL Ubuntu 24.04（沙箱+systemd）与 OpenWrt 25.12.7 x86_64 用户态覆盖；Windows 真机实测托盘/隐藏恢复/服务重启/0.4.4→0.4.5 自更新。
+- 0.4.9 重点：上游页「一键添加推荐 DNS」新增实测可用的路由器上游 DNS/运营商 DNS 候选（含 `202.99.216.113:53`、`202.97.131.178:53` UDP 候选；仅当当前网络直连可解析时出现）；去掉 v2rayN 指南里“DNS 设置不是设置端口的地方”的提示句。
 - 0.4.8 重点：修正 v2rayN 操作指南（代理端口在「设置 → 参数设置 → Core: 基础设置 → 本地混合监听端口」，不在「DNS 设置」；补充同机/异机要求与「直连 DNS 指向 Home」独立用途说明）。
 - 0.4.7 重点：更新检查容错（系统代理/直连双通道、官方清单失败自动回退仓库 raw `latest.json`、失败 15 分钟重试、中文可执行错误提示）；国内 hedge 默认开启与 Windows 开机前后台服务见 0.4.6。
 - 0.4.6 重点：国内路由跨组 hedge 默认开启（`[performance].hedge_domestic = true`，可设 false 关闭）；Windows 新增开机前 DNS 后台服务（`--install-service` 计划任务，未登录桌面也可解析，登录后启动器自动附着）；详见 `CHANGELOG.md` 与 `docs/windows.md`。
@@ -377,7 +378,7 @@ Home 和代理插件装在同一台 OpenWrt 路由器上；Passwall 与 OpenClas
 **v2rayN（v2ray 客户端）**
 
 1. 打开 v2rayN，导入订阅/添加节点，选中节点并启动内核；主界面底部状态栏会显示 `本地:[mixed:10808]`。
-2. 查看/修改端口：设置 → 参数设置 → 第一个页签「Core: 基础设置」→「本地混合监听端口」，默认 `10808`（同时监听 HTTP 和 SOCKS5）。**注意：设置里的「DNS 设置」窗口是配置 DNS 的，不是设置代理端口的地方。**
+2. 查看/修改端口：设置 → 参数设置 → 第一个页签「Core: 基础设置」→「本地混合监听端口」，默认 `10808`（同时监听 HTTP 和 SOCKS5）。
 3. 面板国外 DoH 上游 → 代理方式选「用 v2rayN（本机 10808 端口）」→ 点「测试连接」成功 → 保存。端口改过就选「自定义代理地址」，填 `socks5h://127.0.0.1:实际端口`。
    - 前提：v2rayN 与 Home 在同一台电脑；Home 在别的设备时把 `127.0.0.1` 换成那台电脑的局域网 IP，并在 v2rayN 打开「允许来自局域网的连接」。
    - 这一步**不需要**改 v2rayN 的「DNS 设置」；「直连 DNS」指向 Home 是另一个用途（让经 v2rayN 直连的浏览器域名也走 Home 解析）。
