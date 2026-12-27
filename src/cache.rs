@@ -615,6 +615,36 @@ impl DnsCache {
         None
     }
 
+    /// 读取新鲜条目的匹配 key、剩余 TTL 与原始 TTL（不计命中、不解码 Message）；供 keep-hot 调度使用。
+    pub fn peek_fresh_meta(&self, key: &CacheKey) -> Option<(CacheKey, u32, u32)> {
+        let entry = self.inner.get(key)?;
+        let elapsed = entry.inserted.elapsed().as_secs() as u32;
+        if elapsed < entry.ttl {
+            Some((key.clone(), entry.ttl - elapsed, entry.ttl))
+        } else {
+            None
+        }
+    }
+
+    /// 按 ECS scope 查新鲜条目元数据（优先精确 key，再逐级超网；不计命中）。
+    pub fn peek_fresh_meta_scoped(&self, base_key: &CacheKey) -> Option<(CacheKey, u32, u32)> {
+        if let Some(meta) = self.peek_fresh_meta(base_key) {
+            return Some(meta);
+        }
+        let prefix = base_key.ecs.prefix_len()?;
+        for scope in (0..prefix).rev() {
+            let ecs = base_key.ecs.broadened(scope)?;
+            let key = CacheKey {
+                ecs,
+                ..base_key.clone()
+            };
+            if let Some(meta) = self.peek_fresh_meta(&key) {
+                return Some(meta);
+            }
+        }
+        None
+    }
+
     /// 读取当前新鲜条目的剩余 TTL，不增加命中次数（后台刷新统计用）。
     pub fn current_remaining_ttl(&self, key: &CacheKey) -> Option<u32> {
         let entry = self.inner.get(key)?;
@@ -1609,6 +1639,20 @@ mod tests {
         assert_eq!((total, window), (2, 2));
         let (_, _, _, total, window) = cache.get_fresh_for_key(&key, 0).unwrap();
         assert_eq!((total, window), (3, 3));
+    }
+
+    #[test]
+    fn peek_fresh_meta_does_not_count_hits_or_decode() {
+        let cache = DnsCache::new(100, 1, 300, 60);
+        let msg = response(100);
+        let key = DnsCache::make_key(&msg, EcsKey::None).unwrap();
+        cache.insert(&key, &msg);
+        let (matched, remaining, original) = cache.peek_fresh_meta_scoped(&key).unwrap();
+        assert_eq!(matched, key);
+        assert!(remaining <= 100 && remaining > 0);
+        assert_eq!(original, 100);
+        let (_, _, _, hits) = cache.get_fresh_with_meta(&key).unwrap();
+        assert_eq!(hits, 1, "peek 不应增加缓存命中次数");
     }
 
     #[test]

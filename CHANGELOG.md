@@ -1,3 +1,12 @@
+## 0.4.14 - 2026-12-27
+
+- **新增「热点站点保持热缓存」（keep-hot，默认关闭、面板「设置 → 缓存设置」手动开关）**：
+  - `PerformanceConfig` 新增 `keep_hot=false`、`keep_hot_window_secs=120`、`keep_hot_min_hits=3`、`keep_hot_min_ttl_secs=30`、`keep_hot_max_keys=64`（全部热重载并校验范围）；模板与 README 同步。
+  - `src/resolver.rs` 新增有界 `KeepHotState/HotEntry`：在慢路径记录最近访问/首次计划，快路径命中只做一次轻量计数；每秒后台 tick 只检查热 key，在原始 TTL 最后 5%（2–10 秒）调用现有 `spawn_refresh(..., RefreshReason::KeepHot)` 写回新鲜缓存，不返回旧数据、不阻塞客户端；停止访问超过约 2×原始 TTL 即停止刷新，窗口结束仍无新访问则不计热；复用 5 秒刷新去重、32 并发信号量与现有 profile 后台刷新策略；关闭开关清空 tracker。`cache::peek_fresh_meta_scoped` 只读元数据、不计命中不解码。
+  - 面板新增 `#cfgKeepHotCard` 开关与保存按钮（中英 i18n、TOML 行级编辑保留注释、3 秒热重载）。
+  - 办公室 Windows 11 mock 上游同环境实测（TTL=7s、上游延迟 35ms、访问 0/1.2/2.4/8/16/24/32s）：keep-hot ON 客户端 43/2/1/2/0/1/0ms、上游 6 次；OFF 42/1/0/46/48/46/48ms、上游 5 次（两轮结果模式一致）——4 次回访省约 180ms 等待，代价多 1 次后台查询。测试 **160 passed**（新增配置/缓存/窗口函数 3 单测）；Linux/Windows clippy 零警告。报告 `docs/feature-evaluation-keephot-doh3-0.4.14.md`。
+- **DoH3 国内上游完成评估：不新增预设/默认不变**：办公室隔离实例同上游 AliDNS `doh3` vs `doh` 对比，多轮热查询中位 35.2–38.4ms vs 38.3–38.8ms（差 0–3.6ms 属抖动），首查不稳定；DNSPod/360 在测试网络 DoH3 超时/拒绝；UDP 443 可能被封；保留现有 `protocol="doh3"` 手动能力，详见评估文档。
+
 ## 0.4.13 - 2026-12-27
 
 - **网络体检新增「IPv6 连通性 / AAAA 过滤」自动诊断与一键修复**：

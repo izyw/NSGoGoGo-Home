@@ -34,6 +34,7 @@ use crate::views::{ViewDef, ViewsRuntime};
 #[derive(Debug, Clone, Copy)]
 enum RefreshReason {
     Prefetch { previous_remaining: u32 },
+    KeepHot,
     Stale,
     StaleVerify,
 }
@@ -63,6 +64,10 @@ impl QueryPlan {
     }
 }
 
+
+fn keep_hot_lead(original_ttl: u32) -> u32 {
+    (original_ttl / 20).clamp(2, 10).min(original_ttl.max(1))
+}
 
 fn elapsed_ms(d: Duration) -> f64 {
     (d.as_secs_f64() * 1000.0 * 100.0).round() / 100.0
@@ -144,6 +149,21 @@ fn cache_trace(plan: Option<&QueryPlan>, selection: &str, elapsed: Duration) -> 
     }
 }
 
+#[derive(Debug, Clone)]
+struct HotEntry {
+    hits: u32,
+    window_started: Instant,
+    last_seen: Instant,
+    plan: QueryPlan,
+    request: Message,
+    src: IpAddr,
+}
+
+#[derive(Debug, Default)]
+struct KeepHotState {
+    entries: HashMap<CacheKey, HotEntry>,
+}
+
 pub struct Resolver {
     /// 支持热重载的动态部分：路由规则/覆盖、ACL/allow_file、本地 hosts、上游池、ECS、性能参数。
     pub router: ArcSwap<Router>,
@@ -162,6 +182,8 @@ pub struct Resolver {
     fastest_ip: ArcSwap<FastestIpConfig>,
     /// 记录每个 cache key 最近一次后台刷新时间，防止上游故障时被查询风暴放大。
     refresh_attempts: Mutex<HashMap<CacheKey, Instant>>,
+    /// 热点站点保持热缓存（[performance].keep_hot，默认关闭）：仅记录最近命中的少量热 key。
+    keep_hot: Mutex<KeepHotState>,
     /// 同一个 cache key 的并发未命中请求合并为一次上游查询。
     inflight: Mutex<HashMap<CacheKey, Arc<TokioMutex<()>>>>,
     refresh_limiter: Arc<Semaphore>,
@@ -204,6 +226,7 @@ impl Resolver {
             performance: ArcSwap::from_pointee(performance),
             fastest_ip: ArcSwap::from_pointee(fastest_ip),
             refresh_attempts: Mutex::new(HashMap::new()),
+            keep_hot: Mutex::new(KeepHotState::default()),
             inflight: Mutex::new(HashMap::new()),
             refresh_limiter: Arc::new(Semaphore::new(32)),
             query_log,
@@ -226,7 +249,15 @@ impl Resolver {
     ) {
         self.pool.store(Arc::new(pool));
         self.ecs.store(Arc::new(ecs));
+        let keep_hot_enabled = performance.keep_hot;
         self.performance.store(Arc::new(performance));
+        if !keep_hot_enabled {
+            self.keep_hot
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .entries
+                .clear();
+        }
         self.fastest_ip.store(Arc::new(fastest_ip));
         self.router.store(Arc::new(router));
         self.access.store(Arc::new(access));
@@ -475,6 +506,9 @@ impl Resolver {
         {
             // 进入 TTL 尾段需要后台刷新：交回原路径处理（含预取调度/指标）。
             return None;
+        }
+        if perf.keep_hot {
+            self.touch_keep_hot(&key, &perf);
         }
         if tcp {
             build_fast_reply_into_limit(&hit.template, raw, reply_meta, hit.elapsed, 65_535, out)?;
@@ -836,6 +870,12 @@ impl Resolver {
             }
         };
         let perf = self.performance.load_full();
+        if perf.keep_hot {
+            let plan = lazy_plan
+                .get_or_insert_with(|| self.plan_for_request(request, view.as_ref()))
+                .clone();
+            self.record_keep_hot_query(cache_key.clone(), plan, request.clone(), src, &perf);
+        }
 
         // 1. 新鲜缓存（含 ECS scope 共享超网）：直接返回，零上游延迟；
         //    达到热度门槛且进入 TTL 尾段则提前后台刷新。
@@ -966,6 +1006,154 @@ impl Resolver {
         trace.total_ms = Some(elapsed_ms(started.elapsed()));
         self.metrics.observe_cache_miss_latency(started.elapsed());
         (result, false, trace)
+    }
+
+    fn record_keep_hot_query(
+        &self,
+        key: CacheKey,
+        plan: QueryPlan,
+        request: Message,
+        src: IpAddr,
+        perf: &PerformanceConfig,
+    ) {
+        let now = Instant::now();
+        let window = Duration::from_secs(perf.keep_hot_window_secs.max(1));
+        let max_keys = perf.keep_hot_max_keys.clamp(1, 1024);
+        let mut state = self
+            .keep_hot
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(entry) = state.entries.get_mut(&key) {
+            if now.duration_since(entry.window_started) >= window {
+                entry.hits = 1;
+                entry.window_started = now;
+            } else {
+                entry.hits = entry.hits.saturating_add(1);
+            }
+            entry.last_seen = now;
+            entry.plan = plan;
+            entry.request = request;
+            entry.src = src;
+            return;
+        }
+        if state.entries.len() >= max_keys
+            && let Some(oldest) = state
+                .entries
+                .iter()
+                .min_by_key(|(_, entry)| entry.last_seen)
+                .map(|(key, _)| key.clone())
+        {
+            state.entries.remove(&oldest);
+        }
+        state.entries.insert(
+            key,
+            HotEntry {
+                hits: 1,
+                window_started: now,
+                last_seen: now,
+                plan,
+                request,
+                src,
+            },
+        );
+    }
+
+    fn touch_keep_hot(&self, key: &CacheKey, perf: &PerformanceConfig) {
+        let now = Instant::now();
+        let window = Duration::from_secs(perf.keep_hot_window_secs.max(1));
+        let mut state = self
+            .keep_hot
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let Some(entry) = state.entries.get_mut(key) else {
+            return;
+        };
+        if now.duration_since(entry.window_started) >= window {
+            entry.hits = 1;
+            entry.window_started = now;
+        } else {
+            entry.hits = entry.hits.saturating_add(1);
+        }
+        entry.last_seen = now;
+    }
+
+    /// 启动 keep-hot 后台调度任务（默认配置关闭时每秒只做一次原子加载即返回）。
+    pub fn spawn_keep_hot_loop(self: &Arc<Self>) {
+        let resolver = self.clone();
+        tokio::spawn(async move {
+            let mut interval = tokio::time::interval(Duration::from_secs(1));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            interval.tick().await;
+            loop {
+                interval.tick().await;
+                resolver.run_keep_hot_tick();
+            }
+        });
+    }
+
+    /// 扫描最近热点 key：仅在 TTL 进入最后 5%（2–10 秒）时后台刷新；只写新鲜缓存，不返回旧值。
+    fn run_keep_hot_tick(self: &Arc<Self>) {
+        let perf = self.performance.load_full();
+        if !perf.keep_hot {
+            return;
+        }
+        let now = Instant::now();
+        let window = Duration::from_secs(perf.keep_hot_window_secs.max(1));
+        let min_hits = perf.keep_hot_min_hits.max(1);
+        let min_ttl = perf.keep_hot_min_ttl_secs.max(1);
+        let mut due = Vec::new();
+        {
+            let mut state = self
+                .keep_hot
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            state.entries.retain(|_, entry| {
+                now.duration_since(entry.last_seen) <= window.saturating_mul(2)
+            });
+            for (key, entry) in state.entries.iter_mut() {
+                if now.duration_since(entry.window_started) >= window {
+                    entry.hits = 0;
+                    entry.window_started = now;
+                }
+                if entry.hits < min_hits || now.duration_since(entry.last_seen) > window {
+                    continue;
+                }
+                let Some((matched_key, remaining, original_ttl)) =
+                    self.cache.peek_fresh_meta_scoped(key)
+                else {
+                    continue;
+                };
+                if original_ttl < min_ttl {
+                    continue;
+                }
+                // 长时间没有回访（超过约 2 个原始 TTL）时停止后台刷新，避免空转浪费上游查询。
+                let idle_limit = Duration::from_secs(u64::from(original_ttl).saturating_mul(2).max(1));
+                if now.duration_since(entry.last_seen) > idle_limit {
+                    continue;
+                }
+                let lead = keep_hot_lead(original_ttl);
+                if remaining > lead {
+                    continue;
+                }
+                due.push((
+                    key.clone(),
+                    matched_key,
+                    entry.plan.clone(),
+                    entry.request.clone(),
+                    entry.src,
+                ));
+            }
+        }
+        for (write_key, refresh_key, plan, request, src) in due {
+            self.spawn_refresh(
+                refresh_key,
+                write_key,
+                plan,
+                request,
+                src,
+                RefreshReason::KeepHot,
+            );
+        }
     }
 
     fn should_prefetch(
@@ -1712,6 +1900,16 @@ mod tests {
         assert!(hedge_enabled_for(Route::Domestic, 300, true));
         assert!(!hedge_enabled_for(Route::Domestic, 300, false));
         assert!(!hedge_enabled_for(Route::Domestic, 0, true));
+    }
+
+    #[test]
+    fn keep_hot_lead_is_5_percent_between_2_and_10_seconds() {
+        assert_eq!(keep_hot_lead(1), 1);
+        assert_eq!(keep_hot_lead(20), 2);
+        assert_eq!(keep_hot_lead(30), 2);
+        assert_eq!(keep_hot_lead(60), 3);
+        assert_eq!(keep_hot_lead(120), 6);
+        assert_eq!(keep_hot_lead(600), 10);
     }
 
     #[test]

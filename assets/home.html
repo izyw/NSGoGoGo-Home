@@ -1275,6 +1275,26 @@ details.card>summary{outline:none}
           </div>
         </div>
 
+        <div class="card" id="cfgKeepHotCard">
+          <div class="card-head">
+            <div><h3 data-i18n="cfg_keep_hot_title">热点站点保持热缓存（进阶）</h3><span class="sub" data-i18n="cfg_keep_hot_sub">减少常访问站点在 DNS 缓存过期后重新等待解析</span></div>
+          </div>
+          <div class="cfg-switch-row">
+            <div>
+              <b data-i18n="cfg_keep_hot_label">对最近多次访问的站点在过期前后台刷新缓存</b>
+              <div class="help" data-i18n="cfg_keep_hot_help">默认关闭。开启后，2 分钟内访问达到 3 次的站点，会在 TTL 最后 5%（至少 2 秒）后台刷新并只返回新鲜结果，不返回过期数据；原始 TTL 小于 30 秒不刷新，停止访问约 2 个 TTL 后自动停止。代价是热门站点会多产生少量上游查询（最多 64 个热站）。保存后约 3 秒热重载。</div>
+            </div>
+            <label class="switch" title="热点保持热缓存">
+              <input type="checkbox" id="cfgKeepHot">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="cfg-toolbar" style="margin-top:10px;justify-content:flex-start">
+            <button type="button" class="btn btn-primary btn-sm" id="cfgKeepHotSave" data-i18n="cfg_keep_hot_save">保存热点缓存设置</button>
+            <span class="sub" id="cfgKeepHotMsg"></span>
+          </div>
+        </div>
+
         <div class="card" id="cfgDnsTestCard">
           <div class="card-head"><div><h3 data-i18n="cfg_dns_test_title">测试域名解析</h3><span class="sub" data-i18n="cfg_dns_test_sub">马上验证分流、上游与缓存是否正常（不会写入查询日志）</span></div></div>
           <div class="cfg-toolbar" style="justify-content:flex-start;flex-wrap:wrap">
@@ -1558,6 +1578,12 @@ const I18N = {
     exp_advice_ipv6_issue:"AAAA 存在但 IPv6 连接失败",
     exp_advice_timeout:"体检超时",
     up_lat_line:"P50 {p50} · P95 {p95} · P99 {p99} · 失败率 {fail}% · 样本 {n}",
+    cfg_keep_hot_title:"热点站点保持热缓存（进阶）",
+    cfg_keep_hot_sub:"减少常访问站点在 DNS 缓存过期后重新等待解析",
+    cfg_keep_hot_label:"对最近多次访问的站点在过期前后台刷新缓存",
+    cfg_keep_hot_help:"默认关闭。开启后，10 分钟内访问达到 3 次的站点会在 TTL 到期前自动刷新，只返回新鲜结果，不会返回过期数据；代价是热门站点会多产生少量上游查询（每个热站约每 TTL 一次，最多 64 个）。仅适合经常回访同一批网站、且不想开启乐观缓存的场景；保存后约 3 秒热重载。",
+    cfg_keep_hot_save:"保存热点缓存设置",
+    cfg_keep_hot_saved:"已保存，约 3 秒内热重载生效",
     cfg_ipv6_title:"IPv6 优化 / AAAA 过滤",
     cfg_ipv6_sub:"解决 IPv6 不通导致浏览器等待 AAAA、网页打开慢的问题",
     cfg_filter_aaaa:"过滤 AAAA 记录（不返回 IPv6 地址）",
@@ -1996,6 +2022,12 @@ const I18N = {
     exp_advice_ttfb_slow:"TTFB over 1.5 s",
     exp_advice_ipv6_issue:"AAAA exists but IPv6 connect failed",
     exp_advice_timeout:"Check timed out",
+    cfg_keep_hot_title:"Keep hot sites warm (advanced)",
+    cfg_keep_hot_sub:"Reduce repeat waits when DNS cache expires for frequently visited sites",
+    cfg_keep_hot_label:"Refresh cache in the background before expiry for recently visited sites",
+    cfg_keep_hot_help:"Off by default. When enabled, sites visited 3 times within 2 minutes are refreshed in the background during the last 5% of their TTL (at least 2 seconds); only fresh answers are served (no stale data). Entries with original TTL under 30 seconds are skipped, and refreshing stops after about 2 TTLs without visits. The cost is a small number of extra upstream queries for hot sites (at most 64 keys). Hot reloads in about 3 seconds after saving.",
+    cfg_keep_hot_save:"Save hot-cache setting",
+    cfg_keep_hot_saved:"Saved; hot reload takes effect within about 3 seconds",
     cfg_ipv6_title:"IPv6 optimization / AAAA filtering",
     cfg_ipv6_sub:"Fix slow page loads when broken IPv6 makes browsers wait for AAAA answers",
     cfg_filter_aaaa:"Filter AAAA records (do not return IPv6 addresses)",
@@ -3962,6 +3994,85 @@ async function saveFilterAaaaConfig() {
     setBusy(btn, false);
   }
 }
+function readKeepHotConfig(content) {
+  const lines = String(content || "").replace(/\r\n/g, "\n").split("\n");
+  const sec = performanceSection(lines);
+  if (sec.start < 0) return false;
+  for (let i = sec.start + 1; i < sec.end; i++) {
+    const m = lines[i].match(/^\s*keep_hot\s*=\s*(.*)$/);
+    if (!m) continue;
+    let raw = m[1];
+    const hash = raw.indexOf("#");
+    if (hash >= 0) raw = raw.slice(0, hash);
+    raw = raw.trim().replace(/^["']|["']$/g, "").toLowerCase();
+    return raw === "true" || raw === "1";
+  }
+  return false;
+}
+function setKeepHotToml(content, enabled) {
+  const hadTrailing = /\r?\n$/.test(content || "");
+  const lines = String(content || "").replace(/\r\n/g, "\n").split("\n");
+  if (hadTrailing) lines.pop();
+  let sec = performanceSection(lines);
+  if (sec.start < 0) {
+    if (lines.length && lines[lines.length - 1].trim() !== "") lines.push("");
+    lines.push("[performance]");
+    sec = { start: lines.length - 1, end: lines.length };
+  }
+  const value = enabled ? "true" : "false";
+  let replaced = false;
+  for (let i = sec.start + 1; i < sec.end; i++) {
+    const m = lines[i].match(/^(\s*)keep_hot(\s*)=/);
+    if (m && !replaced) {
+      lines[i] = m[1] + "keep_hot" + m[2] + "= " + value;
+      replaced = true;
+    }
+  }
+  if (!replaced) {
+    // 放在 [performance] 段内靠前的位置，紧跟 filter_aaaa（若有），便于查看。
+    let insertAt = sec.end;
+    for (let i = sec.start + 1; i < sec.end; i++) {
+      if (/^\s*filter_aaaa\s*=/.test(lines[i])) { insertAt = i + 1; break; }
+    }
+    lines.splice(insertAt, 0, "keep_hot = " + value);
+  }
+  let out = lines.join("\n");
+  if (hadTrailing) out += "\n";
+  return out;
+}
+function syncKeepHotFromConfig() {
+  const cb = $("#cfgKeepHot");
+  if (!cb || !state.config || typeof state.config.content !== "string") return;
+  cb.checked = readKeepHotConfig(state.config.content);
+  const msg = $("#cfgKeepHotMsg"); if (msg) msg.textContent = "";
+}
+async function saveKeepHotConfig() {
+  const cb = $("#cfgKeepHot"), btn = $("#cfgKeepHotSave"), msg = $("#cfgKeepHotMsg");
+  if (!cb || !btn) return;
+  const tab = $("#cfgToml");
+  let content = (state.configDirty && tab && tab.value) ? tab.value : ((state.config && typeof state.config.content === "string") ? state.config.content : (tab ? tab.value : ""));
+  if (!content.trim()) { toast(t("err_config_empty"), "err"); return; }
+  const updated = setKeepHotToml(content, !!cb.checked);
+  setBusy(btn, true, t("saving"));
+  if (msg) msg.textContent = "";
+  try {
+    const res = await api("/api/config", { method: "POST", body: { content: updated } });
+    state.config = Object.assign({}, state.config || {}, { content: updated });
+    state.configDirty = false;
+    state.configNeedsRestart = res.restart_required ? (res.restart_required_fields || []) : [];
+    if (tab) tab.value = updated;
+    renderConfig();
+    syncOptimisticFromConfig();
+    const m = $("#cfgKeepHotMsg"); if (m) m.textContent = t("cfg_keep_hot_saved");
+    toast(res.restart_required ? t("cfg_config_saved_restart") : t("cfg_config_saved"), "ok");
+    if (res.restart_required) scrollToRestartNotice();
+  } catch (err) {
+    if (msg) msg.textContent = errText(err);
+    toast(errText(err), "err");
+  } finally {
+    setBusy(btn, false);
+  }
+}
 function syncOptimisticControls() {
   const cb = $("#cfgOptimistic");
   if (!cb) return;
@@ -3982,6 +4093,7 @@ function syncOptimisticFromConfig() {
   const msg = $("#cfgOptimisticMsg"); if (msg) msg.textContent = "";
   syncOptimisticControls();
   syncFilterAaaaFromConfig();
+  syncKeepHotFromConfig();
 }
 function fmtBytes(bytes) {
   const n = Math.max(0, Number(bytes || 0));
@@ -4896,6 +5008,8 @@ function bindEvents() {
   });
   const cfgOptimisticSave = $("#cfgOptimisticSave");
   if (cfgOptimisticSave) cfgOptimisticSave.addEventListener("click", saveOptimisticConfig);
+  const cfgKeepHotSave = $("#cfgKeepHotSave");
+  if (cfgKeepHotSave) cfgKeepHotSave.addEventListener("click", saveKeepHotConfig);
   const cfgCacheRefresh = $("#cfgCacheRefresh");
   if (cfgCacheRefresh) cfgCacheRefresh.addEventListener("click", () => {
     refreshCacheStats().catch(err => toast(errText(err), "err"));

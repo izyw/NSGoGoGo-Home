@@ -8,14 +8,14 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MITNC--1.0%20(No%20Claude)-red.svg" alt="License: MITNC-1.0"></a>
   <img src="https://img.shields.io/badge/Rust-1.88%2B-orange.svg" alt="Rust 1.88+">
   <img src="https://img.shields.io/badge/platform-Linux%20%7C%20OpenWrt%20%7C%20Windows-lightgrey.svg" alt="Linux / OpenWrt / Windows">
-  <img src="https://img.shields.io/badge/tests-157%20passed-brightgreen.svg" alt="157 tests passed">
+  <img src="https://img.shields.io/badge/tests-160%20passed-brightgreen.svg" alt="160 tests passed">
 </p>
 
 面向家庭与小型局域网的 DNS 转发网关：局域网设备把 DNS 指向本机（UDP/TCP 53），
 本机按国内 / 国外域名分流，默认通过 **DoH / DoH3 / DoT / DoQ** 加密转发，也支持显式添加 **UDP / TCP** 明文上游（国内运营商 DNS 直连最快），
 并提供带账号登录、中英文切换、查询统计、查询日志和自动更新的可视化管理面板。
 
-- 版本：0.4.13
+- 版本：0.4.14
 - 可执行文件：`NSGoGoGo-Home`
 - 配置文件：`/etc/nsgogogo-home/config.toml`
 - 数据目录：`/var/lib/nsgogogo-home`
@@ -23,6 +23,7 @@
 - Windows x64：`NSGoGoGo-Home.exe`（小型启动窗口 + 全网页管理；`%LOCALAPPDATA%\NSGoGoGo Home\config.toml`；0.4.6 起支持 `--install-service` 注册开机前后台 DNS 服务，登录前也可解析，详见 `docs/windows.md`）
 - 发布包：Linux x86_64/aarch64 静态 tar.gz、Windows x64 zip、OpenWrt x86_64/aarch64/armv7 ipk 与 tar.gz
 - 0.4.5 重点：首次登录强制改密；Windows 端口被占用自动回退 `127.0.0.1`；设置页「高级工具」折叠、更新页去掉重复清单格式；WSL Ubuntu 24.04（沙箱+systemd）与 OpenWrt 25.12.7 x86_64 用户态覆盖；Windows 真机实测托盘/隐藏恢复/服务重启/0.4.4→0.4.5 自更新。
+- 0.4.14 重点：新增可选的「热点站点保持热缓存」（默认关闭，设置页手动开关）：对 2 分钟内访问≥3 次的站点在 TTL 最后 5%（至少 2 秒）后台刷新，只返回新鲜结果；办公室 mock 上游实测回访 46ms→1–2ms、32 秒内上游查询 5→6 次。DoH3 完成评估（仅 AliDNS 支持、热查询差异在噪声内，不新增预设/默认切换）。详见 `docs/feature-evaluation-keephot-doh3-0.4.14.md`。
 - 0.4.13 重点：网络体检新增「IPv6 连通性 / AAAA 过滤」自动诊断与一键开启 `filter_aaaa`（仅当测试站有 AAAA 且 IPv6 TCP 超时时提示）；「国内 CDN 优化」预设扩充 Apple 子域/静态 CDN 与 download.microsoft.com（办公室真机 A/B 主文档 TTFB 明显下降；tv.apple.com 国内 404 未加入）。
 - 0.4.12 重点：更新检查/下载新增自动使用本机代理（v2rayN 10808/10809、Clash 7890/7897、SOCKS 1080 以及 Home 上游里配置的代理端口，仅在端口监听时尝试）；即使 v2rayN「系统代理」未开启，也能走本机 v2rayN 内核访问 GitHub 更新。
 - 0.4.11 重点：把「路由器 DNS」统一改名为「运营商下发 DNS（由路由器转发）」，并重写体检卡片说明，让非专业用户能看懂这个本地地址是什么。

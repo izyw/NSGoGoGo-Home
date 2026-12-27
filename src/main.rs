@@ -298,6 +298,7 @@ pub(crate) async fn server_main(cli: Cli) -> Result<()> {
         query_log.clone(),
     ));
 
+    resolver.spawn_keep_hot_loop();
     if cfg.performance.prewarm {
         let pool_warm = pool.clone();
         tokio::spawn(async move {

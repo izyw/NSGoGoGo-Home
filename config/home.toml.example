@@ -126,6 +126,17 @@ edns_padding = false
 # IPv6 优化：过滤 AAAA 记录（默认关闭，可在面板「设置 → IPv6 优化」开关）。
 # 开启后 AAAA 查询直接返回空应答，并从 HTTPS/SVCB 应答中移除 ipv6hint；DNSSEC 严格校验客户端请勿开启。
 filter_aaaa = false
+# 热点站点保持热缓存（默认关闭，可在面板「设置 → 缓存设置」开关）：
+# 对时间窗内多次访问的域名在 TTL 到期前后台刷新，只返回新鲜结果（不返回旧数据），会增加少量上游查询。
+keep_hot = false
+# 热点判定时间窗（秒，1–86400，默认 120）
+# keep_hot_window_secs = 120
+# 时间窗内最少命中次数（含首次未命中，默认 3，1–100）
+# keep_hot_min_hits = 3
+# 允许保持热缓存的最小原始 TTL（秒，默认 30，1–86400）
+# keep_hot_min_ttl_secs = 30
+# 最多同时保持的热 key 数（默认 64，1–1024）
+# keep_hot_max_keys = 64
 # 并发上游响应选择策略：fastest（第一个有效响应）/ balanced（正向立即返回，负向短暂等待正向）
 # / prefer_positive（优先等待正向应答）/ consensus（负向需同类票数）。默认 balanced。
 upstream_selection = "balanced"

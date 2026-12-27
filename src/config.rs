@@ -540,6 +540,22 @@ pub struct PerformanceConfig {
     /// 记录预取成功/失败/新 TTL 是否延长（公开 profile 开启）
     #[serde(default)]
     pub prefetch_track_ttl: bool,
+    /// 热点站点保持热缓存（默认关闭）：对时间窗内多次访问的 key 在 TTL 到期前后台刷新，
+    /// 只服务新鲜应答（不返回旧数据），会增加少量上游查询；可在面板「设置 → 缓存设置」开启。
+    #[serde(default)]
+    pub keep_hot: bool,
+    /// 热点判定时间窗（秒，默认 600；窗口内命中次数达到 keep_hot_min_hits 才保持热缓存）
+    #[serde(default = "default_keep_hot_window_secs")]
+    pub keep_hot_window_secs: u64,
+    /// 热点判定最少命中次数（默认 3；含首次未命中，同一 key 达到该次数后才会后台保持热缓存）
+    #[serde(default = "default_keep_hot_min_hits")]
+    pub keep_hot_min_hits: u32,
+    /// 允许保持热缓存的最小原始 TTL（秒，默认 30；更短 TTL 的 key 不主动刷新，避免放大上游）
+    #[serde(default = "default_keep_hot_min_ttl_secs")]
+    pub keep_hot_min_ttl_secs: u32,
+    /// 最多同时保持的热 key 数（默认 64，1–1024）
+    #[serde(default = "default_keep_hot_max_keys")]
+    pub keep_hot_max_keys: usize,
     /// 后台刷新只选一个健康上游，而不是整组并发（公开 profile 开启）
     #[serde(default)]
     pub background_refresh_preferred: bool,
@@ -592,6 +608,11 @@ impl Default for PerformanceConfig {
             prefetch_min_hits: default_prefetch_min_hits(),
             prefetch_window_secs: 0,
             prefetch_track_ttl: false,
+            keep_hot: false,
+            keep_hot_window_secs: default_keep_hot_window_secs(),
+            keep_hot_min_hits: default_keep_hot_min_hits(),
+            keep_hot_min_ttl_secs: default_keep_hot_min_ttl_secs(),
+            keep_hot_max_keys: default_keep_hot_max_keys(),
             background_refresh_preferred: false,
             servfail_cache_secs: 0,
             hedge_delay_ms: default_hedge_delay_ms(),
@@ -1219,6 +1240,22 @@ fn default_upstream_selection_wait_ms() -> u64 {
 fn default_upstream_consensus_votes() -> u8 {
     2
 }
+fn default_keep_hot_window_secs() -> u64 {
+    120
+}
+
+fn default_keep_hot_min_hits() -> u32 {
+    3
+}
+
+fn default_keep_hot_min_ttl_secs() -> u32 {
+    30
+}
+
+fn default_keep_hot_max_keys() -> usize {
+    64
+}
+
 fn default_prefetch_min_hits() -> u32 {
     1
 }
@@ -1651,6 +1688,18 @@ impl Config {
         }
         if self.performance.prefetch_window_secs > 86_400 {
             bail!("performance.prefetch_window_secs 不能超过 86400");
+        }
+        if !(1..=86_400).contains(&self.performance.keep_hot_window_secs) {
+            bail!("performance.keep_hot_window_secs 必须在 1–86400 秒之间");
+        }
+        if !(1..=100).contains(&self.performance.keep_hot_min_hits) {
+            bail!("performance.keep_hot_min_hits 必须在 1–100 之间");
+        }
+        if self.performance.keep_hot_min_ttl_secs == 0 || self.performance.keep_hot_min_ttl_secs > 86_400 {
+            bail!("performance.keep_hot_min_ttl_secs 必须在 1–86400 秒之间");
+        }
+        if !(1..=1024).contains(&self.performance.keep_hot_max_keys) {
+            bail!("performance.keep_hot_max_keys 必须在 1–1024 之间");
         }
         if self.fastest_ip.enabled {
             if self.fastest_ip.ports.is_empty()
@@ -2726,6 +2775,33 @@ mod windows_config_tests {
         assert_eq!(cfg.home.udp_workers, 0);
         let resolved = cfg.home.data_dir.to_string_lossy();
         assert!(resolved.contains("NSGoGoGo Home") && resolved.ends_with("data"), "resolved={resolved}");
+    }
+
+    #[test]
+    fn keep_hot_defaults_false_and_validates_ranges() {
+        let perf = PerformanceConfig::default();
+        assert!(!perf.keep_hot);
+        assert_eq!(perf.keep_hot_window_secs, 120);
+        assert_eq!(perf.keep_hot_min_hits, 3);
+        assert_eq!(perf.keep_hot_min_ttl_secs, 30);
+        assert_eq!(perf.keep_hot_max_keys, 64);
+        let template = include_str!("../config/home.toml.example");
+        let mut cfg = Config::parse_str(template, Path::new("."), false).unwrap();
+        assert!(!cfg.performance.keep_hot);
+        let enabled = template.replace("keep_hot = false", "keep_hot = true");
+        let parsed = Config::parse_str(&enabled, Path::new("."), false).unwrap();
+        assert!(parsed.performance.keep_hot);
+        cfg.performance.keep_hot_window_secs = 0;
+        assert!(cfg.validate().is_err());
+        cfg.performance.keep_hot_window_secs = 120;
+        cfg.performance.keep_hot_min_hits = 0;
+        assert!(cfg.validate().is_err());
+        cfg.performance.keep_hot_min_hits = 3;
+        cfg.performance.keep_hot_min_ttl_secs = 0;
+        assert!(cfg.validate().is_err());
+        cfg.performance.keep_hot_min_ttl_secs = 30;
+        cfg.performance.keep_hot_max_keys = 0;
+        assert!(cfg.validate().is_err());
     }
 
     #[test]
