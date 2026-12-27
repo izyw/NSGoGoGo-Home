@@ -1,3 +1,14 @@
+## 0.4.7 - 2026-12-26
+
+- **修复自动更新检查频繁报错/一直显示失败（针对截图里的 `请求更新清单失败: error sending request for url (...latest.json)`）**：
+  - `UpdateManager` 新增双网络通道：默认客户端（遵循 Windows 系统代理）失败后自动尝试**直连客户端**（`.no_proxy()`）；清单请求与更新包下载都走双通道。解决了系统代理开启但代理软件未启动/端口未监听时更新检查必然失败的问题；反过来直连被墙但系统代理可用时仍优先代理。
+  - 官方 GitHub Release 清单地址失败后，自动回退到仓库 `main` 根目录的 `latest.json`（`https://raw.githubusercontent.com/izyw/NSGoGoGo-Home/main/latest.json`），每次发布同步更新仓库根 `latest.json`；自定义 `manifest_url` 只请求用户自己的地址，不强制回退官方。
+  - 调度器：一次更新检查失败后不再等 24 小时才重试，而是 **15 分钟**后自动重试（成功会清除错误）。
+  - 错误信息改为可执行中文提示：`无法连接更新服务器（GitHub），请检查网络或确认代理软件已启动（已尝试系统代理、直连与备用清单）。详情：...`；下载失败也说明已尝试系统代理与直连；不再只给原始 reqwest 英文。
+  - 面板更新页在从未成功检查且最近一次检查失败时，顶部徽章显示「检查失败」（中英 i18n `upd_check_failed_badge`），不再显示容易误解的「尚未检查」。
+  - 本地实测（0.4.7 aarch64 实例，高位端口）：自定义不可达清单 `http://127.0.0.1:1/latest.json` → `/api/update/check` 返回 `last_error` 以 `无法连接更新服务器（GitHub）` 开头且包含详情，无原始英文裸报错；恢复官方清单地址 → `/api/update/check` 成功、`last_error=null`、`latest_version=0.4.6`（发布前官方最新）。`cargo test --locked` **154 passed**（新增 `manifest_candidates_adds_raw_fallback_only_for_official_url`）；Linux 全目标与 Windows `--bin` clippy 零警告。
+- 说明：截图中的版本是 **0.4.3**，不是办公室电脑当前的 0.4.6；如该旧版在另一台电脑运行，首次需要手动替换为 0.4.7（或先经可用代理打开 GitHub Release 下载），旧版本身没有双通道/回退逻辑，无法远程自动修复它的检查失败。
+
 ## 0.4.6 - 2026-12-26
 
 - **国内路由默认开启跨组 hedge（`[performance].hedge_domestic`，默认 `true`）**：

@@ -1419,6 +1419,7 @@ const PAGE_VERSION = (document.querySelector('meta[name="nsgg-version"]') || {})
    ============================================================ */
 const I18N = {
   "zh-CN": {
+    upd_check_failed_badge: "检查失败",
     nav_dashboard:"概览", nav_network:"网络体检", nav_queries:"查询日志", nav_upstreams:"DNS 线路", nav_update:"更新", nav_settings:"设置",
     logout:"退出", theme_toggle:"切换主题", side_dns_running:"DNS 服务运行中", side_standalone:"独立运行",
     login_brand_title:"家庭加密 DNS 网关",
@@ -1849,6 +1850,7 @@ const I18N = {
     err_config_invalid:"配置校验失败",
   },
   "en": {
+    upd_check_failed_badge: "Check failed",
     nav_dashboard:"Dashboard", nav_network:"Network Checkup", nav_queries:"Query Log", nav_upstreams:"DNS servers", nav_update:"Update", nav_settings:"Settings",
     logout:"Log out", theme_toggle:"Toggle theme", side_dns_running:"DNS service running", side_standalone:"Standalone",
     login_brand_title:"Encrypted DNS gateway for your home",
@@ -3258,6 +3260,7 @@ function renderUpdate() {
   const latestLine = $("#updLatestLine"), metaLine = $("#updMetaLine");
   if (st.has_update) latestLine.innerHTML = '<span class="badge blue" style="font-size:12px;padding:4px 9px">' + esc(t("upd_has_new", { version: st.latest_version })) + '</span>';
   else if (st.latest_version) latestLine.innerHTML = '<span class="badge green" style="font-size:12px;padding:4px 9px">' + esc(t("upd_is_latest")) + '</span> <span class="muted small">v' + esc(st.latest_version) + '</span>';
+  else if (st.last_error) latestLine.innerHTML = '<span class="badge red">' + esc(t("upd_check_failed_badge")) + '</span>';
   else latestLine.innerHTML = '<span class="badge gray">' + esc(t("upd_latest_unknown")) + '</span>';
   const bits = [];
   if (state.updateArch) bits.push(t("upd_arch") + ": " + state.updateArch);

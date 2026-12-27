@@ -8,14 +8,14 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MITNC--1.0%20(No%20Claude)-red.svg" alt="License: MITNC-1.0"></a>
   <img src="https://img.shields.io/badge/Rust-1.88%2B-orange.svg" alt="Rust 1.88+">
   <img src="https://img.shields.io/badge/platform-Linux%20%7C%20OpenWrt%20%7C%20Windows-lightgrey.svg" alt="Linux / OpenWrt / Windows">
-  <img src="https://img.shields.io/badge/tests-153%20passed-brightgreen.svg" alt="153 tests passed">
+  <img src="https://img.shields.io/badge/tests-154%20passed-brightgreen.svg" alt="154 tests passed">
 </p>
 
 面向家庭与小型局域网的 DNS 转发网关：局域网设备把 DNS 指向本机（UDP/TCP 53），
 本机按国内 / 国外域名分流，默认通过 **DoH / DoH3 / DoT / DoQ** 加密转发，也支持显式添加 **UDP / TCP** 明文上游（国内运营商 DNS 直连最快），
 并提供带账号登录、中英文切换、查询统计、查询日志和自动更新的可视化管理面板。
 
-- 版本：0.4.6
+- 版本：0.4.7
 - 可执行文件：`NSGoGoGo-Home`
 - 配置文件：`/etc/nsgogogo-home/config.toml`
 - 数据目录：`/var/lib/nsgogogo-home`
@@ -23,6 +23,7 @@
 - Windows x64：`NSGoGoGo-Home.exe`（小型启动窗口 + 全网页管理；`%LOCALAPPDATA%\NSGoGoGo Home\config.toml`；0.4.6 起支持 `--install-service` 注册开机前后台 DNS 服务，登录前也可解析，详见 `docs/windows.md`）
 - 发布包：Linux x86_64/aarch64 静态 tar.gz、Windows x64 zip、OpenWrt x86_64/aarch64/armv7 ipk 与 tar.gz
 - 0.4.5 重点：首次登录强制改密；Windows 端口被占用自动回退 `127.0.0.1`；设置页「高级工具」折叠、更新页去掉重复清单格式；WSL Ubuntu 24.04（沙箱+systemd）与 OpenWrt 25.12.7 x86_64 用户态覆盖；Windows 真机实测托盘/隐藏恢复/服务重启/0.4.4→0.4.5 自更新。
+- 0.4.7 重点：更新检查容错（系统代理/直连双通道、官方清单失败自动回退仓库 raw `latest.json`、失败 15 分钟重试、中文可执行错误提示）；国内 hedge 默认开启与 Windows 开机前后台服务见 0.4.6。
 - 0.4.6 重点：国内路由跨组 hedge 默认开启（`[performance].hedge_domestic = true`，可设 false 关闭）；Windows 新增开机前 DNS 后台服务（`--install-service` 计划任务，未登录桌面也可解析，登录后启动器自动附着）；详见 `CHANGELOG.md` 与 `docs/windows.md`。
 - 许可：[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)（`NC = No Claude`，不是“非商业限制”；商业使用仍允许，详见 [`LICENSE`](LICENSE)）
 

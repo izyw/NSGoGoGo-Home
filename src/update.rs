@@ -29,6 +29,11 @@ use crate::util::{hex_decode, sha256_hex, unix_ms};
 
 const MANIFEST_MAX_BYTES: usize = 512 * 1024;
 const PACKAGE_MAX_BYTES: usize = 128 * 1024 * 1024;
+/// 官方 GitHub 清单访问失败时的备用清单（仓库 main 分支根目录随每次发布更新）。
+const FALLBACK_MANIFEST_URL: &str =
+    "https://raw.githubusercontent.com/izyw/NSGoGoGo-Home/main/latest.json";
+/// 更新检查失败后的重试间隔（避免失败状态一直保留到 24 小时后的下一次定时检查）。
+const FAILURE_RETRY_MS: u64 = 15 * 60 * 1000;
 
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct UpdateStatus {
@@ -111,7 +116,10 @@ pub struct UpdateManager {
     cfg: RwLock<UpdateConfig>,
     data_dir: PathBuf,
     status: Mutex<UpdateStatus>,
+    /// 默认客户端：遵循系统代理（Windows 下为 WinINET 系统代理）。
     client: reqwest::Client,
+    /// 直连客户端：绕过系统代理，用于系统代理未启动/配置失效时回退。
+    direct_client: reqwest::Client,
     busy: AtomicBool,
     wake: Notify,
     /// 主程序等待该通知后重新执行新二进制。
@@ -120,11 +128,20 @@ pub struct UpdateManager {
 
 impl UpdateManager {
     pub fn new(cfg: &UpdateConfig, data_dir: PathBuf) -> Arc<Self> {
+        let user_agent = format!("NSGoGoGo-Home/{}", env!("CARGO_PKG_VERSION"));
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(30))
-            .connect_timeout(Duration::from_secs(8))
+            .connect_timeout(Duration::from_secs(6))
             .redirect(reqwest::redirect::Policy::limited(5))
-            .user_agent(format!("NSGoGoGo-Home/{}", env!("CARGO_PKG_VERSION")))
+            .user_agent(user_agent.clone())
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new());
+        let direct_client = reqwest::Client::builder()
+            .no_proxy()
+            .timeout(Duration::from_secs(30))
+            .connect_timeout(Duration::from_secs(6))
+            .redirect(reqwest::redirect::Policy::limited(5))
+            .user_agent(user_agent)
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
         let mut cfg = cfg.clone();
@@ -143,6 +160,7 @@ impl UpdateManager {
             data_dir,
             status: Mutex::new(status),
             client,
+            direct_client,
             busy: AtomicBool::new(false),
             wake: Notify::new(),
             restart: Notify::new(),
@@ -255,9 +273,8 @@ impl UpdateManager {
         Ok(())
     }
 
-    async fn fetch_manifest(&self, url: &str) -> Result<String, String> {
-        let response = self
-            .client
+    async fn fetch_manifest_once(client: &reqwest::Client, url: &str) -> Result<String, String> {
+        let response = client
             .get(url)
             .timeout(Duration::from_secs(15))
             .send()
@@ -279,10 +296,105 @@ impl UpdateManager {
         if bytes.len() > MANIFEST_MAX_BYTES {
             return Err("更新清单文件过大".to_string());
         }
-        String::from_utf8(bytes.to_vec()).map_err(|_| "更新清单不是 UTF-8 文本".to_string())
+        String::from_utf8(bytes.to_vec()).map_err(|err| format!("更新清单不是 UTF-8: {err}"))
     }
 
-    /// 下载、校验并替换二进制；返回 (状态, 是否实际更新)。
+    /// 官方清单先试系统代理再试直连，均失败再试仓库 main 的备用 raw 清单；自定义清单只尝试给定 URL。
+    async fn fetch_manifest(&self, url: &str) -> Result<String, String> {
+        let candidates = manifest_candidates(url);
+        let mut errors: Vec<String> = Vec::new();
+        for candidate in &candidates {
+            let label = if candidate == url {
+                "清单"
+            } else {
+                "备用清单"
+            };
+            for (mode, client) in [("系统代理", &self.client), ("直连", &self.direct_client)] {
+                match Self::fetch_manifest_once(client, candidate).await {
+                    Ok(text) => {
+                        if candidate != url || mode != "系统代理" {
+                            tracing::warn!(
+                                url = %candidate,
+                                mode,
+                                "更新清单通过备用通道获取"
+                            );
+                        }
+                        return Ok(text);
+                    }
+                    Err(err) => errors.push(format!("{label}/{mode}: {err}")),
+                }
+            }
+        }
+        let detail = errors
+            .last()
+            .map(String::as_str)
+            .unwrap_or("没有可用通道");
+        Err(format!(
+            "无法连接更新服务器（GitHub），请检查网络或确认代理软件已启动（已尝试系统代理、直连与备用清单）。详情：{detail}"
+        ))
+    }
+
+    /// 一次下载尝试；返回 Err((retryable, message))，校验失败/包过大不重试。
+    async fn download_package_once(
+        client: &reqwest::Client,
+        url: &str,
+        expected_sha: &str,
+    ) -> std::result::Result<Vec<u8>, (bool, String)> {
+        let response = client
+            .get(url)
+            .timeout(Duration::from_secs(180))
+            .send()
+            .await
+            .map_err(|err| (true, format!("下载更新包失败: {err}")))?;
+        if !response.status().is_success() {
+            return Err((
+                true,
+                format!("下载更新包返回 HTTP {}", response.status()),
+            ));
+        }
+        if response
+            .content_length()
+            .is_some_and(|len| len > PACKAGE_MAX_BYTES as u64)
+        {
+            return Err((false, "更新包过大".to_string()));
+        }
+        let bytes = response
+            .bytes()
+            .await
+            .map_err(|err| (true, format!("读取更新包失败: {err}")))?;
+        if bytes.len() > PACKAGE_MAX_BYTES {
+            return Err((false, "更新包过大".to_string()));
+        }
+        let actual = sha256_hex(&bytes);
+        if !actual.eq_ignore_ascii_case(expected_sha.trim()) {
+            return Err((
+                false,
+                format!(
+                    "更新包 SHA-256 校验失败（期望 {}，实际 {actual}）",
+                    expected_sha.trim()
+                ),
+            ));
+        }
+        Ok(bytes.to_vec())
+    }
+
+    async fn download_package(&self, url: &str, expected_sha: &str) -> Result<Vec<u8>, String> {
+        let mut last_error = String::from("没有可用通道");
+        for (mode, client) in [("系统代理", &self.client), ("直连", &self.direct_client)] {
+            match Self::download_package_once(client, url, expected_sha).await {
+                Ok(bytes) => return Ok(bytes),
+                Err((false, err)) => return Err(err),
+                Err((true, err)) => {
+                    tracing::warn!(mode, error = %err, "下载更新包失败，尝试下一通道");
+                    last_error = format!("{mode}: {err}");
+                }
+            }
+        }
+        Err(format!(
+            "下载更新包失败（已尝试系统代理与直连）：{last_error}"
+        ))
+    }
+
     pub async fn apply_now(self: &Arc<Self>) -> Result<(UpdateStatus, bool), String> {
         let _guard = self.acquire()?;
         {
@@ -431,40 +543,6 @@ impl UpdateManager {
         Ok((self.snapshot(), true))
     }
 
-    async fn download_package(&self, url: &str, expected_sha: &str) -> Result<Vec<u8>, String> {
-        let response = self
-            .client
-            .get(url)
-            .timeout(Duration::from_secs(180))
-            .send()
-            .await
-            .map_err(|err| format!("下载更新包失败: {err}"))?;
-        if !response.status().is_success() {
-            return Err(format!("下载更新包返回 HTTP {}", response.status()));
-        }
-        if response
-            .content_length()
-            .is_some_and(|len| len > PACKAGE_MAX_BYTES as u64)
-        {
-            return Err("更新包过大".to_string());
-        }
-        let bytes = response
-            .bytes()
-            .await
-            .map_err(|err| format!("读取更新包失败: {err}"))?;
-        if bytes.len() > PACKAGE_MAX_BYTES {
-            return Err("更新包过大".to_string());
-        }
-        let actual = sha256_hex(&bytes);
-        if !actual.eq_ignore_ascii_case(expected_sha.trim()) {
-            return Err(format!(
-                "更新包 SHA-256 校验失败（期望 {}，实际 {actual}）",
-                expected_sha.trim()
-            ));
-        }
-        Ok(bytes.to_vec())
-    }
-
     fn lock_status(&self) -> std::sync::MutexGuard<'_, UpdateStatus> {
         self.status
             .lock()
@@ -478,7 +556,12 @@ impl UpdateManager {
             loop {
                 let cfg = manager.config();
                 let status = manager.snapshot();
-                let interval_ms = cfg.interval_hours.max(1).saturating_mul(3_600_000);
+                let base_interval_ms = cfg.interval_hours.max(1).saturating_mul(3_600_000);
+                let interval_ms = if status.last_error.is_some() {
+                    base_interval_ms.min(FAILURE_RETRY_MS)
+                } else {
+                    base_interval_ms
+                };
                 let due = cfg.enabled
                     && !cfg.manifest_url.trim().is_empty()
                     && (status.last_check_ms == 0
@@ -514,6 +597,15 @@ impl UpdateManager {
             }
         })
     }
+}
+
+fn manifest_candidates(url: &str) -> Vec<String> {
+    let trimmed = url.trim();
+    let mut out = vec![trimmed.to_string()];
+    if trimmed == crate::config::DEFAULT_UPDATE_MANIFEST_URL {
+        out.push(FALLBACK_MANIFEST_URL.to_string());
+    }
+    out
 }
 
 pub fn current_arch() -> &'static str {
@@ -778,6 +870,15 @@ fn find_binary(root: &Path) -> Result<PathBuf, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn manifest_candidates_adds_raw_fallback_only_for_official_url() {
+        let official = manifest_candidates(crate::config::DEFAULT_UPDATE_MANIFEST_URL);
+        assert_eq!(official.len(), 2);
+        assert_eq!(official[1], FALLBACK_MANIFEST_URL);
+        let custom = manifest_candidates("https://example.com/latest.json");
+        assert_eq!(custom, vec!["https://example.com/latest.json".to_string()]);
+    }
+
     use super::*;
 
     #[test]
