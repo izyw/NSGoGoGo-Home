@@ -1,3 +1,15 @@
+## 0.4.12 - 2026-12-26
+
+- **修复「系统代理未开启但 v2rayN/Clash 本机代理在运行」时更新检查/下载失败**：
+  - 现象（用户 0.4.8 截图）：更新页显示 `无法连接更新服务器（GitHub）…已尝试系统代理、直连与备用清单`，实际本机 v2rayN 内核在 10808 监听但系统代理开关未开，GitHub 直连也不通。
+  - `UpdateManager::network_clients()` 改为按顺序尝试：**系统代理 → Home 上游配置的代理地址 → 本机实际在监听的常见代理端口 → 直连**（`fetch_manifest` 与 `download_package` 共用）。
+    - 配置代理来自 `home-settings.json` 中 `upstreams[].proxy`（例如 `socks5h://127.0.0.1:10808`、`http://127.0.0.1:10809` 或自定义端口），去重后构造独立 reqwest 代理客户端；
+    - 本机常见代理仅在 TCP 端口探测监听中时才尝试：v2rayN 混合/SOCKS `10808`（同时尝试 `socks5h://` 与 `http://`）、旧版 HTTP `10809`、Clash 混合 `7890`/`7897`、通用 SOCKS `1080`；
+    - 不读任何地区/用户信息、不写死运营商地址；本机端口探测最多 150ms/端口，无监听时直接跳过。
+  - 错误文案改为「已尝试系统代理、本机代理、直连与备用清单」/「已尝试系统代理、配置/本机代理与直连」；备用 raw 清单与自定义清单逻辑不变。
+  - 说明：已安装的 0.4.8 还没有本机代理通道，首次可临时打开 v2rayN「系统代理」后点「立即更新到 v0.4.12」，或手动替换 exe 升到 0.4.12；升级后即使不开系统代理也能自动走本机 10808 等代理检查/下载更新。
+- 验证：`cargo test --locked` **155 passed**（新增 `network_clients_include_configured_upstream_proxy_between_system_and_direct` 校验通道顺序与配置代理读取）；Linux 全目标 clippy、Windows 目标 `--bin` clippy 零警告；办公室实测 v2rayN `http://127.0.0.1:10808` 可访问 raw.githubusercontent.com（HTTP 200）。
+
 ## 0.4.11 - 2026-12-26
 
 - **文案更易懂：把「路由器 DNS」统一改名为「运营商下发 DNS（由路由器转发）」**：

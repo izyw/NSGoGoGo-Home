@@ -210,7 +210,11 @@ pub(crate) async fn server_main(cli: Cli) -> Result<()> {
     let admin = Arc::new(AdminStore::load_or_create(
         cfg.home.data_dir.join("admin.json"),
     )?);
-    let update = UpdateManager::new(&cfg.update, cfg.home.data_dir.clone());
+    let update = UpdateManager::new(
+        &cfg.update,
+        cfg.home.data_dir.clone(),
+        crate::home_settings::settings_path(&cfg),
+    );
 
     let ecs = EcsSettings::from_config(&cfg.ecs)?;
     let performance = cfg.performance.clone();

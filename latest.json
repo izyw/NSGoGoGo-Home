@@ -1,62 +1,62 @@
 {
-  "version": "0.4.11",
-  "built_at_utc": "2026-12-27T04:14:27Z",
-  "notes": "• 文案更易懂：把「路由器 DNS」统一改名为「运营商下发 DNS（由路由器转发）」：\n  - 上游页「一键添加推荐 DNS」chip：运营商下发 DNS（由路由器转发）· <网关IP>:53（英文 ISP-issued DNS (forwarded by router) · ...）；快捷区说明补充“路由器/光猫本地 DNS 地址，由路由器把查询转给宽带运营商 DNS，不是公共 DNS，不保证最快”。\n  - 网络体检：卡片标题改为「运营商下发 DNS（由路由器转发）」，按钮改为「一键添加运营商下发 DNS」；原先误留英文的 nc_router_dns_warn / nc_router_dns_ok 一并翻译为中文并解释原理与限制；检测/修复标识 router_dns / add_router_dns 保持不变。\n  - README、docs/network-checkup.md 同步称谓；日志文案同步；中文/英文 i18n 与静态 HTML 兜底均更新。\n• 验证：cargo test --locked 154 passed；Linux 全目标 clippy、Windows 目标 --bin clippy 零警告；三平台打包。",
+  "version": "0.4.12",
+  "built_at_utc": "2026-12-27T05:23:02Z",
+  "notes": "• 修复「系统代理未开启但 v2rayN/Clash 本机代理在运行」时更新检查/下载失败：\n  - 现象（用户 0.4.8 截图）：更新页显示 无法连接更新服务器（GitHub）…已尝试系统代理、直连与备用清单，实际本机 v2rayN 内核在 10808 监听但系统代理开关未开，GitHub 直连也不通。\n  - UpdateManager::network_clients() 改为按顺序尝试：系统代理 → Home 上游配置的代理地址 → 本机实际在监听的常见代理端口 → 直连（fetch_manifest 与 download_package 共用）。\n    - 配置代理来自 home-settings.json 中 upstreams[].proxy（例如 socks5h://127.0.0.1:10808、http://127.0.0.1:10809 或自定义端口），去重后构造独立 reqwest 代理客户端；\n    - 本机常见代理仅在 TCP 端口探测监听中时才尝试：v2rayN 混合/SOCKS 10808（同时尝试 socks5h:// 与 http://）、旧版 HTTP 10809、Clash 混合 7890/7897、通用 SOCKS 1080；\n    - 不读任何地区/用户信息、不写死运营商地址；本机端口探测最多 150ms/端口，无监听时直接跳过。\n  - 错误文案改为「已尝试系统代理、本机代理、直连与备用清单」/「已尝试系统代理、配置/本机代理与直连」；备用 raw 清单与自定义清单逻辑不变。\n  - 说明：已安装的 0.4.8 还没有本机代理通道，首次可临时打开 v2rayN「系统代理」后点「立即更新到 v0.4.12」，或手动替换 exe 升到 0.4.12；升级后即使不开系统代理也能自动走本机 10808 等代理检查/下载更新。\n• 验证：cargo test --locked 155 passed（新增 network_clients_include_configured_upstream_proxy_between_system_and_direct 校验通道顺序与配置代理读取）；Linux 全目标 clippy、Windows 目标 --bin clippy 零警告；办公室实测 v2rayN http://127.0.0.1:10808 可访问 raw.githubusercontent.com（HTTP 200）。",
   "platforms": {
     "x86_64": {
-      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.11/NSGoGoGo-Home-0.4.11-linux-x86_64.tar.gz",
-      "sha256": "9e171d6eb9b3f2e65e9da9ad61e710452cf2c2d3dba434b6097983917f4416f0",
-      "tarball_bytes": 5898655,
-      "binary_sha256": "a2890cfc0a848519f5a71976554d1a106e612eb28dcdb216003da70d0257fd2f",
-      "binary_path": "NSGoGoGo-Home-0.4.11-linux-x86_64/NSGoGoGo-Home"
+      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.12/NSGoGoGo-Home-0.4.12-linux-x86_64.tar.gz",
+      "sha256": "f393fc669f794866cc1f16f1f13df726f5df5c253c14ed18a8062dea711c86b6",
+      "tarball_bytes": 5905809,
+      "binary_sha256": "d74cf7a42b9e98509891cd5fdcb9a37114e7a72fbacb96a01a689e2d1c097c86",
+      "binary_path": "NSGoGoGo-Home-0.4.12-linux-x86_64/NSGoGoGo-Home"
     },
     "linux-x86_64": {
-      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.11/NSGoGoGo-Home-0.4.11-linux-x86_64.tar.gz",
-      "sha256": "9e171d6eb9b3f2e65e9da9ad61e710452cf2c2d3dba434b6097983917f4416f0",
-      "tarball_bytes": 5898655,
-      "binary_sha256": "a2890cfc0a848519f5a71976554d1a106e612eb28dcdb216003da70d0257fd2f",
-      "binary_path": "NSGoGoGo-Home-0.4.11-linux-x86_64/NSGoGoGo-Home"
+      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.12/NSGoGoGo-Home-0.4.12-linux-x86_64.tar.gz",
+      "sha256": "f393fc669f794866cc1f16f1f13df726f5df5c253c14ed18a8062dea711c86b6",
+      "tarball_bytes": 5905809,
+      "binary_sha256": "d74cf7a42b9e98509891cd5fdcb9a37114e7a72fbacb96a01a689e2d1c097c86",
+      "binary_path": "NSGoGoGo-Home-0.4.12-linux-x86_64/NSGoGoGo-Home"
     },
     "aarch64": {
-      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.11/NSGoGoGo-Home-0.4.11-linux-aarch64.tar.gz",
-      "sha256": "61c66a89e7efc7a7bf7b0dfd7b4c825ee798be1de06a43bf2c75dd278c4dc8ae",
-      "tarball_bytes": 5544222,
-      "binary_sha256": "853585568972d78abfc16822d9cf91db3d305968af076706b91ff3d9eff360ea",
-      "binary_path": "NSGoGoGo-Home-0.4.11-linux-aarch64/NSGoGoGo-Home"
+      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.12/NSGoGoGo-Home-0.4.12-linux-aarch64.tar.gz",
+      "sha256": "19b2b6b004eb37f1f8d4081a323765fdeee28540efe94b89e56a711781a489de",
+      "tarball_bytes": 5550008,
+      "binary_sha256": "4ee97ca37c50f346f1feec1e7fae993d232852943bdcb0333efc72d4e59b069c",
+      "binary_path": "NSGoGoGo-Home-0.4.12-linux-aarch64/NSGoGoGo-Home"
     },
     "linux-aarch64": {
-      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.11/NSGoGoGo-Home-0.4.11-linux-aarch64.tar.gz",
-      "sha256": "61c66a89e7efc7a7bf7b0dfd7b4c825ee798be1de06a43bf2c75dd278c4dc8ae",
-      "tarball_bytes": 5544222,
-      "binary_sha256": "853585568972d78abfc16822d9cf91db3d305968af076706b91ff3d9eff360ea",
-      "binary_path": "NSGoGoGo-Home-0.4.11-linux-aarch64/NSGoGoGo-Home"
+      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.12/NSGoGoGo-Home-0.4.12-linux-aarch64.tar.gz",
+      "sha256": "19b2b6b004eb37f1f8d4081a323765fdeee28540efe94b89e56a711781a489de",
+      "tarball_bytes": 5550008,
+      "binary_sha256": "4ee97ca37c50f346f1feec1e7fae993d232852943bdcb0333efc72d4e59b069c",
+      "binary_path": "NSGoGoGo-Home-0.4.12-linux-aarch64/NSGoGoGo-Home"
     },
     "windows-x86_64": {
-      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.11/NSGoGoGo-Home-0.4.11-windows-x86_64.exe",
-      "sha256": "0b11094c9395d4cba67db293ecef2f888c0040d19e77b469b9c22566e34fbed6",
-      "binary_sha256": "0b11094c9395d4cba67db293ecef2f888c0040d19e77b469b9c22566e34fbed6",
+      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.12/NSGoGoGo-Home-0.4.12-windows-x86_64.exe",
+      "sha256": "a93427ddfa5f3cb58107d15932b225a019d2b244cd1e90411d2496f699e46b96",
+      "binary_sha256": "a93427ddfa5f3cb58107d15932b225a019d2b244cd1e90411d2496f699e46b96",
       "kind": "exe"
     },
     "openwrt-x86_64": {
-      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.11/NSGoGoGo-Home-0.4.11-openwrt-x86_64.tar.gz",
-      "sha256": "5f4237c12072e1eca5c407d94b4225f85c1ed9cf93dc5f29b64b0e355032a7ff",
-      "tarball_bytes": 5314962,
-      "binary_sha256": "a2890cfc0a848519f5a71976554d1a106e612eb28dcdb216003da70d0257fd2f",
-      "binary_path": "NSGoGoGo-Home-0.4.11-openwrt-x86_64/NSGoGoGo-Home"
+      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.12/NSGoGoGo-Home-0.4.12-openwrt-x86_64.tar.gz",
+      "sha256": "2388da572739d01f9da17bb658dbccc1424cf863ebd26c0666f4e7c4ad89f222",
+      "tarball_bytes": 5321231,
+      "binary_sha256": "d74cf7a42b9e98509891cd5fdcb9a37114e7a72fbacb96a01a689e2d1c097c86",
+      "binary_path": "NSGoGoGo-Home-0.4.12-openwrt-x86_64/NSGoGoGo-Home"
     },
     "openwrt-aarch64": {
-      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.11/NSGoGoGo-Home-0.4.11-openwrt-aarch64.tar.gz",
-      "sha256": "84c628e45abfaf91f2c09164cadfda713d956c42d7f49dbe4c72d84f15c7287f",
-      "tarball_bytes": 4960985,
-      "binary_sha256": "853585568972d78abfc16822d9cf91db3d305968af076706b91ff3d9eff360ea",
-      "binary_path": "NSGoGoGo-Home-0.4.11-openwrt-aarch64/NSGoGoGo-Home"
+      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.12/NSGoGoGo-Home-0.4.12-openwrt-aarch64.tar.gz",
+      "sha256": "c98447449edca0fb9bded5f37ac58ec8e411b605b73d4a3f7da93c26de4acd28",
+      "tarball_bytes": 4965231,
+      "binary_sha256": "4ee97ca37c50f346f1feec1e7fae993d232852943bdcb0333efc72d4e59b069c",
+      "binary_path": "NSGoGoGo-Home-0.4.12-openwrt-aarch64/NSGoGoGo-Home"
     },
     "openwrt-armv7": {
-      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.11/NSGoGoGo-Home-0.4.11-openwrt-armv7.tar.gz",
-      "sha256": "c5a64a82418bb8ae0e47e266828bd782758282ca0c68e170f8647d1535f8f541",
-      "tarball_bytes": 4920118,
-      "binary_sha256": "f66a38c32f9e96e180ebb6c9b444e5676fd4944000c4eead622c2ef6ac9ea7fa",
-      "binary_path": "NSGoGoGo-Home-0.4.11-openwrt-armv7/NSGoGoGo-Home"
+      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.12/NSGoGoGo-Home-0.4.12-openwrt-armv7.tar.gz",
+      "sha256": "9b1dedfa3e58c54da86308db08d9cb1dc0d9ecf82da5fdd6d1ab0063c0a11308",
+      "tarball_bytes": 4925942,
+      "binary_sha256": "56a936c4430ef7be0dd694b6e2198cb96cd6faa110804a39f0f65cb51f6e2672",
+      "binary_path": "NSGoGoGo-Home-0.4.12-openwrt-armv7/NSGoGoGo-Home"
     }
   }
 }

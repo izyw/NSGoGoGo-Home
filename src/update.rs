@@ -25,6 +25,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::Notify;
 
 use crate::config::UpdateConfig;
+use crate::home_settings::HomeSettings;
 use crate::util::{hex_decode, sha256_hex, unix_ms};
 
 const MANIFEST_MAX_BYTES: usize = 512 * 1024;
@@ -34,6 +35,17 @@ const FALLBACK_MANIFEST_URL: &str =
     "https://raw.githubusercontent.com/izyw/NSGoGoGo-Home/main/latest.json";
 /// 更新检查失败后的重试间隔（避免失败状态一直保留到 24 小时后的下一次定时检查）。
 const FAILURE_RETRY_MS: u64 = 15 * 60 * 1000;
+/// 本机常见代理软件的混合/SOCKS/HTTP 监听地址（仅在端口确实在监听时尝试）。
+/// v2rayN 7.x 混合端口 10808 同时支持 HTTP CONNECT 与 SOCKS5；旧版 10808 SOCKS / 10809 HTTP；
+/// Clash 系 7890 / 7897 为混合端口；1080 为通用 SOCKS。
+const AUTO_LOCAL_PROXIES: &[(&str, u16)] = &[
+    ("socks5h://127.0.0.1:10808", 10808),
+    ("http://127.0.0.1:10808", 10808),
+    ("http://127.0.0.1:10809", 10809),
+    ("http://127.0.0.1:7890", 7890),
+    ("http://127.0.0.1:7897", 7897),
+    ("socks5h://127.0.0.1:1080", 1080),
+];
 
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct UpdateStatus {
@@ -115,6 +127,7 @@ impl Drop for BusyGuard<'_> {
 pub struct UpdateManager {
     cfg: RwLock<UpdateConfig>,
     data_dir: PathBuf,
+    settings_path: PathBuf,
     status: Mutex<UpdateStatus>,
     /// 默认客户端：遵循系统代理（Windows 下为 WinINET 系统代理）。
     client: reqwest::Client,
@@ -127,7 +140,7 @@ pub struct UpdateManager {
 }
 
 impl UpdateManager {
-    pub fn new(cfg: &UpdateConfig, data_dir: PathBuf) -> Arc<Self> {
+    pub fn new(cfg: &UpdateConfig, data_dir: PathBuf, settings_path: PathBuf) -> Arc<Self> {
         let user_agent = format!("NSGoGoGo-Home/{}", env!("CARGO_PKG_VERSION"));
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(30))
@@ -158,6 +171,7 @@ impl UpdateManager {
         Arc::new(Self {
             cfg: RwLock::new(cfg),
             data_dir,
+            settings_path,
             status: Mutex::new(status),
             client,
             direct_client,
@@ -273,6 +287,64 @@ impl UpdateManager {
         Ok(())
     }
 
+    /// 更新检查/下载使用的网络通道：系统代理 → 配置过的上游代理 → 本机在监听的常见代理端口 → 直连。
+    /// 这样在系统代理关闭但 v2rayN/Clash 内核仍在运行时也能走本机代理访问 GitHub；代理端口只按当前
+    /// 本机监听状态临时探测，不写死任何用户/地区信息。
+    async fn network_clients(&self) -> Vec<(String, reqwest::Client)> {
+        let user_agent = format!("NSGoGoGo-Home/{}", env!("CARGO_PKG_VERSION"));
+        let mut out = vec![("系统代理".to_string(), self.client.clone())];
+        let mut urls: Vec<String> = Vec::new();
+        if let Ok(Some(settings)) = HomeSettings::load(&self.settings_path) {
+            for upstream in settings.upstreams {
+                let proxy = upstream.proxy.trim();
+                if !proxy.is_empty() && !urls.iter().any(|u| u == proxy) {
+                    urls.push(proxy.to_string());
+                }
+            }
+        }
+        let mut checked_ports: Vec<(u16, bool)> = Vec::new();
+        for (url, port) in AUTO_LOCAL_PROXIES {
+            let open = if let Some((_, open)) = checked_ports.iter().find(|(p, _)| p == port) {
+                *open
+            } else {
+                let open = tokio::time::timeout(
+                    Duration::from_millis(150),
+                    tokio::net::TcpStream::connect(("127.0.0.1", *port)),
+                )
+                .await
+                .is_ok_and(|result| result.is_ok());
+                checked_ports.push((*port, open));
+                open
+            };
+            if open && !urls.iter().any(|u| u == *url) {
+                urls.push((*url).to_string());
+            }
+        }
+        for url in urls {
+            let Ok(proxy) = reqwest::Proxy::all(&url) else {
+                continue;
+            };
+            let Ok(client) = reqwest::Client::builder()
+                .proxy(proxy)
+                .timeout(Duration::from_secs(30))
+                .connect_timeout(Duration::from_secs(6))
+                .redirect(reqwest::redirect::Policy::limited(5))
+                .user_agent(user_agent.clone())
+                .build()
+            else {
+                continue;
+            };
+            let label = if url.contains("127.0.0.1") {
+                format!("本机代理 {url}")
+            } else {
+                format!("配置代理 {url}")
+            };
+            out.push((label, client));
+        }
+        out.push(("直连".to_string(), self.direct_client.clone()));
+        out
+    }
+
     async fn fetch_manifest_once(client: &reqwest::Client, url: &str) -> Result<String, String> {
         let response = client
             .get(url)
@@ -299,9 +371,11 @@ impl UpdateManager {
         String::from_utf8(bytes.to_vec()).map_err(|err| format!("更新清单不是 UTF-8: {err}"))
     }
 
-    /// 官方清单先试系统代理再试直连，均失败再试仓库 main 的备用 raw 清单；自定义清单只尝试给定 URL。
+    /// 官方清单按系统代理/配置代理/本机代理/直连依次尝试，均失败再试仓库 main 的备用 raw 清单；
+    /// 自定义清单只尝试给定 URL。
     async fn fetch_manifest(&self, url: &str) -> Result<String, String> {
         let candidates = manifest_candidates(url);
+        let clients = self.network_clients().await;
         let mut errors: Vec<String> = Vec::new();
         for candidate in &candidates {
             let label = if candidate == url {
@@ -309,13 +383,13 @@ impl UpdateManager {
             } else {
                 "备用清单"
             };
-            for (mode, client) in [("系统代理", &self.client), ("直连", &self.direct_client)] {
+            for (mode, client) in &clients {
                 match Self::fetch_manifest_once(client, candidate).await {
                     Ok(text) => {
                         if candidate != url || mode != "系统代理" {
                             tracing::warn!(
                                 url = %candidate,
-                                mode,
+                                mode = %mode,
                                 "更新清单通过备用通道获取"
                             );
                         }
@@ -330,7 +404,7 @@ impl UpdateManager {
             .map(String::as_str)
             .unwrap_or("没有可用通道");
         Err(format!(
-            "无法连接更新服务器（GitHub），请检查网络或确认代理软件已启动（已尝试系统代理、直连与备用清单）。详情：{detail}"
+            "无法连接更新服务器（GitHub），请检查网络或确认代理软件已启动（已尝试系统代理、本机代理、直连与备用清单）。详情：{detail}"
         ))
     }
 
@@ -380,18 +454,18 @@ impl UpdateManager {
 
     async fn download_package(&self, url: &str, expected_sha: &str) -> Result<Vec<u8>, String> {
         let mut last_error = String::from("没有可用通道");
-        for (mode, client) in [("系统代理", &self.client), ("直连", &self.direct_client)] {
-            match Self::download_package_once(client, url, expected_sha).await {
+        for (mode, client) in self.network_clients().await {
+            match Self::download_package_once(&client, url, expected_sha).await {
                 Ok(bytes) => return Ok(bytes),
                 Err((false, err)) => return Err(err),
                 Err((true, err)) => {
-                    tracing::warn!(mode, error = %err, "下载更新包失败，尝试下一通道");
+                    tracing::warn!(mode = %mode, error = %err, "下载更新包失败，尝试下一通道");
                     last_error = format!("{mode}: {err}");
                 }
             }
         }
         Err(format!(
-            "下载更新包失败（已尝试系统代理与直连）：{last_error}"
+            "下载更新包失败（已尝试系统代理、配置/本机代理与直连）：{last_error}"
         ))
     }
 
@@ -1024,4 +1098,21 @@ mod tests {
         assert_eq!(std::fs::read(&target).unwrap(), b"binary");
         std::fs::remove_dir_all(&dir).ok();
     }
+    #[tokio::test]
+    async fn network_clients_include_configured_upstream_proxy_between_system_and_direct() {
+        let dir = temp_dir("proxy_clients");
+        let settings_path = dir.join("home-settings.json");
+        let mut settings = HomeSettings::default();
+        settings.upstreams[0].proxy = "socks5h://127.0.0.1:12345".to_string();
+        settings.save(&settings_path).unwrap();
+        let cfg = UpdateConfig::default();
+        let manager = UpdateManager::new(&cfg, dir.clone(), settings_path);
+        let clients = manager.network_clients().await;
+        let labels: Vec<&str> = clients.iter().map(|(label, _)| label.as_str()).collect();
+        assert_eq!(labels.first().copied(), Some("系统代理"));
+        assert_eq!(labels.last().copied(), Some("直连"));
+        assert!(labels.iter().any(|label| label.contains("socks5h://127.0.0.1:12345")), "{labels:?}");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
 }
