@@ -2482,8 +2482,69 @@ pub fn update_cache_optimistic_toml(text: &str, optimistic: bool) -> String {
     result
 }
 
+/// 写入 `[performance].filter_aaaa`（网络体检一键开启 AAAA 过滤用），保留其它内容与注释。
+pub fn update_filter_aaaa_toml(text: &str, enabled: bool) -> String {
+    let line = format!("filter_aaaa = {enabled}");
+    let mut out: Vec<String> = Vec::new();
+    let mut in_perf = false;
+    let mut seen_perf = false;
+    let mut wrote = false;
+    for raw in text.lines() {
+        let trimmed = raw.trim_start();
+        let header = trimmed.split('#').next().unwrap_or("").trim();
+        if header.starts_with('[') {
+            if in_perf && !wrote {
+                out.push(line.clone());
+            }
+            in_perf = header == "[performance]";
+            if in_perf {
+                seen_perf = true;
+                wrote = false;
+            }
+            out.push(raw.to_string());
+            continue;
+        }
+        if in_perf {
+            let key = trimmed.split('=').next().unwrap_or("").trim();
+            if key == "filter_aaaa" {
+                out.push(line.clone());
+                wrote = true;
+                continue;
+            }
+        }
+        out.push(raw.to_string());
+    }
+    if in_perf && !wrote {
+        out.push(line);
+    }
+    if !seen_perf {
+        if out.last().is_some_and(|l| !l.trim().is_empty()) {
+            out.push(String::new());
+        }
+        out.push("[performance]".to_string());
+        out.push(format!("filter_aaaa = {enabled}"));
+    }
+    let mut result = out.join("\n");
+    result.push('\n');
+    result
+}
+
 #[cfg(test)]
 mod windows_config_tests {
+
+    #[test]
+    fn update_filter_aaaa_toggles_and_preserves_other_settings() {
+        let original = include_str!("../config/home.toml.example");
+        let enabled = update_filter_aaaa_toml(original, true);
+        assert!(enabled.contains("filter_aaaa = true"));
+        assert!(!enabled.contains("filter_aaaa = false"));
+        assert!(enabled.contains("hedge_domestic = true"));
+        let reparsed = crate::config::Config::parse_str(&enabled, std::path::Path::new("."), false).unwrap();
+        assert!(reparsed.performance.filter_aaaa);
+        let missing = "[performance]\nhedge_delay_ms = 300\n";
+        let inserted = update_filter_aaaa_toml(missing, true);
+        assert!(inserted.contains("[performance]\nhedge_delay_ms = 300\nfilter_aaaa = true\n"));
+    }
     use super::*;
 
     #[test]

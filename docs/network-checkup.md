@@ -139,3 +139,23 @@
 - `browser_doh` / `clients_using` 文案精简；`browser_proxy` 仅在 Home 收到查询时展示为 ok，否则由 `clients_using` 统一提示。
 - 办公室真机 0.4.5 体检结果：**10 项通过、1 项待办**（`browser_doh` 仍检测到 Chrome/Edge secure DNS；按卡片步骤关闭后复检）。本机结果随浏览器设置变化，不固定为 1 项。
 - 本地 e2e（`nc-e2e5`，DNS 15451 / 面板 18451，`listen=127.0.0.1`）：`GET /api/overview` 改密前 403、改密后 200；`POST /api/network/fix apply_cn_cdn` 等沿用 0.4.4 验证。
+
+
+## 0.4.13 新增：IPv6 连通性 / AAAA 过滤自动诊断
+
+- 体检流程先读当前配置 `performance.filter_aaaa`：
+  - 已开启：直接显示「已开启 AAAA 过滤」，状态 `ok`；
+  - 未开启：对 `www.baidu.com`、`www.qq.com`、`www.taobao.com` 并发查 AAAA（走当前真实分流）并对返回的 IPv6 地址尝试 TCP 443（超时 1.2s）。
+- 判定（只报确定会拖慢浏览器的场景）：至少一个站点有 AAAA、没有任何站点 IPv6 连接成功、且存在 TCP 超时 → `ipv6_optimization` = `warn`，`fix=enable_filter_aaaa`，面板显示「一键开启 AAAA 过滤」；健康、无 AAAA、或无路由立即失败（浏览器会快速回退 IPv4）都视为 `ok`。
+- 一键修复 `POST /api/network/fix {"action":"enable_filter_aaaa"}`：调用 `update_filter_aaaa_toml` 把 `[performance].filter_aaaa = true` 写入当前配置（保留注释与其它项、校验后原子写入），触发热重载并清空 DNS 缓存；`restart_required=false`。恢复时到「设置 → IPv6 优化」关闭即可，DNSSEC 严格校验客户端请勿开启。
+- 实测（办公室 Windows 11，IPv6 正常）：体检项 ok（baidu/qq/taobao AAAA 连接 39.5/39.8/39.9ms）；本机防火墙直接丢弃会得到 WSAEACCES(10013) 立即错误，按设计归为 ok（浏览器会立即失败/快速回退，不告警）。
+- 故障模拟（办公室 0.4.13，临时在 `[[hosts]]` 给 www.baidu.com/www.qq.com/www.taobao.com 同时加真实 A 与黑洞 AAAA `2408:871a:ffff:ffff::1`，测完恢复）：体检返回 `warn`、`fix=enable_filter_aaaa`、3 个域名 `timeout_domains`、连接约 1204.9ms 超时；`POST /api/network/fix` 返回 `changed=true, cleared=481, restart_required=false`，配置写入 `filter_aaaa = true`，再次体检为 `ok`（`filter_aaaa=true`），对 Home 查询 AAAA 返回 ENODATA、A 正常。
+- 模拟故障下的 Headless Chrome 同环境 A/B（`--no-proxy-server`，15s 超时，单轮）：www.baidu.com load 1537→1178ms、www.taobao.com 3714→2867ms、www.qq.com 4432→4628ms（噪声）；本次只模拟 3 个主域 AAAA 黑洞，且 Chrome Happy Eyeballs 约 300ms 回退，真实 IPv6 故障影响所有 AAAA 域名，节省的等待会更广。
+
+## 0.4.13 国内 CDN 预设扩充（真机 A/B）
+
+新增 `apps.apple.com`、`itunes.apple.com`、`music.apple.com`、`books.apple.com`、`podcasts.apple.com`、`maps.apple.com`、`xp.apple.com`、`mzstatic.com`（覆盖 is1–5-ssl.mzstatic.com 等子资源）、`download.microsoft.com`。
+
+- 办公室 Windows 11：Home 国外路由 vs AliDNS 国内解析（IPv4 首个地址）对比：apps.apple.com 151.101.67.6→221.204.17.7；itunes.apple.com 23.217.180.28→221.204.17.7；music.apple.com 23.217.180.28→125.39.194.64；books.apple.com 23.217.180.28→60.26.220.91；podcasts.apple.com 23.217.180.28→221.11.58.100；maps.apple.com 23.217.139.140→60.25.102.66；download.microsoft.com 184.27.209.196→42.101.27.130；is1-ssl.mzstatic.com 17.253.69.206→125.39.194.7；amp-api.apps.apple.com 151.101.131.6→221.204.17.7。
+- curl --resolve 3 轮中位主文档 TTFB / TLS：apps 1310/1230→337/55ms；itunes 1852/1277→310/40ms；music 1922/1345→338/58ms；books 1830/1364→616/67ms；podcasts 1651/1263→977/75ms；maps 1089/668→79/62ms；download.microsoft.com 1471/1110→348/91ms。
+- Headless Chrome（Home 系统 DNS、清缓存、`--no-proxy-server`）整页 load 多轮范围：apps 2.0–11.2s→1.2–4.1s；books 2.9–7.7s→2.5–6.6s；maps 9.1–11.3s→1.6–14.4s；podcasts 2.9–6.3s→2.4–10.5s；music 2.6–3.6s→2.9–4.3s。整页受动态 JS/资源影响波动很大（只覆盖主域、未覆盖 mzstatic/amp 子域时 podcasts/maps 出现 10.5s/14.4s 慢轮；把 mzstatic.com 加入预设后的单轮 podcasts 3.1s、maps 1.6s）；样本少，整页只作参考，主文档 TTFB/TLS 稳定改善。`tv.apple.com` 国内根路径 404 未加入。

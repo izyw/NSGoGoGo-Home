@@ -1,3 +1,17 @@
+## 0.4.13 - 2026-12-27
+
+- **网络体检新增「IPv6 连通性 / AAAA 过滤」自动诊断与一键修复**：
+  - `NetcheckInput` 新增 `filter_aaaa` / `ipv6_probes`；`experience::probe_ipv6_health` 对 `www.baidu.com`、`www.qq.com`、`www.taobao.com` 并发查 AAAA 并尝试 IPv6 TCP 443（1.2s 超时，复用真实分流与 AAAA 解析、不写缓存/日志）。
+  - 只有在「至少一个站点返回 AAAA、没有任何站点 IPv6 成功、且存在连接超时」时出 `warn`，修复动作 `enable_filter_aaaa`；IPv6 正常/无 AAAA/立即不可达（会快速回退 IPv4）均 ok；已开启 AAAA 过滤直接 ok 显示已开启。
+  - 新修复动作 `POST /api/network/fix {"action":"enable_filter_aaaa"}`：`update_filter_aaaa_toml` 写入 `[performance].filter_aaaa = true`（校验+原子写入），触发热重载并清空缓存，无需重启；面板新增中英文文案/按钮/说明，提示 DNSSEC 限制以及 IPv6 修好后如何关闭。
+  - 办公室 IPv6 正常环境实测：体检项 ok（探测 baidu/qq/taobao AAAA 连接 39.5/39.8/39.9ms）；本机防火墙 `Block` 返回 WSAEACCES(10013) 立即错误，按设计不告警；单元测试覆盖超时/正常/过滤/立即失败四种判定。
+  - 办公室故障模拟（临时 `[[hosts]]` 给 3 个测试域加真实 A + 黑洞 AAAA `2408:871a:ffff:ffff::1`，测完恢复）：体检 `warn` + `fix=enable_filter_aaaa`、3 个域名 1204.9ms 超时；一键修复 `changed=true, cleared=481, restart_required=false` 写入 `filter_aaaa = true`，再次体检 `ok`（过滤态），Home AAAA 查询 ENODATA、A 正常；Headless Chrome 单轮 load：baidu 1537→1178ms、taobao 3714→2867ms、qq 4432→4628ms（噪声，本次只模拟 3 个主域）。
+- **「国内 CDN 优化」预设扩充（办公室真机 DNS + curl + Headless Chrome A/B）**：
+  - 预设从 4 个扩为 13 个：新增 `apps.apple.com`、`itunes.apple.com`、`music.apple.com`、`books.apple.com`、`podcasts.apple.com`、`maps.apple.com`、`xp.apple.com`、`mzstatic.com`（覆盖 `is1–5-ssl.mzstatic.com` 等子资源）、`download.microsoft.com`；`tv.apple.com` 国内根路径实测 404 未加入。
+  - 实测（办公室 Windows 11，Home 国外路由 vs AliDNS 国内解析）：apps/itunes/music/books/podcasts/maps/download.microsoft.com/mzstatic 均从海外 CDN IP 变为国内 IP；curl `--resolve` 3 轮中位主文档 TTFB/TLS：apps 1310/1230→337/55ms、itunes 1852/1277→310/40ms、music 1922/1345→338/58ms、books 1830/1364→616/67ms、podcasts 1651/1263→977/75ms、maps 1089/668→79/62ms、download.microsoft.com 1471/1110→348/91ms。
+  - Headless Chrome 整页（清缓存、`--no-proxy-server`）：apps load 2.0–11.2s→1.2–4.1s、books 2.9–7.7s→2.5–6.6s、maps 9.1–11.3s→1.6–14.4s、podcasts 2.9–6.3s→2.4–10.5s、music 2.6–3.6s→2.9–4.3s（整页受动态 JS/CDN 资源影响波动大：仅覆盖主域时 podcasts/maps 各出现一次 10.5s/14.4s 慢轮，加入 mzstatic.com 后单轮为 3.1s/1.6s；样本少只作参考，主文档 TTFB/TLS 稳定改善）。预设文案同步更新。
+  - 测试：`cargo test --locked` **157 passed**（新增 `update_filter_aaaa_toggles_and_preserves_other_settings`、`warns_broken_ipv6_and_offers_aaaa_filter`、扩展 CN CDN 预设覆盖断言）；Linux/Windows clippy 零警告。
+
 ## 0.4.12 - 2026-12-26
 
 - **修复「系统代理未开启但 v2rayN/Clash 本机代理在运行」时更新检查/下载失败**：

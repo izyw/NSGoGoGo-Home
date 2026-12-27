@@ -1658,8 +1658,9 @@ async fn handle_network_checkup(state: &HomePanelState) -> HttpResponse {
         None
     };
     let cfg = &state.base_config;
-    // base_config 是进程启动时的快照；router_overrides 支持热重载，体检需要读当前配置文件。
-    let router_overrides_domestic = std::fs::read_to_string(&state.info.config_path)
+    // base_config 是进程启动时的快照；router_overrides / performance.filter_aaaa 支持热重载，
+    // 体检需要读当前配置文件。
+    let current_config = std::fs::read_to_string(&state.info.config_path)
         .ok()
         .and_then(|text| {
             let base = state
@@ -1667,11 +1668,25 @@ async fn handle_network_checkup(state: &HomePanelState) -> HttpResponse {
                 .config_path
                 .parent()
                 .unwrap_or_else(|| Path::new("."));
-            Config::parse_str(&text, base, false)
-                .ok()
-                .map(|parsed| parsed.router_overrides.domestic)
-        })
+            Config::parse_str(&text, base, false).ok()
+        });
+    let router_overrides_domestic = current_config
+        .as_ref()
+        .map(|parsed| parsed.router_overrides.domestic.clone())
         .unwrap_or_else(|| cfg.router_overrides.domestic.clone());
+    let filter_aaaa = current_config
+        .as_ref()
+        .map(|parsed| parsed.performance.filter_aaaa)
+        .unwrap_or(cfg.performance.filter_aaaa);
+    let ipv6_probes = if filter_aaaa {
+        Vec::new()
+    } else {
+        crate::experience::probe_ipv6_health(
+            state.resolver.clone(),
+            &["www.baidu.com", "www.qq.com", "www.taobao.com"],
+        )
+        .await
+    };
     let metrics = state.resolver.metrics.snapshot();
     let input = crate::netcheck::NetcheckInput {
         platform,
@@ -1693,6 +1708,8 @@ async fn handle_network_checkup(state: &HomePanelState) -> HttpResponse {
         browser_doh,
         router_overrides_domestic,
         tun_adapters,
+        filter_aaaa,
+        ipv6_probes,
     };
     let report = crate::netcheck::build_report(&input);
     json_resp(200, &json!({ "ok": true, "report": report }))
@@ -1712,6 +1729,7 @@ async fn handle_network_fix(req: &Req, state: &HomePanelState) -> HttpResponse {
         "prune_domestic" => fix_prune_domestic(state).await,
         "enable_optimistic" => fix_enable_optimistic(state),
         "apply_cn_cdn" => fix_apply_cn_cdn(state),
+        "enable_filter_aaaa" => fix_enable_filter_aaaa(state),
         _ => api_error(400, "invalid_action", "不支持的修复动作"),
     }
 }
@@ -1911,6 +1929,67 @@ fn fix_apply_cn_cdn(state: &HomePanelState) -> HttpResponse {
             "restart_required": false,
             "added": added,
             "cleared": cleared,
+        }),
+    )
+}
+
+fn fix_enable_filter_aaaa(state: &HomePanelState) -> HttpResponse {
+    let path = &state.info.config_path;
+    let base = path.parent().unwrap_or_else(|| Path::new("."));
+    let current = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(err) => {
+            return api_error(
+                500,
+                "config_read_failed",
+                &format!("读取配置文件失败（{}）: {err}", path.display()),
+            );
+        }
+    };
+    let updated = crate::config::update_filter_aaaa_toml(&current, true);
+    if updated == current {
+        return json_resp(
+            200,
+            &json!({
+                "ok": true,
+                "action": "enable_filter_aaaa",
+                "changed": false,
+                "restart_required": false
+            }),
+        );
+    }
+    let parsed = match Config::parse_str(&updated, base, false) {
+        Ok(cfg) => cfg,
+        Err(err) => {
+            return api_error(
+                500,
+                "config_invalid",
+                &format!("生成的配置无法通过校验：{err:#}"),
+            );
+        }
+    };
+    if !parsed.performance.filter_aaaa {
+        return api_error(500, "config_invalid", "AAAA 过滤配置未能写入");
+    }
+    if let Err(err) = crate::secure::write_atomic(path, updated.as_bytes(), 0o600) {
+        return api_error(
+            500,
+            "config_write_failed",
+            &format!("写入配置文件失败（{}）: {err:#}", path.display()),
+        );
+    }
+    state.reload_notify.notify_one();
+    let cleared = state.resolver.cache.clear_all();
+    info!("网络体检：已开启 performance.filter_aaaa 并清空 DNS 缓存");
+    json_resp(
+        200,
+        &json!({
+            "ok": true,
+            "action": "enable_filter_aaaa",
+            "changed": true,
+            "restart_required": false,
+            "cleared": cleared,
+            "message": "已开启 AAAA 过滤；IPv6 修好后可在设置 → IPv6 优化里关闭"
         }),
     )
 }

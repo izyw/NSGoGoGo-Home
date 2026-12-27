@@ -3,14 +3,33 @@
 
 use serde_json::{json, Value};
 
-/// 有国内 CDN、走国外 DoH 会拿到海外慢 IP 的国外域名；2026-12-26 办公室 Windows 11 真机
-/// 直连 Headless Chrome A/B 实测（系统 DNS 分别指向 Home 国外/国内路由，清理缓存后）：
-/// www.apple.com 3.7s→1.2s、support.apple.com 5.9s→1.5s、www.icloud.com 5.2s→3.0s、www.bing.com 1.5s→0.4s。
+/// 有国内 CDN、走国外 DoH 会拿到海外慢 IP 的国外域名。
+/// 2026-12-26 办公室 Windows 11 真机实测：
+/// - 直连 Headless Chrome A/B：www.apple.com 3.7s→1.2s、support.apple.com 5.9s→1.5s、
+///   www.icloud.com 5.2s→3.0s、www.bing.com 1.5s→0.4s。
+/// - Apple 其它子域与静态 CDN（2026-12-27 追加）：主文档 TLS/TTFB（curl --resolve 3 轮中位）
+///   apps.apple.com 1310→337ms、itunes.apple.com 1852→310ms、music.apple.com 1922→338ms、
+///   books.apple.com 1830→616ms、podcasts.apple.com 1651→977ms、maps.apple.com 1089→79ms；
+///   Headless Chrome（清 DNS 缓存、--no-proxy-server）整页 load 波动较大：apps 2.0–11.2s→1.25–4.1s、
+///   maps 9.1–11.3s→1.6s、books 2.9–7.7s→2.5–6.6s、podcasts 2.9–6.3s→2.4–10.5s、maps 一轮 14.4s（波动大，仅覆盖主域时慢，加 mzstatic 后一轮 1.6s，不承诺整页）；
+///   mzstatic.com（is1–5-ssl.mzstatic.com）与 amp-api.* 国内返回 125.39.194.x，作为子资源 CDN 一并覆盖。
+/// - download.microsoft.com 1471→348ms（TLS 1110→91ms），加入下载/文档主域。
+///
+/// 注意：tv.apple.com 国内根路径实测 404，不加入；Apple 其它个别服务（developer/appstoreconnect 等）不覆盖。
 pub const CN_CDN_PRESET: &[&str] = &[
     "www.apple.com",
     "support.apple.com",
     "www.icloud.com",
     "www.bing.com",
+    "apps.apple.com",
+    "itunes.apple.com",
+    "music.apple.com",
+    "books.apple.com",
+    "podcasts.apple.com",
+    "maps.apple.com",
+    "xp.apple.com",
+    "mzstatic.com",
+    "download.microsoft.com",
 ];
 
 #[derive(Debug, Clone, Default)]
@@ -52,6 +71,17 @@ pub struct SystemDnsReport {
 }
 
 #[derive(Debug, Clone, Default)]
+pub struct Ipv6Probe {
+    pub domain: String,
+    pub dns_ok: bool,
+    pub aaaa_answers: usize,
+    pub ipv6_ok: Option<bool>,
+    pub ipv6_connect_ms: Option<f64>,
+    pub ipv6_timed_out: bool,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Default)]
 pub struct NetcheckInput {
     pub platform: String,
     pub version: String,
@@ -79,6 +109,10 @@ pub struct NetcheckInput {
     pub router_overrides_domestic: Vec<String>,
     /// Windows 活动 TUN/TAP/VPN 虚拟网卡描述（无则空）。
     pub tun_adapters: Vec<String>,
+    /// 当前 `[performance].filter_aaaa`（读取当前配置，热重载后为准）。
+    pub filter_aaaa: bool,
+    /// IPv6 健康探测：对若干双栈站点查 AAAA 并尝试 TCP 443 连接。
+    pub ipv6_probes: Vec<Ipv6Probe>,
 }
 
 #[derive(Debug, Clone)]
@@ -263,6 +297,69 @@ pub fn build_report(input: &NetcheckInput) -> Value {
                     json!({ "servers": dns.servers, "targets": dns.targets, "non_home_ipv6": dns.non_home_ipv6 }),
                 )
             };
+        push_count(&mut summary, item["status"].as_str().unwrap_or(""));
+        checks.push(item);
+    }
+
+    // 0b2. IPv6 连通性：AAAA 存在但 IPv6 TCP 超时会让浏览器等待/回退，页面变慢。
+    let dns_ok_probes: Vec<&Ipv6Probe> = input.ipv6_probes.iter().filter(|p| p.dns_ok).collect();
+    if input.filter_aaaa || !dns_ok_probes.is_empty() {
+        let probes_json: Vec<Value> = input
+            .ipv6_probes
+            .iter()
+            .map(|p| {
+                json!({
+                    "domain": p.domain,
+                    "dns_ok": p.dns_ok,
+                    "aaaa_answers": p.aaaa_answers,
+                    "ipv6_ok": p.ipv6_ok,
+                    "ipv6_connect_ms": p.ipv6_connect_ms,
+                    "ipv6_timed_out": p.ipv6_timed_out,
+                    "error": p.error,
+                })
+            })
+            .collect();
+        let with_aaaa: Vec<&Ipv6Probe> = dns_ok_probes
+            .iter()
+            .copied()
+            .filter(|p| p.aaaa_answers > 0)
+            .collect();
+        let any_ok = dns_ok_probes.iter().any(|p| p.ipv6_ok == Some(true));
+        let timeout_domains: Vec<String> = with_aaaa
+            .iter()
+            .filter(|p| p.ipv6_ok == Some(false) && p.ipv6_timed_out)
+            .map(|p| p.domain.clone())
+            .collect();
+        let broken = !with_aaaa.is_empty() && !any_ok && !timeout_domains.is_empty();
+        let item = if input.filter_aaaa {
+            check(
+                "ipv6_optimization",
+                "ok",
+                "dns",
+                None,
+                json!({ "filter_aaaa": true, "probes": probes_json }),
+            )
+        } else if broken {
+            check(
+                "ipv6_optimization",
+                "warn",
+                "dns",
+                Some("enable_filter_aaaa"),
+                json!({
+                    "filter_aaaa": false,
+                    "timeout_domains": timeout_domains,
+                    "probes": probes_json,
+                }),
+            )
+        } else {
+            check(
+                "ipv6_optimization",
+                "ok",
+                "dns",
+                None,
+                json!({ "filter_aaaa": false, "ipv6_ok": any_ok, "probes": probes_json }),
+            )
+        };
         push_count(&mut summary, item["status"].as_str().unwrap_or(""));
         checks.push(item);
     }
@@ -625,6 +722,8 @@ mod tests {
             browser_doh: Vec::new(),
             router_overrides_domestic: CN_CDN_PRESET.iter().map(|s| s.to_string()).collect(),
             tun_adapters: Vec::new(),
+            filter_aaaa: false,
+            ipv6_probes: Vec::new(),
             upstreams: vec![
                 up("router", "domestic", "udp", "192.168.1.1:53", Some(8.0)),
                 up("ali", "domestic", "doh", "https://dns.alidns.com/dns-query", Some(20.0)),
@@ -647,6 +746,52 @@ mod tests {
         let r2 = build_report(&ok);
         let router2 = r2["checks"].as_array().unwrap().iter().find(|c| c["id"] == "router_dns").unwrap();
         assert_eq!(router2["status"], "ok");
+    }
+
+    fn v6_probe(domain: &str, aaaa: usize, ok: Option<bool>, timed_out: bool) -> Ipv6Probe {
+        Ipv6Probe {
+            domain: domain.into(),
+            dns_ok: true,
+            aaaa_answers: aaaa,
+            ipv6_ok: ok,
+            ipv6_connect_ms: ok.map(|_| 20.0),
+            ipv6_timed_out: timed_out,
+            error: None,
+        }
+    }
+
+    #[test]
+    fn warns_broken_ipv6_and_offers_aaaa_filter() {
+        let mut i = input();
+        i.ipv6_probes = vec![
+            v6_probe("www.baidu.com", 2, Some(false), true),
+            v6_probe("www.qq.com", 2, Some(false), true),
+        ];
+        let r = build_report(&i);
+        let v6 = r["checks"].as_array().unwrap().iter().find(|c| c["id"] == "ipv6_optimization").unwrap();
+        assert_eq!(v6["status"], "warn");
+        assert_eq!(v6["fix"], "enable_filter_aaaa");
+        assert_eq!(v6["data"]["timeout_domains"][0], "www.baidu.com");
+
+        let mut healthy = input();
+        healthy.ipv6_probes = vec![v6_probe("www.baidu.com", 2, Some(true), false)];
+        let r2 = build_report(&healthy);
+        let ok = r2["checks"].as_array().unwrap().iter().find(|c| c["id"] == "ipv6_optimization").unwrap();
+        assert_eq!(ok["status"], "ok");
+        assert!(ok["fix"].is_null());
+
+        let mut filtered = input();
+        filtered.filter_aaaa = true;
+        let r3 = build_report(&filtered);
+        let on = r3["checks"].as_array().unwrap().iter().find(|c| c["id"] == "ipv6_optimization").unwrap();
+        assert_eq!(on["status"], "ok");
+        assert_eq!(on["data"]["filter_aaaa"], true);
+
+        let mut unreachable = input();
+        unreachable.ipv6_probes = vec![v6_probe("www.baidu.com", 2, Some(false), false)];
+        let r4 = build_report(&unreachable);
+        let u = r4["checks"].as_array().unwrap().iter().find(|c| c["id"] == "ipv6_optimization").unwrap();
+        assert_eq!(u["status"], "ok");
     }
 
     #[test]
@@ -811,16 +956,19 @@ mod tests {
         let cdn = checks.iter().find(|c| c["id"] == "china_cdn").unwrap();
         assert_eq!(cdn["status"], "warn");
         assert_eq!(cdn["fix"], "apply_cn_cdn");
-        // 更宽的 override（例如 bing.com）应覆盖子域。
-        i.router_overrides_domestic = vec![
-            "www.apple.com".into(),
-            "support.apple.com".into(),
-            "www.icloud.com".into(),
-            "bing.com".into(),
-        ];
+        // 预设全部覆盖后应通过；按后缀覆盖的 mzstatic.com 能覆盖 is1-ssl.mzstatic.com。
+        i.router_overrides_domestic = CN_CDN_PRESET.iter().map(|s| s.to_string()).collect();
         let r2 = build_report(&i);
         let cdn2 = r2["checks"].as_array().unwrap().iter().find(|c| c["id"] == "china_cdn").unwrap();
         assert_eq!(cdn2["status"], "ok");
+        assert!(CN_CDN_PRESET.contains(&"apps.apple.com"));
+        assert!(CN_CDN_PRESET.contains(&"mzstatic.com"));
+        assert!(CN_CDN_PRESET.contains(&"download.microsoft.com"));
+        let covers = |entries: &[String], domain: &str| {
+            entries.iter().any(|entry| domain == entry || domain.ends_with(&format!(".{entry}")))
+        };
+        assert!(covers(&CN_CDN_PRESET.iter().map(|s| s.to_string()).collect::<Vec<_>>(), "is1-ssl.mzstatic.com"));
+        assert!(covers(&CN_CDN_PRESET.iter().map(|s| s.to_string()).collect::<Vec<_>>(), "amp-api.apps.apple.com"));
     }
 
     #[test]

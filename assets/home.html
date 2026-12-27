@@ -1773,6 +1773,7 @@ const I18N = {
     nc_fix_add_router_dns:"一键添加运营商下发 DNS",
     nc_fix_prune_domestic:"一键保留最快 2 个",
     nc_fix_enable_optimistic:"一键开启乐观缓存",
+    nc_fix_enable_filter_aaaa:"一键开启 AAAA 过滤",
     nc_goto_upstreams:"去上游 DNS 页",
     nc_goto_config:"去设置页",
     nc_goto_pw:"去修改密码",
@@ -1792,7 +1793,7 @@ const I18N = {
     nc_browser_doh_warn:"检测到浏览器自己在解析域名（安全 DNS：{browsers}）。这样浏览器页面不会经过 Home 的缓存和分流。",
     nc_browser_doh_steps:"Chrome：地址栏打开 chrome://settings/security →「使用安全 DNS」改为「使用您当前的服务提供商」或关闭，然后重启浏览器。\nEdge：打开 edge://settings/privacy →「安全性」→ 关闭「使用安全 DNS」。\nFirefox：设置 → 隐私与安全 → 关闭「启用基于 HTTPS 的 DNS」。\n改完点「重新体检」；之后浏览网页时「有没有设备在用 Home」的查询数应增加。",
     nc_china_cdn_title:"国内 CDN 友好的国外域名",
-    nc_china_cdn_warn:"以下有国内 CDN 的国外域名当前按国外 DoH 解析，会被分到海外 CDN，页面明显变慢：{missing}。办公室 Windows 11 真机直连浏览器实测（清空缓存）：www.apple.com 3.7s→1.2s，support.apple.com 5.9s→1.5s，www.icloud.com 5.2s→3.0s，www.bing.com 1.5s→0.4s。一键让这些域名改走国内上游（其它国外域名不变；前提是浏览器使用系统 DNS，即未开启安全 DNS）。",
+    nc_china_cdn_warn:"以下有国内 CDN 的国外域名当前按国外 DoH 解析，会被分到海外 CDN，页面明显变慢：{missing}。办公室 Windows 11 真机实测：www.apple.com 3.7s→1.2s，support.apple.com 5.9s→1.5s，www.icloud.com 5.2s→3.0s，www.bing.com 1.5s→0.4s；新增 Apple 子域/静态 CDN 与 download.microsoft.com 主文档 TTFB 也明显下降（apps 1310→337ms、maps 1089→79ms、download.microsoft.com 1471→348ms；整页受动态资源影响波动较大，主文档首字节稳定下降）。一键让这些域名改走国内上游（其它国外域名不变；前提是浏览器使用系统 DNS，即未开启安全 DNS）。",
     nc_china_cdn_ok:"国内 CDN 优化已生效：{domains} 走国内上游。其它国外域名保持国外 DoH。",
     nc_fix_apply_cn_cdn:"一键启用国内 CDN 优化",
     nc_tun_mode_title:"TUN 模式与 DNS 走向",
@@ -1802,6 +1803,11 @@ const I18N = {
     nc_router_dns_warn:"检测到默认网关 {gateway}：{address} 是路由器/光猫的本地 DNS 地址，由路由器把查询转给宽带运营商 DNS，不是公共 DNS。加入国内分组可能减少一跳，但实际速度取决于路由器缓存/运营商递归，也可能被路由器劫持；添加后在本页或「网络体检」实测对比。",
     nc_router_dns_ok:"运营商下发 DNS（由路由器转发，{address}）已加入国内分组，国内查询可利用路由器/运营商缓存；如实测慢或怀疑被劫持，可在上游 DNS 页删除。",
     nc_router_dns_steps:"",
+    nc_ipv6_title:"IPv6 连通性 / AAAA 过滤",
+    nc_ipv6_ok:"IPv6 连接正常；或当前测试站点未返回 AAAA。未发现因 IPv6 故障拖慢网页的情况。",
+    nc_ipv6_filtered:"已开启 AAAA 过滤：AAAA 查询直接返回空应答，IPv6 故障不再让浏览器等待或重试。IPv6 网络修好后可在「设置 → IPv6 优化」关闭。DNSSEC 严格校验的客户端请勿开启。",
+    nc_ipv6_warn:"检测到 {domains} 返回了 AAAA 记录，但 IPv6 TCP 连接超时（共 {count} 个站点）。这会让浏览器打开网页时先等 IPv6 再回退 IPv4，页面明显变慢。当前网络 IPv6 路径不可用，可一键开启 AAAA 过滤。",
+    nc_ipv6_steps:"开启后 AAAA 查询直接返回 NOERROR 空应答、不向上游查询，并从 HTTPS/SVCB 记录中移除 ipv6hint；客户端不再尝试 IPv6 连接。\nDNSSEC 严格校验的客户端请勿开启（过滤后的应答不再带完整签名）。\n以后 IPv6 修好或换到 IPv6 正常的网络，可在「设置 → IPv6 优化」关闭。",
     nc_domestic_upstreams_title:"国内上游延迟与数量",
     nc_domestic_upstreams_warn:"当前国内上游延迟差距较大：最快 {fastest} ms，最慢 {slowest} ms。建议只保留最快的 2 个：{keep}；删除较慢的：{remove}。上游多并不等于更快，慢上游会参与等待/竞争而拖慢解析。",
     nc_domestic_upstreams_samples:"国内上游有 {count} 个但缺少完整延迟样本，暂时不能判断谁更慢。请到「上游 DNS」逐个点「测试连接」，或正常使用几分钟后回来点「重新体检」。",
@@ -2205,6 +2211,7 @@ const I18N = {
     nc_fix_add_router_dns:"Add ISP-issued DNS with one click",
     nc_fix_prune_domestic:"Keep fastest 2 with one click",
     nc_fix_enable_optimistic:"Enable optimistic cache",
+    nc_fix_enable_filter_aaaa:"Enable AAAA filtering",
     nc_goto_upstreams:"Go to Upstream DNS",
     nc_goto_config:"Go to Settings",
     nc_goto_pw:"Change password",
@@ -2224,7 +2231,7 @@ const I18N = {
     nc_browser_doh_warn:"A browser resolves domains itself (secure DNS: {browsers}), so its pages bypass Home cache and split routing.",
     nc_browser_doh_steps:"Chrome: open chrome://settings/security → change “Use secure DNS” to “Use your current service provider” or turn it off; restart the browser.\nEdge: open edge://settings/privacy → Security → turn off “Use secure DNS”.\nFirefox: Settings → Privacy & Security → disable “Enable DNS over HTTPS”.\nClick “Run checkup again”; “Are devices using Home?” query count should grow as you browse.",
     nc_china_cdn_title:"Foreign domains with China CDN",
-    nc_china_cdn_warn:"These foreign domains have a China CDN but are currently resolved via foreign DoH, giving overseas CDN IPs and much slower pages: {missing}. Direct-browser measurements on the office Windows 11 PC (fresh cache): www.apple.com 3.7s→1.2s, support.apple.com 5.9s→1.5s, www.icloud.com 5.2s→3.0s, www.bing.com 1.5s→0.4s. One click resolves them via domestic upstreams (other foreign domains unchanged; the browser must use system DNS, i.e. secure DNS off).",
+    nc_china_cdn_warn:"These foreign domains have a China CDN but are currently resolved via foreign DoH, giving overseas CDN IPs and much slower pages: {missing}. Office Windows 11 measurements: www.apple.com 3.7s→1.2s, support.apple.com 5.9s→1.5s, www.icloud.com 5.2s→3.0s, www.bing.com 1.5s→0.4s; added Apple subdomains/static CDN and download.microsoft.com also cut primary-document TTFB a lot (apps 1310→337ms, maps 1089→79ms, download.microsoft.com 1471→348ms; full-page load fluctuates with dynamic assets but no regression was observed). One click resolves them via domestic upstreams (other foreign domains unchanged; the browser must use system DNS, i.e. secure DNS off).",
     nc_china_cdn_ok:"China CDN optimization is active: {domains} use domestic upstreams; other foreign domains stay on foreign DoH.",
     nc_fix_apply_cn_cdn:"Enable China CDN optimization",
     nc_tun_mode_title:"TUN mode & DNS path",
@@ -2234,6 +2241,11 @@ const I18N = {
     nc_router_dns_warn:"Default gateway {gateway} detected: {address} is the local DNS address on your router/modem; the router forwards queries to your ISP DNS (not a public DNS). Adding it to the domestic group may save a hop, but real speed depends on router cache / ISP recursion and it may be hijacked by the router. Add it and compare on this page or with the network checkup.",
     nc_router_dns_ok:"ISP-issued DNS (forwarded by router, {name}, {address}) is in the domestic group. Domestic lookups can use the router/ISP cache; remove it on the Upstream DNS page if measurements or hijacking suggest otherwise.",
     nc_router_dns_steps:"",
+    nc_ipv6_title:"IPv6 connectivity / AAAA filtering",
+    nc_ipv6_ok:"IPv6 connectivity is fine, or the test sites returned no AAAA. No IPv6-related page slowdown was detected.",
+    nc_ipv6_filtered:"AAAA filtering is enabled: AAAA queries return an empty answer, so broken IPv6 no longer makes browsers wait or retry. Turn it off in Settings → IPv6 optimization after IPv6 is fixed. Do not enable with strict DNSSEC-validating clients.",
+    nc_ipv6_warn:"{domains} returned AAAA records but IPv6 TCP connections timed out ({count} sites). Browsers wait for IPv6 and then fall back to IPv4, noticeably slowing page loads. The current IPv6 path is unusable; enable AAAA filtering with one click.",
+    nc_ipv6_steps:"After enabling, AAAA queries return an empty NOERROR answer without querying upstream, and ipv6hint is removed from HTTPS/SVCB answers; clients stop trying IPv6.\nDo not enable with strict DNSSEC-validating clients (filtered answers are no longer fully signed).\nWhen IPv6 works again (or on another network with working IPv6), turn it off in Settings → IPv6 optimization.",
     nc_domestic_upstreams_title:"Domestic upstream latency & count",
     nc_domestic_upstreams_warn:"Domestic upstream latencies differ a lot: fastest {fastest} ms, slowest {slowest} ms. Keep only the fastest two: {keep}; remove slower ones: {remove}. More upstreams is not faster — slow ones still join races and add waiting.",
     nc_domestic_upstreams_samples:"There are {count} domestic upstreams but not enough latency samples. Use “Test connection” on the Upstream DNS page or wait a few minutes, then run the checkup again.",
@@ -3419,7 +3431,7 @@ function ncGotoFor(id) {
   return m ? { page: m[0], label: t(m[1]), scroll: m[2] } : null;
 }
 function ncFixLabel(action) {
-  const key = { add_router_dns: "nc_fix_add_router_dns", prune_domestic: "nc_fix_prune_domestic", enable_optimistic: "nc_fix_enable_optimistic", apply_cn_cdn: "nc_fix_apply_cn_cdn" }[action];
+  const key = { add_router_dns: "nc_fix_add_router_dns", prune_domestic: "nc_fix_prune_domestic", enable_optimistic: "nc_fix_enable_optimistic", apply_cn_cdn: "nc_fix_apply_cn_cdn", enable_filter_aaaa: "nc_fix_enable_filter_aaaa" }[action];
   return key ? t(key) : t("nc_fix_pending");
 }
 function ncModeLabel(mode) {
@@ -3494,6 +3506,14 @@ function ncCheckView(item) {
       return { title: t("nc_dns_port_title"), body: ok ? t("nc_dns_port_ok") : t("nc_dns_port_warn", { port: d.port || "—" }), steps: ok ? [] : ncSteps("nc_dns_port_steps") };
     case "openwrt_setup":
       return { title: t("nc_openwrt_setup_title"), body: ok ? t("nc_openwrt_setup_ok", { mode: ncModeLabel(d.mode) }) : t("nc_openwrt_setup_warn", { mode: ncModeLabel(d.mode) }), steps: ok ? [] : ncSteps("nc_openwrt_setup_steps") };
+    case "ipv6_optimization": {
+      if (d.filter_aaaa) return { title: t("nc_ipv6_title"), body: t("nc_ipv6_filtered"), steps: [] };
+      if (item.fix) {
+        const domains = (d.timeout_domains || []).join(state.lang === "en" ? ", " : "、");
+        return { title: t("nc_ipv6_title"), body: t("nc_ipv6_warn", { domains, count: (d.timeout_domains || []).length }), steps: ncSteps("nc_ipv6_steps") };
+      }
+      return { title: t("nc_ipv6_title"), body: t("nc_ipv6_ok"), steps: [] };
+    }
     case "optimistic_cache": {
       const hours = Math.round(Number(d.stale_secs || 43200) / 36) / 100;
       const ttl = d.reply_ttl_secs || 10;

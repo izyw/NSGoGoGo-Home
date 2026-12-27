@@ -395,6 +395,47 @@ async fn probe_ipv6_connect(ip: Ipv6Addr) -> (bool, f64, Option<String>, bool) {
     }
 }
 
+/// 供网络体检使用的 IPv6 健康小探测（不写缓存/日志）：对每个站点查 AAAA 并尝试 TCP 443。
+pub async fn probe_ipv6_health(
+    resolver: Arc<Resolver>,
+    domains: &[&str],
+) -> Vec<crate::netcheck::Ipv6Probe> {
+    let mut set = JoinSet::new();
+    for (index, domain) in domains.iter().enumerate() {
+        let resolver = resolver.clone();
+        let domain = domain.to_string();
+        set.spawn(async move {
+            let outcome = dns_lookup(&resolver, &domain, RecordType::AAAA).await;
+            let mut report = crate::netcheck::Ipv6Probe {
+                domain: domain.clone(),
+                dns_ok: outcome.ok,
+                error: if outcome.ok { None } else { outcome.error.clone() },
+                ..Default::default()
+            };
+            if outcome.ok {
+                let v6 = unique_public_ips(&outcome.answers, true);
+                report.aaaa_answers = v6.len();
+                if let Some(IpAddr::V6(ip)) = v6.first().copied() {
+                    let (ok, ms, err, timed_out) = probe_ipv6_connect(ip).await;
+                    report.ipv6_ok = Some(ok);
+                    report.ipv6_connect_ms = Some(ms);
+                    report.ipv6_timed_out = timed_out;
+                    report.error = err;
+                }
+            }
+            (index, report)
+        });
+    }
+    let mut out = Vec::new();
+    while let Some(joined) = set.join_next().await {
+        if let Ok(item) = joined {
+            out.push(item);
+        }
+    }
+    out.sort_by_key(|(index, _)| *index);
+    out.into_iter().map(|(_, report)| report).collect()
+}
+
 async fn probe_target(
     resolver: Arc<Resolver>,
     domain: String,
