@@ -15,7 +15,7 @@
 本机按国内 / 国外域名分流，默认通过 **DoH / DoH3 / DoT / DoQ** 加密转发，也支持显式添加 **UDP / TCP** 明文上游（国内运营商 DNS 直连最快），
 并提供带账号登录、中英文切换、查询统计、查询日志和自动更新的可视化管理面板。
 
-- 版本：0.4.10
+- 版本：0.4.11
 - 可执行文件：`NSGoGoGo-Home`
 - 配置文件：`/etc/nsgogogo-home/config.toml`
 - 数据目录：`/var/lib/nsgogogo-home`
@@ -23,6 +23,7 @@
 - Windows x64：`NSGoGoGo-Home.exe`（小型启动窗口 + 全网页管理；`%LOCALAPPDATA%\NSGoGoGo Home\config.toml`；0.4.6 起支持 `--install-service` 注册开机前后台 DNS 服务，登录前也可解析，详见 `docs/windows.md`）
 - 发布包：Linux x86_64/aarch64 静态 tar.gz、Windows x64 zip、OpenWrt x86_64/aarch64/armv7 ipk 与 tar.gz
 - 0.4.5 重点：首次登录强制改密；Windows 端口被占用自动回退 `127.0.0.1`；设置页「高级工具」折叠、更新页去掉重复清单格式；WSL Ubuntu 24.04（沙箱+systemd）与 OpenWrt 25.12.7 x86_64 用户态覆盖；Windows 真机实测托盘/隐藏恢复/服务重启/0.4.4→0.4.5 自更新。
+- 0.4.11 重点：把「路由器 DNS」统一改名为「运营商下发 DNS（由路由器转发）」，并重写体检卡片说明，让非专业用户能看懂这个本地地址是什么。
 - 0.4.10 重点：撤回 0.4.9 的运营商 DNS 硬编码候选与上游候选探测（不把特定用户/地区的地址推荐给其他用户）；保留 v2rayN 指南按要求删除提示句。
 - 0.4.8 重点：修正 v2rayN 操作指南（代理端口在「设置 → 参数设置 → Core: 基础设置 → 本地混合监听端口」，不在「DNS 设置」；补充同机/异机要求与「直连 DNS 指向 Home」独立用途说明）。
 - 0.4.7 重点：更新检查容错（系统代理/直连双通道、官方清单失败自动回退仓库 raw `latest.json`、失败 15 分钟重试、中文可执行错误提示）；国内 hedge 默认开启与 Windows 开机前后台服务见 0.4.6。
@@ -70,13 +71,13 @@ NSGoGoGo Home 运行在局域网里的一台常开设备（软路由、NAS、树
 | 本地域名条件转发 | `[local_forward]`：`enabled=true` 时把 `zones` 后缀（默认 `.lan`、`home.arpa`、`local`、私网反向 PTR）转发到本机 `address`（如 `127.0.0.1:53` dnsmasq）；不写入缓存，公网域名路径不变 |
 | 国内外分流 | 二进制内嵌约 10.7 万条国内域名后缀表（开箱即用）；也支持外部规则文件 + `router_overrides` 强制指定；国内 → `domestic` 组，其余 → `foreign` 组 |
 | 国内规则更新 | 「更新」页显示当前规则数量与来源；规则来源下拉可选官方仓库、dnsmasq-china-list（社区高频更新）、Loyalsoldier 每日构建（china-list）或自定义 URL，点「更新规则」下载校验后写回配置并热重载；也支持每行一个域名、dnsmasq `server=/…` 与 `domain:…` 文本格式 |
-| 上游管理 | 面板自由增删改国内/国外上游：协议（DoH/DoH3/DoT/DoQ/UDP/TCP）、地址、引导 IP（可自动解析一次；UDP/TCP 不需要）、ECS 开关、DoH 独立代理、常用预设、在线测试连接；原子写入并热重载。0.4.2 起「一键添加推荐上游」自动检测本机默认网关并显示「路由器 DNS · <网关IP>:53」快捷预设（Windows/Linux），点击即可加到国内组；它是路由器/光猫本地转发地址，不是公共 DNS，也不保证最快，实测数据见 [`docs/experience-check.md`](docs/experience-check.md) |
+| 上游管理 | 面板自由增删改国内/国外上游：协议（DoH/DoH3/DoT/DoQ/UDP/TCP）、地址、引导 IP（可自动解析一次；UDP/TCP 不需要）、ECS 开关、DoH 独立代理、常用预设、在线测试连接；原子写入并热重载。0.4.2 起「一键添加推荐上游」自动检测本机默认网关并显示「运营商下发 DNS（由路由器转发）· <网关IP>:53」快捷预设（Windows/Linux），点击即可加到国内组；它是路由器/光猫本地 DNS 地址（路由器把查询转给运营商 DNS），不是公共 DNS，也不保证最快，实测数据见 [`docs/experience-check.md`](docs/experience-check.md) |
 | 缓存 | 内存缓存（默认 100,000 条 / 64 MB），TTL 与负缓存；**乐观缓存（0.3.0 起，手动开关，默认关闭，对齐 AdGuard Home）**：可在「设置 → DNS 缓存 / 乐观缓存」开启；开启后新鲜 TTL 过期仍默认保留 **12 小时**（`stale_secs=43200`），命中立即回旧值（TTL 10 秒）并后台刷新，后台刷新同键 5 秒去重；可选 `verify`/`failure`；TTL 尾段预取、失败短缓存；**0.3.1 起面板显示缓存条目/内存占用并可一键清空缓存**；快照持久化保存乐观窗口内的过期条目（重启后仍可秒回，旧 C02 快照兼容）；0.1.7 起 A/AAAA 命中走 **wire 模板快路径**；0.1.8 起 UDP 为 **共享阻塞 socket + OS 线程 + recvmmsg/sendmmsg 批 16**；0.1.9 起 TCP 为 **阻塞连接线程 + BufReader + TCP_NODELAY**；**0.2.0 起缓存 wire-only 存储** |
 | 高级 DNS 诊断 | 「设置 → 高级 DNS 诊断工具箱」：A/AAAA/HTTPS/TXT/MX/CNAME/SVCB/NS/SOA/SRV/CAA/PTR（PTR 可直接填 IP）；「按当前分流（不读缓存）」、用 Tokio `JoinSet` **并发对比路由分组的全部上游**、或指定单个上游；对比/指定模式走只读诊断通道，不改变上游健康统计、不读不写缓存、不写查询日志；逐上游显示 RCODE/耗时/最快标记/应答，可复制结果；API `POST /api/dns/diagnose` 返回 JSON；详见 [`docs/diagnostics-and-cache.md`](docs/diagnostics-and-cache.md) |
 | 缓存条目管理 | 0.3.5 起「设置 → 缓存条目管理」支持按域名搜索、记录类型筛选、分页加载；显示 TTL/已存时间/命中次数/近似大小/ECS/View/负缓存/乐观过期状态；可**按精确缓存键删除单条**（同时清失败短缓存），下一次查询重新回源；列表不逐条解码 wire，服务端一次遍历筛选排序 |
 | 打开网页体验体检 | 0.3.7 起「设置 → 打开网页体验体检」手动触发：从本机直连测默认 8 个（最多 12 个自定义）站点的冷 DNS（真实分流、不读缓存）、IPv4 TCP 连接、HTTPS 首字节 TTFB、HTTP 状态与 IPv6 连通性；给出 DNS P50 / 首字节 P50、逐 IP 明细与 IPv6/DNS/连接建议，可复制报告；不写缓存/日志，不改变默认行为；上游卡片同时显示 P50/P95/P99/失败率/样本数；详见 [`docs/experience-check.md`](docs/experience-check.md) |
 | IPv6 优化 / AAAA 过滤 | 0.3.8 起「设置 → IPv6 优化 / AAAA 过滤」手动开关（默认关闭，`[performance].filter_aaaa`）：开启后 AAAA 查询直接返回 NOERROR 空应答（不查上游，旧缓存也不返回），HTTPS/SVCB 应答移除 `ipv6hint` 并清除 AD；缓存原应答不改写，热重载立即生效/关闭恢复；DNSSEC 严格校验客户端请勿开启 |
-| 网络体检 | 0.4.2 起侧边栏「网络体检」：只读检查是否真的有客户端在用 Home、Windows 系统 DNS（IPv4+IPv6）、Chrome/Edge 安全 DNS、TUN 模式、路由器 DNS、国内上游延迟与数量、上游可用性、国外上游代理、Windows 系统代理、国内 CDN 优化、局域网监听、DNS 端口、OpenWrt 接入、乐观缓存与默认密码；能确定的优化提供一键修复（添加路由器 DNS / 保留最快 2 个国内上游 / 开启乐观缓存 / 启用国内 CDN 优化，写入需重启的会提示），其余卡片给出可执行的分步建议与「复制步骤」，可复制整份报告；详见 [`docs/network-checkup.md`](docs/network-checkup.md) |
+| 网络体检 | 0.4.2 起侧边栏「网络体检」：只读检查是否真的有客户端在用 Home、Windows 系统 DNS（IPv4+IPv6）、Chrome/Edge 安全 DNS、TUN 模式、运营商下发 DNS（由路由器转发）、国内上游延迟与数量、上游可用性、国外上游代理、Windows 系统代理、国内 CDN 优化、局域网监听、DNS 端口、OpenWrt 接入、乐观缓存与默认密码；能确定的优化提供一键修复（添加运营商下发 DNS / 保留最快 2 个国内上游 / 开启乐观缓存 / 启用国内 CDN 优化，写入需重启的会提示），其余卡片给出可执行的分步建议与「复制步骤」，可复制整份报告；详见 [`docs/network-checkup.md`](docs/network-checkup.md) |
 | IPv6 / 浏览器 DNS / 国内 CDN | 0.4.4：Windows 系统 DNS 检测覆盖 IPv4+IPv6（发现路由器 RA 的 IPv6 DNS 如 fe80::1 会抢在 127.0.0.1 前面，导致 Home 收不到查询）；`listen=127.0.0.1` 时 Home 自动同时监听 `[::1]:53`；检测 Chrome/Edge 的 `dns_over_https` 安全 DNS 并给出关闭步骤；「国内 CDN 优化」一键把 `www.apple.com / support.apple.com / www.icloud.com / www.bing.com` 加入 `router_overrides.domestic` 并清缓存（办公室 Windows 11 真机 Headless Chrome 直连 A/B：3.7s→1.2s、5.9s→1.5s、5.2s→3.0s、1.5s→0.4s）；检测活动 TUN 虚拟网卡；详见 [`docs/network-checkup.md`](docs/network-checkup.md) |
 | 账号登录 | 默认 `admin` / `admin`，PBKDF2-HMAC-SHA256 加盐哈希（100,000 次迭代）存于 `admin.json`（0600）；HttpOnly + SameSite=Lax 会话 Cookie（内存会话，重启失效）；登录失败节流；修改密码后其他会话失效 |
 | 面板安全 | 所有写操作要求 `X-Requested-With: nsgogogo-home` 头（CSRF 防护）；CSP、X-Frame-Options、nosniff 等响应头；面板与 DNS 端口分离 |

@@ -1,3 +1,11 @@
+## 0.4.11 - 2026-12-26
+
+- **文案更易懂：把「路由器 DNS」统一改名为「运营商下发 DNS（由路由器转发）」**：
+  - 上游页「一键添加推荐 DNS」chip：`运营商下发 DNS（由路由器转发）· <网关IP>:53`（英文 `ISP-issued DNS (forwarded by router) · ...`）；快捷区说明补充“路由器/光猫本地 DNS 地址，由路由器把查询转给宽带运营商 DNS，不是公共 DNS，不保证最快”。
+  - 网络体检：卡片标题改为「运营商下发 DNS（由路由器转发）」，按钮改为「一键添加运营商下发 DNS」；原先误留英文的 `nc_router_dns_warn` / `nc_router_dns_ok` 一并翻译为中文并解释原理与限制；检测/修复标识 `router_dns` / `add_router_dns` 保持不变。
+  - README、docs/network-checkup.md 同步称谓；日志文案同步；中文/英文 i18n 与静态 HTML 兜底均更新。
+- 验证：`cargo test --locked` 154 passed；Linux 全目标 clippy、Windows 目标 `--bin` clippy 零警告；三平台打包。
+
 ## 0.4.10 - 2026-12-26
 
 - **撤回 0.4.9 的运营商 DNS 硬编码候选与上游候选探测功能**：

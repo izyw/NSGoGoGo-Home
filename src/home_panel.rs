@@ -1778,7 +1778,7 @@ async fn fix_add_router_dns(state: &HomePanelState) -> HttpResponse {
     info!(
         id = %candidate.id,
         address = %candidate.address,
-        "网络体检：已添加路由器 DNS 上游"
+        "网络体检：已添加运营商下发 DNS（由路由器转发）上游"
     );
     json_resp(
         200,

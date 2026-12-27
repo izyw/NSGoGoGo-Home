@@ -751,7 +751,7 @@ details.card>summary{outline:none}
             <div>
               <span class="nc-eyebrow" data-i18n="nc_eyebrow">NETWORK CHECKUP</span>
               <h2 data-i18n="nc_hero_title">把设置调到最适合你的网络</h2>
-              <p class="sub" data-i18n="nc_hero_sub">检查当前配置、上游状态、路由器 DNS 和系统代理；能一键修好的直接点按钮，不能的给出可执行步骤。</p>
+              <p class="sub" data-i18n="nc_hero_sub">检查当前配置、上游状态、运营商下发 DNS（由路由器转发）和系统代理；能一键修好的直接点按钮，不能的给出可执行步骤。</p>
             </div>
             <div class="nc-actions">
               <button type="button" class="btn btn-primary btn-sm" id="ncRefreshBtn" data-i18n="nc_btn_refresh">重新体检</button>
@@ -929,7 +929,7 @@ details.card>summary{outline:none}
         </details>
         <div class="card" id="upQuickCard">
           <div class="card-head">
-            <div><h3 data-i18n="up_quick_title">一键添加推荐上游</h3><span class="sub" data-i18n="up_quick_sub">点一下加入对应分组，不用填写参数；已存在则不会重复添加。「路由器 DNS」是你当前路由器/光猫的本地 DNS 转发（不是公共 DNS，也不保证最快），实测是否更快请看「网络体检」</span></div>
+            <div><h3 data-i18n="up_quick_title">一键添加推荐上游</h3><span class="sub" data-i18n="up_quick_sub">点一下加入对应分组，不用填写参数；已存在则不会重复添加。「运营商下发 DNS（由路由器转发）」是路由器/光猫的本地 DNS 地址，由路由器把查询转给宽带运营商 DNS；它不是公共 DNS，也不保证最快，实测请对比「网络体检」</span></div>
           </div>
           <div class="preset-chips" id="upQuickChips" style="margin:0"></div>
         </div>
@@ -1503,7 +1503,7 @@ const I18N = {
     up_proxy:"代理方式", up_proxy_ph:"socks5h://127.0.0.1:端口 或 http://127.0.0.1:端口", up_proxy_help:"同一台机器没装代理软件，或这是国内上游：就选「不用代理」。", up_proxy_help_auto:"已自动填好本机常用代理端口；如果代理端口被改过，请选「自定义代理地址」。", up_proxy_help_custom:"照代理软件显示的本地端口填，格式：socks5h://127.0.0.1:端口 或 http://127.0.0.1:端口",
     up_proxy_none:"不用代理（直连）", up_proxy_passwall:"用 Passwall（本机 1070 端口）", up_proxy_openclash:"用 OpenClash（本机 7893 端口）", up_proxy_clash:"用 Clash / Mihomo / FlClash / CMFA（本机 7890 端口）", up_proxy_verge:"用 Clash Verge（本机 7897 端口）", up_proxy_v2rayn:"用 v2rayN（本机 10808 端口）", up_proxy_custom:"自定义代理地址…",
     up_proxy_badge:"代理",
-    up_quick_title:"一键添加推荐 DNS", up_quick_sub:"不知道选什么就保持默认。点一下即可添加。「路由器 DNS」是本机路由器的 DNS 转发，不保证最快。", up_quick_exists:"列表里已有这个上游", up_quick_added:"已添加，正在热重载",
+    up_quick_title:"一键添加推荐 DNS", up_quick_sub:"不知道选什么就保持默认。点一下即可添加。「运营商下发 DNS（由路由器转发）」是路由器/光猫本地 DNS 地址，由路由器把查询转给宽带运营商 DNS；不是公共 DNS，不保证最快。", up_quick_exists:"列表里已有这个上游", up_quick_added:"已添加，正在热重载",
     up_advanced_summary:"高级选项（引导 IP / ECS，一般不用改）",
     q_clear:"清空筛选", q_load_more:"加载更多", q_paused_expand:"展开详情时已暂停自动刷新", q_no_more:"已显示全部",
     q_trace_toggle:"查看技术细节（决策追踪）",
@@ -1770,7 +1770,7 @@ const I18N = {
     nc_fix_pending:"已写入，等待重启",
     nc_fixed_toast:"已处理：{title}",
     nc_fix_restart_toast:"已写入配置，重启 Home 后生效",
-    nc_fix_add_router_dns:"一键添加路由器 DNS",
+    nc_fix_add_router_dns:"一键添加运营商下发 DNS",
     nc_fix_prune_domestic:"一键保留最快 2 个",
     nc_fix_enable_optimistic:"一键开启乐观缓存",
     nc_goto_upstreams:"去上游 DNS 页",
@@ -1798,9 +1798,9 @@ const I18N = {
     nc_tun_mode_title:"TUN 模式与 DNS 走向",
     nc_tun_mode_warn:"检测到活动的代理 TUN 虚拟网卡：{adapters}。TUN 模式会接管系统 DNS 和流量；如果代理软件使用自己的 DNS/FakeIP，Windows 和浏览器流量可能绕过 Home，即使系统 DNS 填了 Home。",
     nc_tun_mode_steps:"在 v2rayN「设置 → DNS 设置」里，把直连 DNS 设为 Home（有 IPv6 DNS 优先时填 [::1]:53，否则 127.0.0.1:53；或选 localhost 且系统 DNS 已指向 Home），远程 DNS 保持原来的国外 DoH，保存并重启核心。\n如果用 Clash/Mihomo 等 TUN 模式：关闭其 DNS 劫持或把其 nameserver/direct-nameserver 指向 Home，避免 TUN 自带 DNS 覆盖系统 DNS；具体选项名按代理软件版本略有不同。\n确认 Windows 系统 DNS（IPv4 127.0.0.1、IPv6 ::1）已指向 Home，再回到本页点「重新体检」；打开几个网站后「设备是否真的在用 Home」查询数应增长。\n若 TUN 软件强制接管 DNS 且无法指向 Home，则该模式下 Home 无法参与浏览器解析；可以改用系统代理分流（并设置代理直连 DNS 指向 Home）或把 Home 部署到 OpenWrt + Passwall/OpenClash 统一分流。",
-    nc_router_dns_title:"路由器 DNS（国内直连）",
-    nc_router_dns_warn:"Default gateway {gateway} detected. {address} is the local DNS relay on your router/ISP gateway, not a public DNS. Adding it to the domestic group usually saves a few hops, but real speed depends on router cache / ISP recursion and it may be hijacked by the router. Add it and compare on this page or with the page experience check.",
-    nc_router_dns_ok:"Router DNS ({address}) is in the domestic group. Domestic lookups can use the router/ISP cache; remove it on the Upstream DNS page if measurements or hijacking suggest otherwise.",
+    nc_router_dns_title:"运营商下发 DNS（由路由器转发）",
+    nc_router_dns_warn:"检测到默认网关 {gateway}：{address} 是路由器/光猫的本地 DNS 地址，由路由器把查询转给宽带运营商 DNS，不是公共 DNS。加入国内分组可能减少一跳，但实际速度取决于路由器缓存/运营商递归，也可能被路由器劫持；添加后在本页或「网络体检」实测对比。",
+    nc_router_dns_ok:"运营商下发 DNS（由路由器转发，{address}）已加入国内分组，国内查询可利用路由器/运营商缓存；如实测慢或怀疑被劫持，可在上游 DNS 页删除。",
     nc_router_dns_steps:"",
     nc_domestic_upstreams_title:"国内上游延迟与数量",
     nc_domestic_upstreams_warn:"当前国内上游延迟差距较大：最快 {fastest} ms，最慢 {slowest} ms。建议只保留最快的 2 个：{keep}；删除较慢的：{remove}。上游多并不等于更快，慢上游会参与等待/竞争而拖慢解析。",
@@ -1935,7 +1935,7 @@ const I18N = {
     up_proxy:"Proxy", up_proxy_ph:"socks5h://127.0.0.1:port or http://127.0.0.1:port", up_proxy_help:"No proxy software on this machine, or this is a domestic upstream? Choose \"Direct (no proxy)\".", up_proxy_help_auto:"The usual local proxy port is filled in automatically; choose \"Custom proxy\" if your port is different.", up_proxy_help_custom:"Use the local port shown in your proxy app: socks5h://127.0.0.1:port or http://127.0.0.1:port",
     up_proxy_none:"No proxy (direct)", up_proxy_passwall:"Passwall (local port 1070)", up_proxy_openclash:"OpenClash (local port 7893)", up_proxy_clash:"Clash / Mihomo / FlClash / CMFA (local port 7890)", up_proxy_verge:"Clash Verge (local port 7897)", up_proxy_v2rayn:"v2rayN (local port 10808)", up_proxy_custom:"Custom proxy address…",
     up_proxy_badge:"proxy",
-    up_quick_title:"One-click recommended DNS", up_quick_sub:"If unsure, keep the defaults. Click to add. “Router DNS” is your local router relay — not guaranteed to be fastest.", up_quick_exists:"This upstream already exists", up_quick_added:"Added; hot-reloading now",
+    up_quick_title:"One-click recommended DNS", up_quick_sub:"If unsure, keep the defaults. Click to add. “ISP-issued DNS (forwarded by router)” is the local DNS address on your router/modem; the router forwards queries to your ISP DNS — not a public DNS, not guaranteed to be fastest.", up_quick_exists:"This upstream already exists", up_quick_added:"Added; hot-reloading now",
     up_advanced_summary:"Advanced (bootstrap IP / ECS; usually leave unchanged)",
     q_clear:"Clear filters", q_load_more:"Load more", q_paused_expand:"Auto-refresh paused while details are expanded", q_no_more:"All entries shown",
     q_trace_toggle:"Show technical details (decision trace)",
@@ -2202,7 +2202,7 @@ const I18N = {
     nc_fix_pending:"Written; waiting for restart",
     nc_fixed_toast:"Done: {title}",
     nc_fix_restart_toast:"Written to config; restart Home to take effect",
-    nc_fix_add_router_dns:"Add router DNS with one click",
+    nc_fix_add_router_dns:"Add ISP-issued DNS with one click",
     nc_fix_prune_domestic:"Keep fastest 2 with one click",
     nc_fix_enable_optimistic:"Enable optimistic cache",
     nc_goto_upstreams:"Go to Upstream DNS",
@@ -2230,9 +2230,9 @@ const I18N = {
     nc_tun_mode_title:"TUN mode & DNS path",
     nc_tun_mode_warn:"Active proxy TUN adapter(s) detected: {adapters}. TUN mode takes over system DNS and traffic; if the proxy app uses its own DNS/FakeIP, Windows and browser lookups may bypass Home even when system DNS points to Home.",
     nc_tun_mode_steps:"In v2rayN Settings → DNS Settings, set Direct DNS to Home ([::1]:53 when IPv6 DNS wins, otherwise 127.0.0.1:53; or localhost with system DNS pointed to Home), keep Remote DNS as your foreign DoH, save and restart the core.\nFor Clash/Mihomo TUN mode: disable its DNS hijack or point its nameserver/direct-nameserver to Home so the TUN DNS does not override system DNS; option names vary by proxy version.\nConfirm Windows system DNS points to Home (IPv4 127.0.0.1, IPv6 ::1), then click “Run checkup again”; browsing should increase “Are devices actually using Home?” query count.\nIf the TUN app forces its own DNS and cannot point to Home, Home cannot participate in browser resolution in that mode; switch to system-proxy split routing (with proxy Direct DNS set to Home) or deploy Home on OpenWrt + Passwall/OpenClash for unified split routing.",
-    nc_router_dns_title:"Router DNS (domestic direct)",
-    nc_router_dns_warn:"Default gateway {gateway} detected. {address} is the local DNS relay on your router/ISP gateway, not a public DNS. Adding it to the domestic group usually saves a few hops (measured around 6–11 ms), but real speed depends on router cache / ISP recursion and it may be hijacked by the router. Add it and compare on this page or with the page experience check.",
-    nc_router_dns_ok:"Router DNS ({name}, {address}) is in the domestic group. Domestic lookups can use the router/ISP cache; remove it on the Upstream DNS page if measurements or hijacking suggest otherwise.",
+    nc_router_dns_title:"ISP-issued DNS (forwarded by router)",
+    nc_router_dns_warn:"Default gateway {gateway} detected: {address} is the local DNS address on your router/modem; the router forwards queries to your ISP DNS (not a public DNS). Adding it to the domestic group may save a hop, but real speed depends on router cache / ISP recursion and it may be hijacked by the router. Add it and compare on this page or with the network checkup.",
+    nc_router_dns_ok:"ISP-issued DNS (forwarded by router, {name}, {address}) is in the domestic group. Domestic lookups can use the router/ISP cache; remove it on the Upstream DNS page if measurements or hijacking suggest otherwise.",
     nc_router_dns_steps:"",
     nc_domestic_upstreams_title:"Domestic upstream latency & count",
     nc_domestic_upstreams_warn:"Domestic upstream latencies differ a lot: fastest {fastest} ms, slowest {slowest} ms. Keep only the fastest two: {keep}; remove slower ones: {remove}. More upstreams is not faster — slow ones still join races and add waiting.",
@@ -2891,7 +2891,7 @@ function renderUpstreamQuickAdd() {
   const choices = [];
   if (state.gatewayInfo) {
     choices.push({ group: "domestic", protocol: "udp", address: state.gatewayInfo + ":53", bootstrap: "",
-      label: "路由器 DNS · " + state.gatewayInfo + ":53", en: "Router DNS · " + state.gatewayInfo + ":53", gateway: true });
+      label: "运营商下发 DNS（由路由器转发）· " + state.gatewayInfo + ":53", en: "ISP-issued DNS (forwarded by router) · " + state.gatewayInfo + ":53", gateway: true });
   }
   choices.push(...QUICK_UPSTREAMS);
   state.quickChoices = choices;

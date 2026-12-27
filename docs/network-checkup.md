@@ -7,7 +7,7 @@
 | 检查项 | 触发条件 | 状态 | 一键修复 / 建议 |
 | --- | --- | --- | --- |
 | 设备是否真的在用 Home | 自本次启动以来实际客户端 DNS 查询数 `queries_total == 0`（启动预热不计入） | 可优化 | 无自动修复；提示 DNS 还指向别处，给出本机 127.0.0.1、其它设备用局域网 IP、路由器 DHCP、OpenWrt `apply/apply-direct`、`nslookup` 验证的步骤与「去概览看接入地址」；有查询时显示查询/缓存命中/回源数 |
-| 路由器 DNS | 检测到本机默认网关（Windows `route.exe print -4` / Linux `/proc/net/route`），且国内上游没有该网关的 `IP:53` UDP/TCP 上游 | 可优化 | **一键添加路由器 DNS**：写入国内分组 UDP 上游。说明：`192.168.1.1:53` 是路由器/光猫的本地 DNS 转发地址，不是公共 DNS；本地跳数低但速度取决于路由器缓存/运营商递归，也可能被劫持，不保证最快 |
+| 运营商下发 DNS（由路由器转发，旧称“路由器 DNS”） | 检测到本机默认网关（Windows `route.exe print -4` / Linux `/proc/net/route`），且国内上游没有该网关的 `IP:53` UDP/TCP 上游 | 可优化 | **一键添加运营商下发 DNS**：写入国内分组 UDP 上游。说明：`192.168.1.1:53` 是路由器/光猫的本地 DNS 转发地址，不是公共 DNS；本地跳数低但速度取决于路由器缓存/运营商递归，也可能被劫持，不保证最快 |
 | 国内上游延迟与数量 | 国内上游 >2 个、全部有延迟样本，且按 P50 排序后第 3 个超过 `max(2×最快, 最快+60ms)` | 可优化 | **一键保留最快 2 个**：按当前 P50 保留最快两个国内上游、删除其余；列表会先展示保留/移除对象。刚添加、样本不足时只显示为已通过并提示样本还在累积 |
 | 乐观缓存 | `[cache].optimistic = false` | 可优化 | **一键开启乐观缓存**：写入 `config.toml` 的 `cache.optimistic=true`；需重启 Home 后生效（页顶出现「等待重启」提示；Windows 可直接点重启） |
 | 上游可用性 | 上游熔断、限流、成功为 0 且有失败，或总样本 ≥4 且失败率 ≥50% | 需处理 | 无自动修复；给出「去上游 DNS 页」+ 测试/代理/删除的分步步骤 |
@@ -23,7 +23,7 @@
 ## 快速上手
 
 1. 点侧边栏「网络体检」，页面会自动读取当前配置与上游统计。
-2. 看到「可一键修复」的按钮（如「一键添加路由器 DNS」「一键保留最快 2 个」「一键开启乐观缓存」）直接点。
+2. 看到「可一键修复」的按钮（如「一键添加运营商下发 DNS」「一键保留最快 2 个」「一键开启乐观缓存」）直接点。
 3. 需要手动调整的卡片展开步骤照做；卡片底部如果提供「去上游 DNS 页 / 去设置页」按钮可直接跳转。
 4. 修改完或重启后再点「重新体检」；需要重启才生效的修复在页顶有「重启 Home」提示（Windows 为按钮，Linux/OpenWrt 给命令/手动方式）。
 5. 「复制体检报告」把全部检查结果和步骤复制成纯文本。
@@ -32,11 +32,11 @@
 
 - `GET /api/network/checkup`：返回 `report{generated_at_ms, platform, version, gateway, system_proxy, summary{total,ok,warn,issue,fixable}, checks[{id,status,category,fix,data}]}`（`clients_using` 数据为 `queries/cache_hits/cache_misses/uptime_secs`）。`status` = `ok | warn | issue`；`fix` 仅是可一键执行的动作 ID。
 - `POST /api/network/fix`，body `{ "action": "add_router_dns" | "prune_domestic" | "enable_optimistic" | "apply_cn_cdn" }`：
-  - `add_router_dns`：检测默认网关并在国内组添加 UDP 上游（已存在返回 `changed:false`；检测不到默认网关返回 400 `gateway_not_found`）。
+  - `add_router_dns`：检测默认网关并在国内组添加 UDP 上游（面板显示为“运营商下发 DNS（由路由器转发）”）（已存在返回 `changed:false`；检测不到默认网关返回 400 `gateway_not_found`）。
   - `prune_domestic`：按当前延迟保留最快 2 个国内上游并删除其余（不可用时返回 400 `nothing_to_prune`）。
   - `enable_optimistic`：保留注释地修改 `config.toml` 的 `[cache].optimistic=true`，返回 `restart_required:true`。
   - `apply_cn_cdn`：把验证过的国内 CDN 域名合并进 `[router_overrides].domestic`（保留其它配置与注释）、校验 TOML、热重载并清空 DNS 缓存；`changed:false` 表示已存在。
-- `GET /api/system/gateway` 额外返回 `system_proxy`（Windows 系统代理开启时的地址；其它平台为 `null`）。上游页快捷预设的文案改为「路由器 DNS · <网关IP>:53」，不再写「本地网关 UDP」「国内最快」等容易误解的说法；其原理与限制在快捷区说明和网络体检卡片里写清。
+- `GET /api/system/gateway` 额外返回 `system_proxy`（Windows 系统代理开启时的地址；其它平台为 `null`）。上游页快捷预设的文案改为「运营商下发 DNS（由路由器转发）· <网关IP>:53」，不再写「本地网关 UDP」「国内最快」等容易误解的说法；其原理与限制在快捷区说明和网络体检卡片里写清。
 
 ## 设计依据（0.4.1 真实 Windows 办公电脑实测）
 
@@ -56,7 +56,7 @@
   - `GET /api/system/gateway` 返回 `gateway=192.168.1.1`、`system_proxy=127.0.0.1:10808`（WinINET 注册表读取成功，约 0.7s 含 PowerShell/ssh 隧道往返）。
   - `GET /api/network/checkup`：`router_dns=warn(add_router_dns)`、`optimistic_cache=warn(enable_optimistic)`、`browser_proxy=warn(127.0.0.1:10808)`、`default_password=issue`；`domestic_upstreams`/`upstream_failures` 通过。
   - `POST /api/network/fix {"action":"add_router_dns"}` 成功添加 `192.168.1.1:53` UDP 国内上游，路由项变为 `ok`；随后 `prune_domestic` 保留 `192.168.1.1:53`（P50 10ms）与 AliDNS DoH（100ms）、移除 DNSPod DoH（200ms）。
-  - 面板 `/` HTML 含新文案「路由器 DNS · 」，不再出现「本地网关 UDP」。
+  - 面板 `/` HTML 含新文案「运营商下发 DNS（由路由器转发）· 」，不再出现「本地网关 UDP」。
 - 测试目录、测试进程、NRPT 规则已清理；用户系统代理恢复 `127.0.0.1:10808`；Windows 目标二进制 clippy 零警告、Linux 145 tests passed。
 
 ## 0.4.3 补充：接入检查与系统代理解法
