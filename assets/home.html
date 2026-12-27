@@ -895,9 +895,10 @@ details.card>summary{outline:none}
             </ol>
             <b data-i18n="up_guide_v2rayn_t">v2rayN（v2ray 客户端）</b>
             <ol>
-              <li data-i18n="up_guide_v2rayn_1">打开 v2rayN，导入订阅/添加节点，选中节点并确认内核已启动；底部状态栏会显示本地监听端口。</li>
-              <li data-i18n="up_guide_v2rayn_2">设置 → 参数设置 →「本地混合监听端口」（旧版叫「本地监听端口」或「SOCKS 端口」）：保持默认 10808。</li>
-              <li data-i18n="up_guide_v2rayn_3">本页国外 DoH 上游 → 代理方式选「用 v2rayN（本机 10808 端口）」→ 点「测试连接」成功 → 保存。端口改过就选「自定义代理地址」，填 socks5h://127.0.0.1:实际端口。</li>
+              <li data-i18n="up_guide_v2rayn_1">打开 v2rayN，导入订阅/添加节点，选中节点并启动内核；启动后主界面底部状态栏会显示 `本地:[mixed:10808]`（这就是本地混合监听端口）。</li>
+              <li data-i18n="up_guide_v2rayn_2">查看/修改端口：设置 → 参数设置 → 第一个页签「Core: 基础设置」→「本地混合监听端口」，默认 10808（同时监听 HTTP 和 SOCKS5）。注意：截图里的「DNS 设置」是配置 DNS 的窗口，不是设置代理端口的地方。</li>
+              <li data-i18n="up_guide_v2rayn_3">本页国外 DoH 上游 → 代理方式选「用 v2rayN（本机 10808 端口）」→ 点「测试连接」成功 → 保存；端口改过就选「自定义代理地址」，填 socks5h://127.0.0.1:实际端口。前提：v2rayN 与 Home 在同一台电脑（127.0.0.1 才是同一台）；Home 在别的设备时要把 127.0.0.1 换成那台电脑的局域网 IP，并在 v2rayN 打开「允许来自局域网的连接」。这一步不需要改 v2rayN 的「DNS 设置」；直连 DNS 指向 Home 是另一个用途。</li>
+              <li data-i18n="up_guide_v2rayn_4">想让经 v2rayN 的直连域名也走 Home：另去「设置 → DNS 设置 → DNS 基础设置」，把「直连 DNS」填 127.0.0.1:53（下拉框只接受预设时选 localhost，并确认 Windows 系统 DNS 已设为 127.0.0.1）；「远程 DNS」保持 1.1.1.1 或国外 DoH 都可以；不要启用另外两个「自定义 DNS」页签。</li>
             </ol>
             <b data-i18n="up_guide_verge_t">Clash Verge / Clash Verge Rev</b>
             <ol>
@@ -1622,7 +1623,7 @@ const I18N = {
     up_proxy_guide_openclash:"在 OpenWrt 的 OpenClash 里按顺序设置：\n1. 配置文件选好可用配置并应用，确认运行正常；\n2. 插件设置 → 模式设置：切到 Redir-Host（兼容）模式，保存配置 → 应用配置；\n3. 插件设置 → DNS 设置：本地 DNS 劫持改为「禁用」，保存配置 → 应用配置；\n4. 覆写设置 → 常规设置：HTTP(S)&SOCKS5 混合代理端口保持 7893；\n5. SSH 执行 nsgogogo-home-setup apply（不是 apply-direct）；\n6. 回到这里点「测试连接」，成功就保存。完整步骤见本页《分步操作指南》。",
     up_proxy_guide_clash:"FlClash / Clash / Mihomo / CMFA 这样设置：\n1. 确认已选中可用节点并在运行；\n2. 混合/复合端口保持默认 7890（Clash Verge 是 7897）；\n3. 回到这里点「测试连接」，成功就保存。\nOpenClash 的混合端口是 7893，用 OpenClash 请改选「用 OpenClash」。",
     up_proxy_guide_verge:"在 Clash Verge / Clash Verge Rev 里这样设置：\n1. 导入订阅并启用，选好可用节点；\n2. 设置 → Clash 设置 → 端口设置：混合代理端口保持默认 7897；\n3. 回到这里点「测试连接」，成功就保存。不需要打开系统代理或 TUN。",
-    up_proxy_guide_v2rayn:"在 v2rayN 里这样设置：\n1. 导入订阅/节点并选中节点，确认内核已启动；\n2. 设置 → 参数设置 →「本地混合监听端口」保持默认 10808；\n3. 回到这里点「测试连接」，成功就保存。",
+    up_proxy_guide_v2rayn:"在 v2rayN 里这样设置：\\n1. 导入订阅/节点并选中，启动内核；状态栏应显示 本地:[mixed:10808]；\\n2. 设置 → 参数设置 → 页签「Core: 基础设置」→「本地混合监听端口」默认 10808（HTTP 与 SOCKS5 共用）；\\n3. 回到这里点「测试连接」，成功就保存。v2rayN 必须与 Home 在同一台电脑；Home 在别的设备时填那台电脑的局域网 IP。注意：这一步与 v2rayN 的「DNS 设置 → 直连 DNS」无关，代理端口在「参数设置」里，不在「DNS 设置」里。",
     up_proxy_guide_custom:"自定义代理这样填：\n1. 打开你的代理软件，找到「本地 SOCKS5 端口」或「混合端口」；\n2. 同一台机器填 socks5h://127.0.0.1:端口；代理在别的设备上填 socks5h://那台设备的IP:端口（并开启允许局域网连接）；\n3. 点「测试连接」，成功就保存。",
     up_ecs_label:"向上游发送 ECS（客户端子网）", up_ecs_help:"开启后由本上游按全局 ECS 设置附带子网，CDN 可返回更近节点；私有来源默认不发送。", up_ecs_on:"已开启", up_ecs_off:"未开启", up_presets:"常用预设", up_test_btn:"测试连接", up_save:"保存并生效", up_saving:"保存中…", up_testing:"测试中…",
     up_foreign_proxy_hint:"同一台机器装了 Passwall / OpenClash / Clash / v2rayN 等代理时，在下面选对应代理即可；没装就选「不用代理」。",
@@ -1658,9 +1659,10 @@ const I18N = {
     up_guide_windows_fw:"如果手机/其他设备要拿这台电脑当 DNS：以管理员身份打开 PowerShell，各执行一次（已放行可跳过）：New-NetFirewallRule -DisplayName \"NSGoGoGo Home DNS UDP\" -Direction Inbound -Action Allow -Protocol UDP -LocalPort 53 -Profile Private；New-NetFirewallRule -DisplayName \"NSGoGoGo Home DNS TCP\" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 53 -Profile Private。",
     up_guide_windows_3:"启动你的代理软件并选中可用节点（软件保持运行），然后按下面你用的软件设置。Home 直接连代理软件的本地端口，不依赖「系统代理」开关。",
     up_guide_v2rayn_t:"v2rayN（v2ray 客户端）",
-    up_guide_v2rayn_1:"打开 v2rayN，导入订阅/添加节点，选中节点并确认内核已启动；底部状态栏会显示本地监听端口。",
-    up_guide_v2rayn_2:"设置 → 参数设置 →「本地混合监听端口」（旧版叫「本地监听端口」或「SOCKS 端口」）：保持默认 10808。",
-    up_guide_v2rayn_3:"本页国外 DoH 上游 → 代理方式选「用 v2rayN（本机 10808 端口）」→ 点「测试连接」成功 → 保存。端口改过就选「自定义代理地址」，填 socks5h://127.0.0.1:实际端口。",
+    up_guide_v2rayn_1:"打开 v2rayN，导入订阅/添加节点，选中节点并启动内核；启动后主界面底部状态栏会显示 `本地:[mixed:10808]`（这就是本地混合监听端口）。",
+    up_guide_v2rayn_2:"查看/修改端口：设置 → 参数设置 → 第一个页签「Core: 基础设置」→「本地混合监听端口」，默认 10808（同时监听 HTTP 和 SOCKS5）。注意：截图里的「DNS 设置」是配置 DNS 的窗口，不是设置代理端口的地方。",
+    up_guide_v2rayn_3:"本页国外 DoH 上游 → 代理方式选「用 v2rayN（本机 10808 端口）」→ 点「测试连接」成功 → 保存；端口改过就选「自定义代理地址」，填 socks5h://127.0.0.1:实际端口。前提：v2rayN 与 Home 在同一台电脑（127.0.0.1 才是同一台）；Home 在别的设备时要把 127.0.0.1 换成那台电脑的局域网 IP，并在 v2rayN 打开「允许来自局域网的连接」。这一步不需要改 v2rayN 的「DNS 设置」；直连 DNS 指向 Home 是另一个用途。",
+    up_guide_v2rayn_4:"想让经 v2rayN 的直连域名也走 Home：另去「设置 → DNS 设置 → DNS 基础设置」，把「直连 DNS」填 127.0.0.1:53（下拉框只接受预设时选 localhost，并确认 Windows 系统 DNS 已设为 127.0.0.1）；「远程 DNS」保持 1.1.1.1 或国外 DoH 都可以；不要启用另外两个「自定义 DNS」页签。",
     up_guide_verge_t:"Clash Verge / Clash Verge Rev",
     up_guide_verge_1:"打开 Clash Verge，导入订阅并启用配置，选一个可用节点，确认 Clash 内核正在运行。",
     up_guide_verge_2:"设置 → Clash 设置 → 端口设置：在弹窗里「混合代理端口」保持默认 7897（保存后关闭弹窗）。不需要打开系统代理或 TUN，Home 直接连这个本地混合端口。",
@@ -2053,7 +2055,7 @@ const I18N = {
     up_proxy_guide_openclash:"In OpenWrt OpenClash, follow this order:\n1. Config: select a working profile and apply it; confirm it runs;\n2. Plugin Settings → Operation Mode: switch to Redir-Host (compatible) and click Commit Settings → Apply Settings;\n3. Plugin Settings → DNS Settings: set Redirect Local DNS Setting to Disable, then Commit Settings → Apply Settings;\n4. Overwrite Settings → General Settings: keep HTTP(S)&SOCKS5 Mixed Proxy Port at 7893;\n5. Run nsgogogo-home-setup apply over SSH (not apply-direct);\n6. Back here click Test connection and save. See the full step-by-step guide on this page.",
     up_proxy_guide_clash:"For FlClash / Clash / Mihomo / CMFA:\n1. Make sure a working node is selected and running;\n2. Keep the mixed/complex port at 7890 (Clash Verge uses 7897);\n3. Back here, click Test connection and save.\nOpenClash uses mixed port 7893 — choose OpenClash instead when using OpenClash.",
     up_proxy_guide_verge:"In Clash Verge / Clash Verge Rev:\n1. Import and enable a profile, select a working node;\n2. Settings → Clash Settings → Port Settings: keep Mixed Port at 7897;\n3. Back here, click Test connection and save. System Proxy and TUN are not required.",
-    up_proxy_guide_v2rayn:"In v2rayN:\n1. Import a subscription or nodes, select a node and start the core;\n2. Settings → Parameter Settings → Local mixed listening port: keep the default 10808;\n3. Back here, click Test connection and save.",
+    up_proxy_guide_v2rayn:"In v2rayN:\\n1. Import or select a node and start the core; the status bar should show Local:[mixed:10808];\\n2. Settings → Parameter Settings → tab \"Core: Basic Settings\" → \"Local mixed listening port\": default 10808 (shared by HTTP and SOCKS5);\\n3. Back here click Test connection and save. v2rayN must be on the same PC as Home; if Home is elsewhere, use that PC's LAN IP. Note: this has nothing to do with v2rayN DNS Settings → Direct DNS; the proxy port is under Parameter Settings, not DNS Settings.",
     up_proxy_guide_custom:"Custom proxy:\n1. Find the local SOCKS5 / mixed port in your proxy app;\n2. Same machine: socks5h://127.0.0.1:PORT; another device: socks5h://LAN-IP:PORT (allow LAN connections);\n3. Click Test connection and save.",
     up_ecs_label:"Send ECS (client subnet) to upstream", up_ecs_help:"When on, this upstream receives the client subnet per the global ECS settings so CDNs can return closer nodes; private client addresses are not sent by default.", up_ecs_on:"On", up_ecs_off:"Off", up_presets:"Quick presets", up_test_btn:"Test connection", up_save:"Save & apply", up_saving:"Saving…", up_testing:"Testing…",
     up_foreign_proxy_hint:"If Passwall / OpenClash / Clash / v2rayN is running on this machine, pick the matching proxy below; otherwise choose No proxy.",
@@ -2089,9 +2091,10 @@ const I18N = {
     up_guide_windows_fw:"If phones or other devices will use this PC as DNS, open PowerShell as Administrator and run each command once (skip if already allowed): New-NetFirewallRule -DisplayName \"NSGoGoGo Home DNS UDP\" -Direction Inbound -Action Allow -Protocol UDP -LocalPort 53 -Profile Private ; New-NetFirewallRule -DisplayName \"NSGoGoGo Home DNS TCP\" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 53 -Profile Private.",
     up_guide_windows_3:"Start your proxy app and select a working node (keep it running), then configure it as described below. Home connects directly to the app's local port and does not depend on the System Proxy switch.",
     up_guide_v2rayn_t:"v2rayN (v2ray client)",
-    up_guide_v2rayn_1:"Open v2rayN, import a subscription/add nodes, select a node and make sure the core is running; the status bar shows the local listen port.",
-    up_guide_v2rayn_2:"Settings → Parameter Settings → Local mixed listening port (older versions call it Local listen port or SOCKS port): keep the default 10808.",
-    up_guide_v2rayn_3:"On this page, Foreign DoH upstream → Proxy: v2rayN (local port 10808) → Test connection succeeds → Save. If you changed the port, choose Custom proxy and enter socks5h://127.0.0.1:REAL-PORT.",
+    up_guide_v2rayn_1:"Open v2rayN, import a subscription/add nodes, select a node and start the core; the bottom status bar shows Local:[mixed:10808] (the local mixed listening port).",
+    up_guide_v2rayn_2:"To view/change the port: Settings → Parameter Settings → first tab \"Core: Basic Settings\" → \"Local mixed listening port\", default 10808 (HTTP and SOCKS5 share it). Note: the \"DNS Settings\" window is for DNS, not for the proxy listening port.",
+    up_guide_v2rayn_3:"On this page, Foreign DoH upstream → Proxy: v2rayN (local port 10808) → Test connection succeeds → Save. If the port differs, choose Custom proxy and enter socks5h://127.0.0.1:REAL_PORT. Requirement: v2rayN and Home must be on the same PC; if Home runs on another device, replace 127.0.0.1 with that PC's LAN IP and enable \"Allow LAN connections\" in v2rayN. This step does not require changing v2rayN DNS Settings; pointing Direct DNS to Home is a separate use.",
+    up_guide_v2rayn_4:"To make direct domains resolved by v2rayN also go through Home: separately open Settings → DNS Settings → DNS Basic Settings and set Direct DNS to 127.0.0.1:53 (or localhost if the combo only accepts presets, with Windows system DNS set to 127.0.0.1); Remote DNS can stay 1.1.1.1 or a foreign DoH; do not enable the two Custom DNS tabs.",
     up_guide_verge_t:"Clash Verge / Clash Verge Rev",
     up_guide_verge_1:"Open Clash Verge, import and enable a profile, select a working node, and make sure the Clash core is running.",
     up_guide_verge_2:"Settings → Clash Settings → Port Settings: in the dialog keep Mixed Port at the default 7897 (save and close). System Proxy and TUN are not required; Home connects to this local mixed port directly.",

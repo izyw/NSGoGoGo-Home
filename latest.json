@@ -1,62 +1,62 @@
 {
-  "version": "0.4.7",
-  "built_at_utc": "2026-12-27T02:12:11Z",
-  "notes": "• 修复自动更新检查频繁报错/一直显示失败（针对截图里的 请求更新清单失败: error sending request for url (...latest.json)）：\n  - UpdateManager 新增双网络通道：默认客户端（遵循 Windows 系统代理）失败后自动尝试直连客户端（.no_proxy()）；清单请求与更新包下载都走双通道。解决了系统代理开启但代理软件未启动/端口未监听时更新检查必然失败的问题；反过来直连被墙但系统代理可用时仍优先代理。\n  - 官方 GitHub Release 清单地址失败后，自动回退到仓库 main 根目录的 latest.json（https://raw.githubusercontent.com/izyw/NSGoGoGo-Home/main/latest.json），每次发布同步更新仓库根 latest.json；自定义 manifest_url 只请求用户自己的地址，不强制回退官方。\n  - 调度器：一次更新检查失败后不再等 24 小时才重试，而是 15 分钟后自动重试（成功会清除错误）。\n  - 错误信息改为可执行中文提示：无法连接更新服务器（GitHub），请检查网络或确认代理软件已启动（已尝试系统代理、直连与备用清单）。详情：...；下载失败也说明已尝试系统代理与直连；不再只给原始 reqwest 英文。\n  - 面板更新页在从未成功检查且最近一次检查失败时，顶部徽章显示「检查失败」（中英 i18n upd_check_failed_badge），不再显示容易误解的「尚未检查」。\n  - 本地实测（0.4.7 aarch64 实例，高位端口）：自定义不可达清单 http://127.0.0.1:1/latest.json → /api/update/check 返回 last_error 以 无法连接更新服务器（GitHub） 开头且包含详情，无原始英文裸报错；恢复官方清单地址 → /api/update/check 成功、last_error=null、latest_version=0.4.6（发布前官方最新）。cargo test --locked 154 passed（新增 manifest_candidates_adds_raw_fallback_only_for_official_url）；Linux 全目标与 Windows --bin clippy 零警告。\n• 说明：截图中的版本是 0.4.3，不是办公室电脑当前的 0.4.6；如该旧版在另一台电脑运行，首次需要手动替换为 0.4.7（或先经可用代理打开 GitHub Release 下载），旧版本身没有双通道/回退逻辑，无法远程自动修复它的检查失败。",
+  "version": "0.4.8",
+  "built_at_utc": "2026-12-27T02:58:56Z",
+  "notes": "• 修正 v2rayN 分步指南（面板「分步操作指南」中英文 + README）：用户反馈原步骤把代理端口设置和 v2rayN 的「DNS 设置」窗口混在一起，且缺少同机/异机前提。\n  - 明确「本地混合监听端口」在 设置 → 参数设置 → 第一个页签「Core: 基础设置」，默认 10808（同时监听 HTTP 与 SOCKS5）；v2rayN 7.x 主界面底部状态栏显示 本地:[mixed:10808] 可核对。\n  - 明确截图里的 「DNS 设置」窗口（DNS 基础设置 / DNS 进阶设置 / v2ray 自定义 DNS / sing-box 自定义 DNS）不是设置代理端口的地方，Home 的国外 DoH 上游用 v2rayN 代理这一步不需要改 v2rayN 的 DNS 设置。\n  - 补充前提：127.0.0.1:10808 仅在 v2rayN 与 Home 同一台电脑时有效；Home 在其它设备要填那台电脑的局域网 IP 并在 v2rayN 打开「允许来自局域网的连接」。\n  - 新增第 4 条/单独段落：若要让经 v2rayN 直连的域名也走 Home，另在「设置 → DNS 设置 → DNS 基础设置」把「直连 DNS」设为 127.0.0.1:53（或只接受预设时选 localhost，且 Windows 系统 DNS 已设为 127.0.0.1、IPv6 ::1）；「远程 DNS」保持 1.1.1.1 或国外 DoH 均可；不要启用两个「自定义 DNS」页签。\n  - i18n 新增 up_guide_v2rayn_4（zh-CN / en 各 429 键，无重复）；静态 HTML 兜底文案同步。\n• 仅文档/面板指南修订，无核心逻辑变化；cargo test --locked 154 passed、Linux/Windows clippy 零警告、三平台打包与 office 部署验证同 0.4.7。",
   "platforms": {
     "x86_64": {
-      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.7/NSGoGoGo-Home-0.4.7-linux-x86_64.tar.gz",
-      "sha256": "99f3ca698532f50212425728153c059799aa5c3f7c5a0d3457534d87fb6145f1",
-      "tarball_bytes": 5894792,
-      "binary_sha256": "788c1fe014b8daabab2fb829d7db95a2518fde8f2b3ad531bef3a75d9306e2c9",
-      "binary_path": "NSGoGoGo-Home-0.4.7-linux-x86_64/NSGoGoGo-Home"
+      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.8/NSGoGoGo-Home-0.4.8-linux-x86_64.tar.gz",
+      "sha256": "d7e8926c943078ef6ed7cb2b51e4e11cb15dbbbe10317d37a37393a2761ef57b",
+      "tarball_bytes": 5897473,
+      "binary_sha256": "2d24d8f91747aa0de4c82fc9cae46d2769553dde0c32512bb2704bb509a387a1",
+      "binary_path": "NSGoGoGo-Home-0.4.8-linux-x86_64/NSGoGoGo-Home"
     },
     "linux-x86_64": {
-      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.7/NSGoGoGo-Home-0.4.7-linux-x86_64.tar.gz",
-      "sha256": "99f3ca698532f50212425728153c059799aa5c3f7c5a0d3457534d87fb6145f1",
-      "tarball_bytes": 5894792,
-      "binary_sha256": "788c1fe014b8daabab2fb829d7db95a2518fde8f2b3ad531bef3a75d9306e2c9",
-      "binary_path": "NSGoGoGo-Home-0.4.7-linux-x86_64/NSGoGoGo-Home"
+      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.8/NSGoGoGo-Home-0.4.8-linux-x86_64.tar.gz",
+      "sha256": "d7e8926c943078ef6ed7cb2b51e4e11cb15dbbbe10317d37a37393a2761ef57b",
+      "tarball_bytes": 5897473,
+      "binary_sha256": "2d24d8f91747aa0de4c82fc9cae46d2769553dde0c32512bb2704bb509a387a1",
+      "binary_path": "NSGoGoGo-Home-0.4.8-linux-x86_64/NSGoGoGo-Home"
     },
     "aarch64": {
-      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.7/NSGoGoGo-Home-0.4.7-linux-aarch64.tar.gz",
-      "sha256": "9ea5070662fdec860e14e89e53068675e1b28a3f2a565eb87af44df3014d5570",
-      "tarball_bytes": 5540643,
-      "binary_sha256": "eabf9123ee778b4339ec3a89bff3c27dc7ce45f08dd37437cfbeaa7c05bb6101",
-      "binary_path": "NSGoGoGo-Home-0.4.7-linux-aarch64/NSGoGoGo-Home"
+      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.8/NSGoGoGo-Home-0.4.8-linux-aarch64.tar.gz",
+      "sha256": "83099de947e93f01800fffada539dee167c71bd7982a270ec6bb50ca8a436c60",
+      "tarball_bytes": 5543781,
+      "binary_sha256": "e243835a8438f15699b954beff011e2e07849c0cd158fec10e9f825bace0348c",
+      "binary_path": "NSGoGoGo-Home-0.4.8-linux-aarch64/NSGoGoGo-Home"
     },
     "linux-aarch64": {
-      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.7/NSGoGoGo-Home-0.4.7-linux-aarch64.tar.gz",
-      "sha256": "9ea5070662fdec860e14e89e53068675e1b28a3f2a565eb87af44df3014d5570",
-      "tarball_bytes": 5540643,
-      "binary_sha256": "eabf9123ee778b4339ec3a89bff3c27dc7ce45f08dd37437cfbeaa7c05bb6101",
-      "binary_path": "NSGoGoGo-Home-0.4.7-linux-aarch64/NSGoGoGo-Home"
+      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.8/NSGoGoGo-Home-0.4.8-linux-aarch64.tar.gz",
+      "sha256": "83099de947e93f01800fffada539dee167c71bd7982a270ec6bb50ca8a436c60",
+      "tarball_bytes": 5543781,
+      "binary_sha256": "e243835a8438f15699b954beff011e2e07849c0cd158fec10e9f825bace0348c",
+      "binary_path": "NSGoGoGo-Home-0.4.8-linux-aarch64/NSGoGoGo-Home"
     },
     "windows-x86_64": {
-      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.7/NSGoGoGo-Home-0.4.7-windows-x86_64.exe",
-      "sha256": "5ea120cc810cf9fcda5342cb32bbd5321ac99c87863cc52d3442a432c957b9f1",
-      "binary_sha256": "5ea120cc810cf9fcda5342cb32bbd5321ac99c87863cc52d3442a432c957b9f1",
+      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.8/NSGoGoGo-Home-0.4.8-windows-x86_64.exe",
+      "sha256": "8e50b6e8317901b311cad43840080ef02530f365246f339f47ea9144703f0a58",
+      "binary_sha256": "8e50b6e8317901b311cad43840080ef02530f365246f339f47ea9144703f0a58",
       "kind": "exe"
     },
     "openwrt-x86_64": {
-      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.7/NSGoGoGo-Home-0.4.7-openwrt-x86_64.tar.gz",
-      "sha256": "1f9d9f7c447bcac3aec2a9f2ec6a7e950e3a89f8e56ea2904e474300e47b579c",
-      "tarball_bytes": 5313444,
-      "binary_sha256": "788c1fe014b8daabab2fb829d7db95a2518fde8f2b3ad531bef3a75d9306e2c9",
-      "binary_path": "NSGoGoGo-Home-0.4.7-openwrt-x86_64/NSGoGoGo-Home"
+      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.8/NSGoGoGo-Home-0.4.8-openwrt-x86_64.tar.gz",
+      "sha256": "33cf6cc79d44a8eb5055cca20199ee1bdd6b24f3401a7db7719d7e71bc17aa50",
+      "tarball_bytes": 5314948,
+      "binary_sha256": "2d24d8f91747aa0de4c82fc9cae46d2769553dde0c32512bb2704bb509a387a1",
+      "binary_path": "NSGoGoGo-Home-0.4.8-openwrt-x86_64/NSGoGoGo-Home"
     },
     "openwrt-aarch64": {
-      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.7/NSGoGoGo-Home-0.4.7-openwrt-aarch64.tar.gz",
-      "sha256": "00bf95a40da98338bd74f4bb5443e9de1b5137c570b47e566e249682523173b6",
-      "tarball_bytes": 4959214,
-      "binary_sha256": "eabf9123ee778b4339ec3a89bff3c27dc7ce45f08dd37437cfbeaa7c05bb6101",
-      "binary_path": "NSGoGoGo-Home-0.4.7-openwrt-aarch64/NSGoGoGo-Home"
+      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.8/NSGoGoGo-Home-0.4.8-openwrt-aarch64.tar.gz",
+      "sha256": "38decce8b4c78873013eff1b03afc7fc8b27401e6bba96e944d502797e990933",
+      "tarball_bytes": 4961212,
+      "binary_sha256": "e243835a8438f15699b954beff011e2e07849c0cd158fec10e9f825bace0348c",
+      "binary_path": "NSGoGoGo-Home-0.4.8-openwrt-aarch64/NSGoGoGo-Home"
     },
     "openwrt-armv7": {
-      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.7/NSGoGoGo-Home-0.4.7-openwrt-armv7.tar.gz",
-      "sha256": "3194f3161fd8a459d2073bb0dbe65daf13fc215509637102da51e62e43a7b4e1",
-      "tarball_bytes": 4918826,
-      "binary_sha256": "61982d3e7998e9f3f6b88b26c52efbd1f9ec3dc875217a7a3aafaca0f7da1155",
-      "binary_path": "NSGoGoGo-Home-0.4.7-openwrt-armv7/NSGoGoGo-Home"
+      "url": "https://github.com/izyw/NSGoGoGo-Home/releases/download/v0.4.8/NSGoGoGo-Home-0.4.8-openwrt-armv7.tar.gz",
+      "sha256": "f31fbe708659168e2bcb4fbb0cd14271f32d27948cf2025c17afd1eb39b8e0f3",
+      "tarball_bytes": 4919785,
+      "binary_sha256": "3e6754495a30b0ea93ddfb5d1d25a9d3dcb63ae5a8bf5026a25a49048f4ce049",
+      "binary_path": "NSGoGoGo-Home-0.4.8-openwrt-armv7/NSGoGoGo-Home"
     }
   }
 }
