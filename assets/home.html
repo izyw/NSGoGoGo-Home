@@ -754,7 +754,9 @@ details.card>summary{outline:none}
               <p class="sub" data-i18n="nc_hero_sub">检查当前配置、上游状态、运营商下发 DNS（由路由器转发）和系统代理；能一键修好的直接点按钮，不能的给出可执行步骤。</p>
             </div>
             <div class="nc-actions">
-              <button type="button" class="btn btn-primary btn-sm" id="ncRefreshBtn" data-i18n="nc_btn_refresh">重新体检</button>
+              <button type="button" class="btn btn-primary btn-sm" id="ncWizardBtn" data-i18n="nc_wiz_btn">一键优化向导</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="ncDeployBtn" data-i18n="nc_deploy_btn">全局部署引导</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="ncRefreshBtn" data-i18n="nc_btn_refresh">重新体检</button>
               <button type="button" class="btn btn-ghost btn-sm" id="ncCopyTodoBtn" data-i18n="nc_btn_copy_todo">复制待办步骤</button>
               <button type="button" class="btn btn-ghost btn-sm" id="ncCopyBtn" data-i18n="nc_btn_copy">复制体检报告</button>
             </div>
@@ -763,12 +765,39 @@ details.card>summary{outline:none}
           <div class="banner warn" id="ncPending" hidden style="margin-top:12px"></div>
           <div class="nc-verdict" id="ncVerdict"></div>
         </div>
+        <div class="card" id="ncDeployCard" style="margin-top:12px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <div><b data-i18n="nc_deploy_card_title">全屋设备覆盖</b><span class="sub" id="ncDeployCardSub" style="margin-left:8px"></span></div>
+          <button type="button" class="btn btn-ghost btn-sm" id="ncDeployOpenBtn" data-i18n="nc_deploy_btn">全局部署引导</button>
+        </div>
         <div class="nc-list" id="ncTodo"></div>
         <details class="card" id="ncPassedWrap" hidden style="margin-top:12px">
           <summary class="nc-passed-summary" id="ncPassedSummary"></summary>
           <div class="nc-ok-list" id="ncPassedList"></div>
         </details>
         <p class="muted small" style="margin-top:12px" data-i18n="nc_foot">体检只读取当前配置与运行统计，不会自动修改；所有一键修复都需要你点击按钮才会执行。</p>
+        <div class="modal-overlay" id="ncWizardModal" style="display:none">
+          <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ncWizardTitle" style="width:min(680px,100%)">
+            <div class="modal-head"><h3 id="ncWizardTitle" data-i18n="nc_wiz_title">一键优化向导</h3><button type="button" class="btn btn-ghost btn-sm" id="ncWizardClose" data-i18n="nc_wiz_close">关闭</button></div>
+            <div class="modal-body">
+              <p class="sub" data-i18n="nc_wiz_intro">向导只会执行你勾选的可修复项：逐项写入配置并显示结果；可选功能（乐观缓存）如果不想要，取消勾选即可。</p>
+              <div id="ncWizardList" style="margin-top:12px"></div>
+              <div class="hint-box" style="margin-top:10px"><span data-i18n="nc_wiz_optional_note">「乐观缓存」会在缓存过期时先返回旧结果并后台刷新；如不希望启用可取消勾选。热点缓存等其它开关在「设置」里单独控制。</span></div>
+              <div id="ncWizardResult" class="sub" style="margin-top:12px;white-space:pre-wrap"></div>
+            </div>
+            <div class="modal-foot">
+              <button type="button" class="btn btn-ghost" id="ncWizardCancel" data-i18n="nc_wiz_cancel">取消</button>
+              <button type="button" class="btn btn-primary" id="ncWizardRun" data-i18n="nc_wiz_run">开始优化</button>
+              <button type="button" class="btn btn-primary" id="ncWizardFinish" style="display:none" data-i18n="nc_wiz_done_btn">完成</button>
+            </div>
+          </div>
+        </div>
+        <div class="modal-overlay" id="ncDeployModal" style="display:none">
+          <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ncDeployTitle" style="width:min(760px,100%)">
+            <div class="modal-head"><h3 id="ncDeployTitle" data-i18n="nc_deploy_title">全局部署引导：路由器 / OpenWrt</h3><button type="button" class="btn btn-ghost btn-sm" id="ncDeployClose" data-i18n="nc_deploy_close">关闭</button></div>
+            <div class="modal-body"><div id="ncDeployBody"></div></div>
+            <div class="modal-foot"><button type="button" class="btn btn-primary" id="ncDeployDone" data-i18n="nc_deploy_close">关闭</button></div>
+          </div>
+        </div>
       </section>
 
       <!-- Queries -->
@@ -1822,6 +1851,68 @@ const I18N = {
     nc_china_cdn_warn:"以下有国内 CDN 的国外域名当前按国外 DoH 解析，会被分到海外 CDN，页面明显变慢：{missing}。办公室 Windows 11 真机实测：www.apple.com 3.7s→1.2s，support.apple.com 5.9s→1.5s，www.icloud.com 5.2s→3.0s，www.bing.com 1.5s→0.4s；新增 Apple 子域/静态 CDN 与 download.microsoft.com 主文档 TTFB 也明显下降（apps 1310→337ms、maps 1089→79ms、download.microsoft.com 1471→348ms；整页受动态资源影响波动较大，主文档首字节稳定下降）。一键让这些域名改走国内上游（其它国外域名不变；前提是浏览器使用系统 DNS，即未开启安全 DNS）。",
     nc_china_cdn_ok:"国内 CDN 优化已生效：{domains} 走国内上游。其它国外域名保持国外 DoH。",
     nc_fix_apply_cn_cdn:"一键启用国内 CDN 优化",
+    nc_wiz_btn:"一键优化向导",
+    nc_wiz_btn_n:"一键优化向导（{n}）",
+    nc_wiz_title:"一键优化向导",
+    nc_wiz_close:"关闭",
+    nc_wiz_intro:"向导只执行你勾选的体检修复项，逐项写入配置并显示结果；不需要的项目可取消勾选。",
+    nc_wiz_optional_note:"「乐观缓存」会在缓存过期时先返回旧结果并后台刷新，如不希望启用可取消勾选。热点缓存等其它开关在「设置」里单独控制。",
+    nc_wiz_run:"开始优化",
+    nc_wiz_cancel:"取消",
+    nc_wiz_done_btn:"完成",
+    nc_wiz_empty:"当前没有可自动修复的体检项。你仍可以点击「全局部署引导」，让手机、平板、电视也一起使用 Home。",
+    nc_wiz_fix_hint:"执行：{action}",
+    nc_wiz_no_selection:"请至少勾选一项",
+    nc_wiz_status_pending:"处理中…",
+    nc_wiz_status_ok:"已完成",
+    nc_wiz_status_restart:"已写入，重启 Home 后生效",
+    nc_wiz_status_fail:"失败：{err}",
+    nc_wiz_done:"优化完成：成功 {ok} 项{failed}。已重新体检，剩余问题请看页面提示。",
+    nc_wiz_done_failed:"，失败 {n} 项：{names}",
+    nc_wiz_restart_hint:"（其中 {n} 项需要重启 Home 后生效）",
+    nc_deploy_btn:"全局部署引导",
+    nc_deploy_title:"全局部署引导：路由器 / OpenWrt",
+    nc_deploy_close:"关闭",
+    nc_deploy_card_title:"全屋设备覆盖",
+    nc_deploy_card_sub:"{scope} · 监听 {listen}:{port}",
+    nc_deploy_loading:"正在读取当前部署信息…",
+    nc_deploy_intro:"Home 只加速 DNS 指向它的设备。要让手机、平板、电视等全屋设备一起生效：优先部署到 OpenWrt 路由器，或把这台电脑设为局域网 DNS。",
+    nc_deploy_status:"当前：{platform} · 监听 {listen}:{port} · {scope}",
+    nc_deploy_scope_local:"仅本机",
+    nc_deploy_scope_lan:"局域网",
+    nc_deploy_scope_router:"路由器全屋",
+    nc_deploy_scope_unknown:"路由器待接入",
+    nc_deploy_owrt_heading:"当前 OpenWrt 接入与全屋覆盖",
+    nc_deploy_owrt_current:"当前 OpenWrt 状态：{mode}",
+    nc_deploy_owrt_dnsmasq:"当前为 dnsmasq 转发模式：dnsmasq 负责 DHCP 与 .lan，Home 在 127.0.0.1:{port} 处理解析。",
+    nc_deploy_owrt_direct:"当前为直连模式：Home 直接监听 LAN:{port}，并优先于 Passwall 接管 DNS。",
+    nc_deploy_owrt_unknown:"尚未识别到 dnsmasq 转发或直连模式：请先在路由器 SSH 执行对应命令，再重新体检。",
+    nc_deploy_cmd_apply:"默认 / OpenClash（dnsmasq 转发模式）：",
+    nc_deploy_cmd_apply_direct:"Passwall（Home 直连模式）：",
+    nc_deploy_owrt_status_cmd:"查看当前接入模式：",
+    nc_deploy_owrt_log_cmd:"排查日志：",
+    nc_deploy_step4:"确认路由器 DHCP 下发的 DNS 是路由器自身 IP（OpenWrt 默认）；手机/电脑重连 Wi-Fi 后回面板看查询数和客户端 IP 是否增加。",
+    nc_deploy_owrt_note:"若用 Passwall，保持直连模式（apply-direct）；若用 OpenClash，用 dnsmasq 转发模式（apply）；从直连切回默认先执行 nsgogogo-home-setup revert-direct 再 apply。完整说明见 openwrt/README.openwrt.md。",
+    nc_deploy_howto_title:"方案 A：部署到 OpenWrt 路由器（全家设备，推荐）",
+    nc_deploy_howto_intro:"适合有 OpenWrt 路由器的家庭；支持 x86_64 / aarch64 / armv7（MIPS 不支持），面板仍是 :3000。",
+    nc_deploy_step1:"SSH 登录 OpenWrt 路由器，执行一键在线安装：",
+    nc_deploy_step2:"浏览器打开 http://<路由器IP>:3000，登录后先改密码；在「上游 DNS」配置国内/国外上游。",
+    nc_deploy_step3:"按代理选择接入模式（默认/OpenClash 用 apply，Passwall 用 apply-direct）：",
+    nc_deploy_cmd_apply_note:"默认/OpenClash",
+    nc_deploy_cmd_direct_note:"Passwall",
+    nc_deploy_router_note:"OpenWrt 完整安装与 Passwall/OpenClash 配合说明见 openwrt/README.openwrt.md。",
+    nc_deploy_pc_title:"方案 B：把这台电脑设为局域网 DNS（不换路由器）",
+    nc_deploy_pc_local_step1:"在「配置与调试」把 [home] 的 listen 改为 0.0.0.0（dns_port 保持 53）；保存后重启 Home。当前监听：{listen}:{port}。",
+    nc_deploy_pc_lan_ready:"当前已允许局域网访问（监听 {listen}:{port}），直接做下一步。",
+    nc_deploy_pc_step2_win:"以管理员身份打开 PowerShell，放行 Windows 防火墙 53 端口（UDP+TCP）：",
+    nc_deploy_pc_step2_cmd:"Windows 防火墙命令：",
+    nc_deploy_pc_step2_linux:"在防火墙放行 53 端口 UDP/TCP（例如：sudo ufw allow 53/udp && sudo ufw allow 53/tcp）。",
+    nc_deploy_pc_step3:"把路由器 DHCP 的 DNS 服务器改成这台电脑的局域网 IP（建议在路由器里固定该电脑的 IP）；当前可用地址：{addrs}。电脑需保持开机/不休眠。",
+    nc_deploy_pc_ip_unknown:"（未检测到局域网 IP，请用 ipconfig / ip addr 查看）",
+    nc_deploy_pc_step4:"手机/电脑重连 Wi-Fi 后生效；看面板查询数/客户端 IP 增加即成功。若设备开启安全 DNS、系统代理或 TUN，可能绕过 Home，按体检提示处理。",
+    nc_deploy_pc_note:"仅本机使用无需改监听；不想让家人用时可把 listen 改回 127.0.0.1 并重启。",
+    nc_deploy_alt_title:"方案 C：Linux 小主机 / NAS / 软路由",
+    nc_deploy_alt:"下载对应架构的 Linux tar.gz，解包后运行 install.sh（监听局域网地址、dns_port=53），再把路由器 DHCP 的 DNS 指向小主机 IP；下载见 GitHub Releases。",
     nc_tun_mode_title:"TUN 模式与 DNS 走向",
     nc_tun_mode_warn:"检测到活动的代理 TUN 虚拟网卡：{adapters}。TUN 模式会接管系统 DNS 和流量；如果代理软件使用自己的 DNS/FakeIP，Windows 和浏览器流量可能绕过 Home，即使系统 DNS 填了 Home。",
     nc_tun_mode_steps:"在 v2rayN「设置 → DNS 设置」里，把直连 DNS 设为 Home（有 IPv6 DNS 优先时填 [::1]:53，否则 127.0.0.1:53；或选 localhost 且系统 DNS 已指向 Home），远程 DNS 保持原来的国外 DoH，保存并重启核心。\n如果用 Clash/Mihomo 等 TUN 模式：关闭其 DNS 劫持或把其 nameserver/direct-nameserver 指向 Home，避免 TUN 自带 DNS 覆盖系统 DNS；具体选项名按代理软件版本略有不同。\n确认 Windows 系统 DNS（IPv4 127.0.0.1、IPv6 ::1）已指向 Home，再回到本页点「重新体检」；打开几个网站后「设备是否真的在用 Home」查询数应增长。\n若 TUN 软件强制接管 DNS 且无法指向 Home，则该模式下 Home 无法参与浏览器解析；可以改用系统代理分流（并设置代理直连 DNS 指向 Home）或把 Home 部署到 OpenWrt + Passwall/OpenClash 统一分流。",
@@ -2266,6 +2357,68 @@ const I18N = {
     nc_china_cdn_warn:"These foreign domains have a China CDN but are currently resolved via foreign DoH, giving overseas CDN IPs and much slower pages: {missing}. Office Windows 11 measurements: www.apple.com 3.7s→1.2s, support.apple.com 5.9s→1.5s, www.icloud.com 5.2s→3.0s, www.bing.com 1.5s→0.4s; added Apple subdomains/static CDN and download.microsoft.com also cut primary-document TTFB a lot (apps 1310→337ms, maps 1089→79ms, download.microsoft.com 1471→348ms; full-page load fluctuates with dynamic assets but no regression was observed). One click resolves them via domestic upstreams (other foreign domains unchanged; the browser must use system DNS, i.e. secure DNS off).",
     nc_china_cdn_ok:"China CDN optimization is active: {domains} use domestic upstreams; other foreign domains stay on foreign DoH.",
     nc_fix_apply_cn_cdn:"Enable China CDN optimization",
+    nc_wiz_btn:"One-click optimization wizard",
+    nc_wiz_btn_n:"One-click optimization wizard ({n})",
+    nc_wiz_title:"One-click optimization wizard",
+    nc_wiz_close:"Close",
+    nc_wiz_intro:"The wizard only runs the checkup fixes you select, writing each setting and showing its result. Uncheck anything you do not want.",
+    nc_wiz_optional_note:"Optimistic cache serves stale answers briefly while refreshing in the background; uncheck it if you do not want it. Other switches such as hot-cache are controlled in Settings.",
+    nc_wiz_run:"Start optimization",
+    nc_wiz_cancel:"Cancel",
+    nc_wiz_done_btn:"Done",
+    nc_wiz_empty:"No automatically fixable checkup items right now. You can still open Global deployment guide to cover phones, tablets and TVs with Home.",
+    nc_wiz_fix_hint:"Action: {action}",
+    nc_wiz_no_selection:"Select at least one item",
+    nc_wiz_status_pending:"Working…",
+    nc_wiz_status_ok:"Done",
+    nc_wiz_status_restart:"Written; takes effect after restarting Home",
+    nc_wiz_status_fail:"Failed: {err}",
+    nc_wiz_done:"Optimization finished: {ok} succeeded{failed}. Checkup has been refreshed; follow the remaining hints on the page.",
+    nc_wiz_done_failed:", {n} failed: {names}",
+    nc_wiz_restart_hint:"({n} item(s) need a Home restart to take effect)",
+    nc_deploy_btn:"Global deployment guide",
+    nc_deploy_title:"Global deployment guide: router / OpenWrt",
+    nc_deploy_close:"Close",
+    nc_deploy_card_title:"Whole-home coverage",
+    nc_deploy_card_sub:"{scope} · listening {listen}:{port}",
+    nc_deploy_loading:"Reading current deployment information…",
+    nc_deploy_intro:"Home only speeds up devices whose DNS points to it. To cover phones, tablets and TVs as well: deploy Home on an OpenWrt router, or make this computer the LAN DNS server.",
+    nc_deploy_status:"Current: {platform} · listening {listen}:{port} · {scope}",
+    nc_deploy_scope_local:"This device only",
+    nc_deploy_scope_lan:"Local network",
+    nc_deploy_scope_router:"Router / whole home",
+    nc_deploy_scope_unknown:"Router setup pending",
+    nc_deploy_owrt_heading:"Current OpenWrt integration and whole-home coverage",
+    nc_deploy_owrt_current:"Current OpenWrt state: {mode}",
+    nc_deploy_owrt_dnsmasq:"dnsmasq forwarding mode: dnsmasq handles DHCP and .lan while Home resolves on 127.0.0.1:{port}.",
+    nc_deploy_owrt_direct:"Direct mode: Home listens on LAN:{port} and takes DNS precedence over Passwall.",
+    nc_deploy_owrt_unknown:"Neither dnsmasq forwarding nor direct mode was detected. Run the matching setup command on the router via SSH, then run checkup again.",
+    nc_deploy_cmd_apply:"Default / OpenClash (dnsmasq forwarding):",
+    nc_deploy_cmd_apply_direct:"Passwall (Home direct mode):",
+    nc_deploy_owrt_status_cmd:"Show current integration mode:",
+    nc_deploy_owrt_log_cmd:"Troubleshooting logs:",
+    nc_deploy_step4:"Make sure the router DHCP hands out the router itself as DNS (OpenWrt default). Reconnect phones/computers to Wi-Fi, then check whether query counts and client IPs increase in the panel.",
+    nc_deploy_owrt_note:"With Passwall keep direct mode (apply-direct); with OpenClash use dnsmasq forwarding (apply). To switch from direct back to default, run nsgogogo-home-setup revert-direct before apply. Full guide: openwrt/README.openwrt.md.",
+    nc_deploy_howto_title:"Option A: deploy on an OpenWrt router (whole home, recommended)",
+    nc_deploy_howto_intro:"For homes with an OpenWrt router; supports x86_64 / aarch64 / armv7 (MIPS is not supported). The panel still runs on :3000.",
+    nc_deploy_step1:"SSH into the OpenWrt router and run the one-line online installer:",
+    nc_deploy_step2:"Open http://<router-IP>:3000 in a browser, log in and change the password first; configure domestic/foreign upstreams under Upstream DNS.",
+    nc_deploy_step3:"Pick the integration mode for your proxy (apply for default/OpenClash, apply-direct for Passwall):",
+    nc_deploy_cmd_apply_note:"default/OpenClash",
+    nc_deploy_cmd_direct_note:"Passwall",
+    nc_deploy_router_note:"See openwrt/README.openwrt.md for full OpenWrt installation and Passwall/OpenClash notes.",
+    nc_deploy_pc_title:"Option B: make this computer the LAN DNS server (no router replacement)",
+    nc_deploy_pc_local_step1:"In Config & debug change [home] listen to 0.0.0.0 (keep dns_port 53); save and restart Home. Current listen: {listen}:{port}.",
+    nc_deploy_pc_lan_ready:"LAN access is already enabled (listening {listen}:{port}); continue with the next step.",
+    nc_deploy_pc_step2_win:"Open PowerShell as administrator and allow port 53 (UDP+TCP) through Windows Firewall:",
+    nc_deploy_pc_step2_cmd:"Windows Firewall command:",
+    nc_deploy_pc_step2_linux:"Allow UDP/TCP port 53 in your firewall (for example: sudo ufw allow 53/udp && sudo ufw allow 53/tcp).",
+    nc_deploy_pc_step3:"Set the router DHCP DNS server to this computer's LAN IP (reserve a static lease for it); available addresses: {addrs}. Keep the computer powered on and awake.",
+    nc_deploy_pc_ip_unknown:"(no LAN IP detected; run ipconfig / ip addr)",
+    nc_deploy_pc_step4:"Reconnect phones/computers to Wi-Fi and confirm query counts/client IPs increase in the panel. Devices using secure DNS, system proxy or TUN may bypass Home; follow the checkup hints.",
+    nc_deploy_pc_note:"No listen change is needed for this-device-only use; set listen back to 127.0.0.1 and restart to undo.",
+    nc_deploy_alt_title:"Option C: Linux mini PC / NAS / soft router",
+    nc_deploy_alt:"Download the Linux tar.gz for your architecture, unpack it and run install.sh (listen on the LAN address, dns_port=53); then point router DHCP DNS to the mini PC IP. Downloads are on GitHub Releases.",
     nc_tun_mode_title:"TUN mode & DNS path",
     nc_tun_mode_warn:"Active proxy TUN adapter(s) detected: {adapters}. TUN mode takes over system DNS and traffic; if the proxy app uses its own DNS/FakeIP, Windows and browser lookups may bypass Home even when system DNS points to Home.",
     nc_tun_mode_steps:"In v2rayN Settings → DNS Settings, set Direct DNS to Home ([::1]:53 when IPv6 DNS wins, otherwise 127.0.0.1:53; or localhost with system DNS pointed to Home), keep Remote DNS as your foreign DoH, save and restart the core.\nFor Clash/Mihomo TUN mode: disable its DNS hijack or point its nameserver/direct-nameserver to Home so the TUN DNS does not override system DNS; option names vary by proxy version.\nConfirm Windows system DNS points to Home (IPv4 127.0.0.1, IPv6 ::1), then click “Run checkup again”; browsing should increase “Are devices actually using Home?” query count.\nIf the TUN app forces its own DNS and cannot point to Home, Home cannot participate in browser resolution in that mode; switch to system-proxy split routing (with proxy Direct DNS set to Home) or deploy Home on OpenWrt + Passwall/OpenClash for unified split routing.",
@@ -2362,6 +2515,9 @@ const state = {
   networkReport: null,
   networkFixBusy: "",
   networkPending: new Set(),
+  networkWizardChecks: [],
+  networkWizardRunning: false,
+  networkSystem: null,
   diagUpstreams: null,
   cacheEntries: [],
   cacheMatched: 0,
@@ -3581,6 +3737,216 @@ function ncItemHtml(item) {
     (actions ? '<div class="nc-item-actions">' + actions + '</div>' : "") +
     '</div>';
 }
+function ncFixableChecks() {
+  const checks = (state.networkReport && state.networkReport.checks) || [];
+  return checks.filter(c => c.fix && !state.networkPending.has(c.id));
+}
+function ncListenInfo(rep, sys) {
+  rep = rep || {};
+  sys = sys || {};
+  const lan = ((rep.checks || []).find(c => c.id === "lan_listen") || {}).data || {};
+  const listen = String(lan.listen || rep.listen || (sys.home && sys.home.listen) || "").trim();
+  const rawPort = lan.dns_port || rep.dns_port || (sys.home && sys.home.dns_port) || "";
+  const port = rawPort ? String(rawPort) : "";
+  return { listen, port };
+}
+function ncDeployScope(rep, sys) {
+  rep = rep || {};
+  sys = sys || {};
+  const platform = rep.platform || sys.platform || "";
+  const openwrtMode = (sys.openwrt_setup && sys.openwrt_setup.mode) || (((rep.checks || []).find(c => c.id === "openwrt_setup") || {}).data || {}).mode || "";
+  if (platform === "openwrt") return (!openwrtMode || openwrtMode === "unknown") ? t("nc_deploy_scope_unknown") : t("nc_deploy_scope_router");
+  const listen = ncListenInfo(rep, sys).listen.toLowerCase();
+  if (["127.0.0.1", "::1", "localhost"].includes(listen)) return t("nc_deploy_scope_local");
+  return t("nc_deploy_scope_lan");
+}
+function renderNcDeployCard() {
+  const rep = state.networkReport, sub = $("#ncDeployCardSub");
+  if (!sub || !rep) return;
+  const info = ncListenInfo(rep, state.networkSystem);
+  sub.textContent = t("nc_deploy_card_sub", { scope: ncDeployScope(rep, state.networkSystem), listen: info.listen || "—", port: info.port || "—" });
+}
+function renderNcWizardList() {
+  const list = $("#ncWizardList"), checks = state.networkWizardChecks || [];
+  if (!list) return;
+  if (!checks.length) {
+    list.innerHTML = '<div class="help">' + esc(t("nc_wiz_empty")) + '</div>';
+    return;
+  }
+  list.innerHTML = checks.map((item, i) => {
+    const v = ncCheckView(item);
+    return '<label class="nc-wiz-row" style="display:flex;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;align-items:flex-start">' +
+      '<input type="checkbox" data-wiz-idx="' + i + '" checked style="margin-top:4px">' +
+      '<div style="flex:1;min-width:0"><b>' + esc(v.title) + '</b>' +
+      '<div class="sub" style="margin-top:3px;white-space:pre-wrap">' + esc(v.body) + '</div>' +
+      '<div class="help" style="margin-top:4px">' + esc(t("nc_wiz_fix_hint", { action: ncFixLabel(item.fix) })) + '</div>' +
+      '<span class="sub" data-wiz-status="' + i + '"></span></div></label>';
+  }).join("");
+}
+function openNcWizard() {
+  state.networkWizardChecks = ncFixableChecks();
+  state.networkWizardRunning = false;
+  renderNcWizardList();
+  const modal = $("#ncWizardModal"), res = $("#ncWizardResult"), run = $("#ncWizardRun"), fin = $("#ncWizardFinish"), cancel = $("#ncWizardCancel");
+  if (!modal) return;
+  if (res) res.textContent = "";
+  const has = state.networkWizardChecks.length > 0;
+  if (run) run.style.display = has ? "" : "none";
+  if (cancel) cancel.style.display = has ? "" : "none";
+  if (fin) fin.style.display = has ? "none" : "";
+  modal.style.display = "flex";
+}
+function closeNcWizard() {
+  const modal = $("#ncWizardModal");
+  if (modal) modal.style.display = "none";
+}
+async function runNcWizard() {
+  if (state.networkWizardRunning) return;
+  const checks = state.networkWizardChecks || [];
+  const selected = [];
+  $all("[data-wiz-idx]").forEach(cb => { if (cb.checked && checks[Number(cb.dataset.wizIdx)]) selected.push({ idx: Number(cb.dataset.wizIdx), item: checks[Number(cb.dataset.wizIdx)] }); });
+  if (!selected.length) { toast(t("nc_wiz_no_selection"), "warn"); return; }
+  state.networkWizardRunning = true;
+  state.networkFixBusy = "__wizard__";
+  const run = $("#ncWizardRun"), fin = $("#ncWizardFinish"), cancel = $("#ncWizardCancel"), resEl = $("#ncWizardResult"), closeBtn = $("#ncWizardClose");
+  if (run) run.style.display = "none";
+  if (fin) fin.style.display = "none";
+  if (cancel) cancel.style.display = "none";
+  if (closeBtn) closeBtn.disabled = true;
+  let ok = 0, restarts = 0;
+  const failed = [];
+  const sep = state.lang === "en" ? ", " : "、";
+  try {
+    for (const entry of selected) {
+      const item = entry.item;
+      const st = document.querySelector('[data-wiz-status="' + entry.idx + '"]');
+      if (st) st.textContent = t("nc_wiz_status_pending");
+      let res = null, lastErr = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          res = await api("/api/network/fix", { method: "POST", body: { action: item.fix } });
+          lastErr = null;
+          break;
+        } catch (err) {
+          lastErr = err;
+          if (err && err.status === 401) return;
+          if (attempt === 0) await new Promise(r => setTimeout(r, 350));
+        }
+      }
+      if (res) {
+        if (res.restart_required) {
+          restarts += 1;
+          state.networkPending.add(item.id);
+          if (st) st.textContent = t("nc_wiz_status_restart");
+          await new Promise(r => setTimeout(r, 250));
+        } else {
+          ok += 1;
+          if (st) st.textContent = t("nc_wiz_status_ok");
+          await new Promise(r => setTimeout(r, 800));
+        }
+      } else {
+        failed.push(ncCheckView(item).title);
+        if (st) st.textContent = t("nc_wiz_status_fail", { err: errText(lastErr) });
+      }
+    }
+    try { await loadNetworkCheckup(true); } catch (_) {}
+    let msg = t("nc_wiz_done", { ok: ok + restarts, failed: failed.length ? t("nc_wiz_done_failed", { n: failed.length, names: failed.join(sep) }) : "" });
+    if (restarts) msg += " " + t("nc_wiz_restart_hint", { n: restarts });
+    if (resEl) resEl.textContent = msg;
+    renderNetworkCheckup();
+  } finally {
+    state.networkWizardRunning = false;
+    state.networkFixBusy = "";
+    if (run) run.style.display = "none";
+    if (fin) fin.style.display = "";
+    if (closeBtn) closeBtn.disabled = false;
+    if (cancel) cancel.style.display = "";
+  }
+}
+async function openNcDeployGuide() {
+  const modal = $("#ncDeployModal"), body = $("#ncDeployBody");
+  if (!modal) return;
+  if (body) body.innerHTML = '<div class="help">' + esc(t("nc_deploy_loading")) + '</div>';
+  modal.style.display = "flex";
+  try { state.networkSystem = await api("/api/system"); } catch (_) { state.networkSystem = null; }
+  renderNcDeployCard();
+  renderNcDeployGuide();
+}
+function closeNcDeployGuide() {
+  const modal = $("#ncDeployModal");
+  if (modal) modal.style.display = "none";
+}
+function ncDeployCmd(label, command) {
+  return '<div class="help" style="margin:8px 0 2px">' + esc(label) + '</div>' +
+    '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px">' +
+    '<code style="background:var(--surface-2);padding:5px 8px;border-radius:8px;word-break:break-all">' + esc(command) + '</code>' +
+    '<button type="button" class="btn btn-ghost btn-sm" data-copy="' + esc(command) + '">' + esc(t("cfg_copy_cmd")) + '</button></div>';
+}
+function renderNcDeployGuide() {
+  const body = $("#ncDeployBody");
+  if (!body) return;
+  const rep = state.networkReport || {}, sys = state.networkSystem || {};
+  const platform = rep.platform || sys.platform || "windows";
+  const info = ncListenInfo(rep, sys);
+  const listen = info.listen || "127.0.0.1";
+  const port = info.port || "53";
+  const addresses = (sys.home && sys.home.addresses) || [];
+  const scope = ncDeployScope(rep, sys);
+  const sec = (title, inner) => '<div style="margin-top:14px"><h4 style="margin:0 0 6px">' + esc(title) + '</h4>' + inner + '</div>';
+  const p = txt => '<p class="sub" style="margin:6px 0;white-space:pre-wrap">' + esc(txt) + '</p>';
+  let html = p(t("nc_deploy_intro"));
+  html += '<div class="banner info" style="margin-top:8px"><span>' + esc(t("nc_deploy_status", { platform: platformDisplay(platform), listen, port, scope })) + '</span></div>';
+  const applyCmd = "nsgogogo-home-setup apply";
+  const directCmd = "nsgogogo-home-setup apply-direct";
+  const statusCmd = "nsgogogo-home-setup status";
+  const logCmd = "logread -e nsgogogo";
+  if (platform === "openwrt") {
+    const mode = (sys.openwrt_setup && sys.openwrt_setup.mode) || (((rep.checks || []).find(c => c.id === "openwrt_setup") || {}).data || {}).mode || "unknown";
+    let inner = p(t("nc_deploy_owrt_current", { mode }));
+    if (mode === "dnsmasq") inner += p(t("nc_deploy_owrt_dnsmasq", { port }));
+    else if (mode === "direct") inner += p(t("nc_deploy_owrt_direct", { port }));
+    else {
+      inner += p(t("nc_deploy_owrt_unknown"));
+      inner += ncDeployCmd(t("nc_deploy_cmd_apply"), applyCmd);
+      inner += ncDeployCmd(t("nc_deploy_cmd_apply_direct"), directCmd);
+    }
+    inner += ncDeployCmd(t("nc_deploy_owrt_status_cmd"), statusCmd);
+    inner += ncDeployCmd(t("nc_deploy_owrt_log_cmd"), logCmd);
+    inner += p(t("nc_deploy_step4"));
+    inner += p(t("nc_deploy_owrt_note"));
+    html += sec(t("nc_deploy_owrt_heading"), inner);
+  } else {
+    let a = p(t("nc_deploy_howto_intro"));
+    a += '<div class="help" style="margin:8px 0 2px">' + esc(t("nc_deploy_step1")) + '</div>' +
+      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px">' +
+      '<code style="background:var(--surface-2);padding:5px 8px;border-radius:8px;word-break:break-all">wget -qO- https://raw.githubusercontent.com/izyw/NSGoGoGo-Home/main/openwrt/install-online.sh | sh</code>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-copy="wget -qO- https://raw.githubusercontent.com/izyw/NSGoGoGo-Home/main/openwrt/install-online.sh | sh">' + esc(t("cfg_copy_cmd")) + '</button></div>';
+    a += p(t("nc_deploy_step2"));
+    a += p(t("nc_deploy_step3"));
+    a += ncDeployCmd(t("nc_deploy_cmd_apply"), applyCmd + "    # " + t("nc_deploy_cmd_apply_note"));
+    a += ncDeployCmd(t("nc_deploy_cmd_apply_direct"), directCmd + "    # " + t("nc_deploy_cmd_direct_note"));
+    a += p(t("nc_deploy_step4"));
+    a += p(t("nc_deploy_router_note"));
+    html += sec(t("nc_deploy_howto_title"), a);
+    let b = "";
+    const loopback = ["127.0.0.1", "::1", "localhost"].includes(String(listen).trim().toLowerCase());
+    b += p(loopback ? t("nc_deploy_pc_local_step1", { listen, port }) : t("nc_deploy_pc_lan_ready", { listen, port }));
+    if (platform === "windows") {
+      b += p(t("nc_deploy_pc_step2_win"));
+      const firewallCmd = 'New-NetFirewallRule -DisplayName "NSGoGoGo Home DNS" -Direction Inbound -Protocol UDP -LocalPort 53 -Action Allow; New-NetFirewallRule -DisplayName "NSGoGoGo Home DNS" -Direction Inbound -Protocol TCP -LocalPort 53 -Action Allow';
+      b += ncDeployCmd(t("nc_deploy_pc_step2_cmd"), firewallCmd);
+    } else {
+      b += p(t("nc_deploy_pc_step2_linux"));
+    }
+    const addrsText = addresses.length ? addresses.join(state.lang === "en" ? ", " : "、") : t("nc_deploy_pc_ip_unknown");
+    b += p(t("nc_deploy_pc_step3", { addrs: addrsText }));
+    b += p(t("nc_deploy_pc_step4"));
+    b += p(t("nc_deploy_pc_note"));
+    html += sec(t("nc_deploy_pc_title"), b);
+    html += sec(t("nc_deploy_alt_title"), p(t("nc_deploy_alt")));
+  }
+  body.innerHTML = html;
+}
 function renderNetworkCheckup() {
   const rep = state.networkReport;
   if (!rep) return;
@@ -3599,6 +3965,12 @@ function renderNetworkCheckup() {
     ];
     summaryEl.innerHTML = cards.map(c => '<div class="nc-stat ' + c[0] + '"><b>' + esc(c[1]) + '</b><span>' + esc(c[2]) + '</span></div>').join("");
   }
+  const wizBtn = $("#ncWizardBtn");
+  if (wizBtn) {
+    const fixCount = ncFixableChecks().length;
+    wizBtn.textContent = fixCount ? t("nc_wiz_btn_n", { n: fixCount }) : t("nc_wiz_btn");
+  }
+  renderNcDeployCard();
   const verdict = $("#ncVerdict");
   if (verdict) {
     if ((s.warn || 0) === 0 && (s.issue || 0) === 0) verdict.textContent = t("nc_verdict_ok");
@@ -5050,6 +5422,28 @@ function bindEvents() {
   if (expRun) expRun.addEventListener("click", runExperienceCheck);
   const ncRefreshBtn = $("#ncRefreshBtn");
   if (ncRefreshBtn) ncRefreshBtn.addEventListener("click", () => loadNetworkCheckup(false));
+  const ncWizardBtn = $("#ncWizardBtn");
+  if (ncWizardBtn) ncWizardBtn.addEventListener("click", openNcWizard);
+  const ncWizardClose = $("#ncWizardClose");
+  if (ncWizardClose) ncWizardClose.addEventListener("click", closeNcWizard);
+  const ncWizardCancel = $("#ncWizardCancel");
+  if (ncWizardCancel) ncWizardCancel.addEventListener("click", closeNcWizard);
+  const ncWizardFinish = $("#ncWizardFinish");
+  if (ncWizardFinish) ncWizardFinish.addEventListener("click", closeNcWizard);
+  const ncWizardRun = $("#ncWizardRun");
+  if (ncWizardRun) ncWizardRun.addEventListener("click", runNcWizard);
+  const ncWizardModal = $("#ncWizardModal");
+  if (ncWizardModal) ncWizardModal.addEventListener("click", e => { if (e.target === ncWizardModal) closeNcWizard(); });
+  const ncDeployBtn = $("#ncDeployBtn");
+  if (ncDeployBtn) ncDeployBtn.addEventListener("click", openNcDeployGuide);
+  const ncDeployOpenBtn = $("#ncDeployOpenBtn");
+  if (ncDeployOpenBtn) ncDeployOpenBtn.addEventListener("click", openNcDeployGuide);
+  const ncDeployClose = $("#ncDeployClose");
+  if (ncDeployClose) ncDeployClose.addEventListener("click", closeNcDeployGuide);
+  const ncDeployDone = $("#ncDeployDone");
+  if (ncDeployDone) ncDeployDone.addEventListener("click", closeNcDeployGuide);
+  const ncDeployModal = $("#ncDeployModal");
+  if (ncDeployModal) ncDeployModal.addEventListener("click", e => { if (e.target === ncDeployModal) closeNcDeployGuide(); });
   const ncCopyBtn = $("#ncCopyBtn");
   if (ncCopyBtn) ncCopyBtn.addEventListener("click", copyNetworkReport);
   const ncCopyTodoBtn = $("#ncCopyTodoBtn");

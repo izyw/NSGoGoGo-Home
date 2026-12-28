@@ -159,3 +159,13 @@
 - 办公室 Windows 11：Home 国外路由 vs AliDNS 国内解析（IPv4 首个地址）对比：apps.apple.com 151.101.67.6→221.204.17.7；itunes.apple.com 23.217.180.28→221.204.17.7；music.apple.com 23.217.180.28→125.39.194.64；books.apple.com 23.217.180.28→60.26.220.91；podcasts.apple.com 23.217.180.28→221.11.58.100；maps.apple.com 23.217.139.140→60.25.102.66；download.microsoft.com 184.27.209.196→42.101.27.130；is1-ssl.mzstatic.com 17.253.69.206→125.39.194.7；amp-api.apps.apple.com 151.101.131.6→221.204.17.7。
 - curl --resolve 3 轮中位主文档 TTFB / TLS：apps 1310/1230→337/55ms；itunes 1852/1277→310/40ms；music 1922/1345→338/58ms；books 1830/1364→616/67ms；podcasts 1651/1263→977/75ms；maps 1089/668→79/62ms；download.microsoft.com 1471/1110→348/91ms。
 - Headless Chrome（Home 系统 DNS、清缓存、`--no-proxy-server`）整页 load 多轮范围：apps 2.0–11.2s→1.2–4.1s；books 2.9–7.7s→2.5–6.6s；maps 9.1–11.3s→1.6–14.4s；podcasts 2.9–6.3s→2.4–10.5s；music 2.6–3.6s→2.9–4.3s。整页受动态 JS/资源影响波动很大（只覆盖主域、未覆盖 mzstatic/amp 子域时 podcasts/maps 出现 10.5s/14.4s 慢轮；把 mzstatic.com 加入预设后的单轮 podcasts 3.1s、maps 1.6s）；样本少，整页只作参考，主文档 TTFB/TLS 稳定改善。`tv.apple.com` 国内根路径 404 未加入。
+
+
+## 0.4.15 新增：一键优化向导与全局部署引导（面板体检页）
+
+- **一键优化向导**：体检页主按钮显示当前可自动修复项数量（最多 5 类现有修复：运营商下发 DNS、保留最快 2 个国内上游、国内 CDN 预设、IPv6 AAAA 过滤、乐观缓存）。点击后弹出向导，列出每项标题、说明与将执行的动作，逐项复选框默认全选（可取消，尤其是可选的乐观缓存）；点「开始优化」后前端按顺序调用既有 `POST /api/network/fix`，逐行显示处理中/已完成/失败/需重启，全部完成后自动重新体检并在结果中汇总成功/失败/需重启数量；不新增后端接口，复用既有修复动作及其校验/热重载/清缓存逻辑。向导不包含「热点保持热缓存」（在设置页单独开关）。
+- **全局部署引导**：体检页新增「全屋设备覆盖」卡片和「全局部署引导」按钮，读取 `/api/system`（平台、监听、地址、`openwrt_setup.mode`）与当前体检报告，给出可复制的步骤：
+  - 非 OpenWrt（Windows/Linux）：方案 A 部署 OpenWrt 路由器（一键在线安装命令、面板首次登录、`apply`/`apply-direct` 模式、DHCP DNS 与设备重连验证、架构限制）；方案 B 把当前电脑设为局域网 DNS（若当前监听回环，提示把 `[home] listen` 改为 `0.0.0.0` 并重启；Windows 给出 UDP/TCP 53 防火墙命令；给出当前本机地址；把路由器 DHCP DNS 改成该地址；代理/安全 DNS 绕过提示）；方案 C Linux 小主机/NAS/软路由。
+  - OpenWrt：显示当前模式（`dnsmasq` / `direct` / `unknown`）与对应说明；`unknown` 时给出 apply/apply-direct 命令及 status/logread 排查命令；统一提示 DHCP DNS 与重连验证。
+  - 所有命令/地址用 `data-copy` 复制按钮；不自动修改系统防火墙/路由器/DHCP，避免越权改网络。
+- 面板静态检查：JS `node --check` 通过；中英 i18n 键各 503、无重复、向导/引导用键两端齐全。真实页面验收与发布状态见 0.4.15 更新日志。
