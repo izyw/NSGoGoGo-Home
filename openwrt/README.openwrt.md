@@ -61,6 +61,14 @@ DoH / DoH3 / DoT / DoQ 加密上游（固定 bootstrap IP）
 
 ### 方案 A：Passwall / Passwall2（Home 直连模式）
 
+### 最简三步（PassWall，0.4.17+，推荐）
+
+1. 安装 Home（SSH 一行）：`wget -qO- https://raw.githubusercontent.com/izyw/NSGoGoGo-Home/main/openwrt/install-online.sh | sh`（安装后自动启动，面板 `http://路由器IP:3000`）。
+2. 浏览器登录面板（先按提示改默认密码）→「网络体检」页 → 在「检测到 PassWall：一键接入」卡片点 **一键接入 PassWall**。它会自动把国外 DoH 上游设为 `socks5h://127.0.0.1:1070` 并把 Home 切到直连模式（nft 优先收回 LAN:53）；Home 会重启并自动刷新页面，重新登录一次即可（账号密码不变）。
+3. 打开 PassWall 面板：选好节点、打开主开关；确认「节点 Socks 监听端口」为默认 `1070`、保持「DNS 重定向」勾选；其它保持默认。之后回 Home 体检页应显示「已接入 PassWall」。
+
+> 若使用 0.4.16 或更早版本，或卡片提示未检测到 PassWall，再用下方手动步骤（SSH `apply-direct` + 手动改国外 DoH 代理）。PassWall 节点本身仍需在 PassWall 里手动配置/选择，这一步无法由 Home 代替。
+
 Passwall 的 LAN 53 劫持会先于系统 dnsmasq，因此 Passwall 使用直连模式（Home 直接监听 LAN:53，nft `priority -2` 抢在 Passwall 前）：
 
 ```sh
@@ -119,6 +127,7 @@ nsgogogo-home-setup revert-direct   # 恢复执行前的配置
 - **重要**：旧版 ar 格式 `.ipk` 在 24.10 的 opkg 会报 `Malformed package file`；0.4.16 已改为 OpenWrt 新 tar.gz 格式并修复空 `Depends` 字段导致的 opkg 段错误。若从旧版本手动安装，请使用 0.4.16 及以后。
 - 升级已验证：0.4.15 `apply-direct` → `opkg install 0.4.16` 后自动沿用直连模式；`--force-reinstall` 或先卸载再装会回到默认转发模式，需再执行一次 `apply-direct`。
 - Release 0.4.16 的一行在线安装脚本在同一环境复测通过：识别 `aarch64_generic`、下载 ipk、SHA-256 校验、opkg 安装成功；重新 `apply-direct` 后 DNS / PassWall TCP / Home DoH 经 PassWall 1070 均正常。
+- 0.4.17 在 OpenWrt 24.10.4 + 已安装 PassWall 的环境实测「一键接入 PassWall」卡片：点击后自动切直连模式、国外 DoH 全部走 1070、Home 重启后自动刷新，重登后显示「已接入 PassWall」；LAN DNS 正常。
 - 测试环境缺少 `kmod-nft-tproxy` / `kmod-nft-socket`，UDP TPROXY 未覆盖；PassWall 的 TCP 代理与 DNS 链路已验证。详细记录见 `docs/openwrt-passwall-test-0.4.16.md`（仓库内）。
 
 ## 安装

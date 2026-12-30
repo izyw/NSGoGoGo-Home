@@ -769,6 +769,17 @@ details.card>summary{outline:none}
           <div><b data-i18n="nc_deploy_card_title">全屋设备覆盖</b><span class="sub" id="ncDeployCardSub" style="margin-left:8px"></span></div>
           <button type="button" class="btn btn-ghost btn-sm" id="ncDeployOpenBtn" data-i18n="nc_deploy_btn">全局部署引导</button>
         </div>
+        <div class="card" id="ncPasswallCard" hidden style="margin-top:12px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <div style="flex:1;min-width:260px">
+            <b data-i18n="nc_pw_title">检测到 PassWall：一键接入</b>
+            <div class="sub" id="ncPasswallSub" style="margin-top:4px"></div>
+            <div class="help" data-i18n="nc_pw_hint" style="margin-top:4px">需保持 PassWall 的「节点 Socks 监听端口」为默认 1070 并勾选「DNS 重定向」；节点和主开关在 PassWall 里选择即可。</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span id="ncPasswallStatus" class="sub"></span>
+            <button type="button" class="btn btn-primary btn-sm" id="ncPasswallBtn" data-i18n="nc_pw_btn">一键接入 PassWall</button>
+          </div>
+        </div>
         <div class="nc-list" id="ncTodo"></div>
         <details class="card" id="ncPassedWrap" hidden style="margin-top:12px">
           <summary class="nc-passed-summary" id="ncPassedSummary"></summary>
@@ -1913,6 +1924,21 @@ const I18N = {
     nc_deploy_pc_note:"仅本机使用无需改监听；不想让家人用时可把 listen 改回 127.0.0.1 并重启。",
     nc_deploy_alt_title:"方案 C：Linux 小主机 / NAS / 软路由",
     nc_deploy_alt:"下载对应架构的 Linux tar.gz，解包后运行 install.sh（监听局域网地址、dns_port=53），再把路由器 DHCP 的 DNS 指向小主机 IP；下载见 GitHub Releases。",
+    nc_pw_title:"检测到 PassWall：一键接入",
+    nc_pw_hint:"需保持 PassWall 的「节点 Socks 监听端口」为默认 1070 并勾选「DNS 重定向」；节点和主开关在 PassWall 里选择即可。",
+    nc_pw_desc_ready:"已接入 PassWall：Home 直连模式 + 国外 DoH 走 1070 代理",
+    nc_pw_desc_direct_no_proxy:"当前已是直连模式，但国外 DoH 未全部走 PassWall 1070；点右侧按钮补全",
+    nc_pw_desc_other:"当前为 {mode}；点击右侧按钮会自动切换为直连模式（nft 优先收回 LAN:53），并把国外 DoH 设为走 PassWall 1070",
+    nc_pw_btn:"一键接入 PassWall",
+    nc_pw_btn_busy:"正在接入…",
+    nc_pw_btn_ready:"已接入",
+    nc_pw_restarting:"正在切换并重启 Home，请稍候…",
+    nc_pw_restart_toast:"已写入设置，Home 正在切换直连模式并重启；页面会自动刷新，可能需要重新登录一次",
+    nc_pw_done:"已设置 {n} 个国外 DoH 上游走 PassWall 1070",
+    nc_pw_mode_direct:"直连模式",
+    nc_pw_mode_dnsmasq:"dnsmasq 转发模式",
+    nc_pw_mode_unknown:"未识别模式",
+    nc_deploy_pw_hint:"检测到 PassWall：直接点体检页的「一键接入 PassWall」即可自动切换直连模式并把国外 DoH 设为 1070 代理，下面的命令无需手动执行。",
     nc_tun_mode_title:"TUN 模式与 DNS 走向",
     nc_tun_mode_warn:"检测到活动的代理 TUN 虚拟网卡：{adapters}。TUN 模式会接管系统 DNS 和流量；如果代理软件使用自己的 DNS/FakeIP，Windows 和浏览器流量可能绕过 Home，即使系统 DNS 填了 Home。",
     nc_tun_mode_steps:"在 v2rayN「设置 → DNS 设置」里，把直连 DNS 设为 Home（有 IPv6 DNS 优先时填 [::1]:53，否则 127.0.0.1:53；或选 localhost 且系统 DNS 已指向 Home），远程 DNS 保持原来的国外 DoH，保存并重启核心。\n如果用 Clash/Mihomo 等 TUN 模式：关闭其 DNS 劫持或把其 nameserver/direct-nameserver 指向 Home，避免 TUN 自带 DNS 覆盖系统 DNS；具体选项名按代理软件版本略有不同。\n确认 Windows 系统 DNS（IPv4 127.0.0.1、IPv6 ::1）已指向 Home，再回到本页点「重新体检」；打开几个网站后「设备是否真的在用 Home」查询数应增长。\n若 TUN 软件强制接管 DNS 且无法指向 Home，则该模式下 Home 无法参与浏览器解析；可以改用系统代理分流（并设置代理直连 DNS 指向 Home）或把 Home 部署到 OpenWrt + Passwall/OpenClash 统一分流。",
@@ -2419,6 +2445,21 @@ const I18N = {
     nc_deploy_pc_note:"No listen change is needed for this-device-only use; set listen back to 127.0.0.1 and restart to undo.",
     nc_deploy_alt_title:"Option C: Linux mini PC / NAS / soft router",
     nc_deploy_alt:"Download the Linux tar.gz for your architecture, unpack it and run install.sh (listen on the LAN address, dns_port=53); then point router DHCP DNS to the mini PC IP. Downloads are on GitHub Releases.",
+    nc_pw_title:"PassWall detected: one-click setup",
+    nc_pw_hint:"Keep PassWall's node Socks listen port at the default 1070 and leave DNS redirect checked; choose the node and enable the main switch in PassWall.",
+    nc_pw_desc_ready:"PassWall connected: Home direct mode + foreign DoH via 1070 proxy",
+    nc_pw_desc_direct_no_proxy:"Home is already in direct mode, but not all foreign DoH upstreams use PassWall 1070; click the button to finish",
+    nc_pw_desc_other:"Current mode: {mode}; clicking the button switches to direct mode (nft preempts LAN:53) and routes all foreign DoH upstreams through PassWall 1070",
+    nc_pw_btn:"One-click PassWall setup",
+    nc_pw_btn_busy:"Applying…",
+    nc_pw_btn_ready:"Connected",
+    nc_pw_restarting:"Switching and restarting Home…",
+    nc_pw_restart_toast:"Settings written; Home is switching to direct mode and restarting. The page will reload automatically; you may need to log in again",
+    nc_pw_done:"Configured {n} foreign DoH upstream(s) to use PassWall 1070",
+    nc_pw_mode_direct:"direct mode",
+    nc_pw_mode_dnsmasq:"dnsmasq forwarding mode",
+    nc_pw_mode_unknown:"unknown mode",
+    nc_deploy_pw_hint:"PassWall detected: use the one-click PassWall setup button on the checkup page to switch to direct mode and set foreign DoH to proxy 1070 automatically; the manual commands below are not needed.",
     nc_tun_mode_title:"TUN mode & DNS path",
     nc_tun_mode_warn:"Active proxy TUN adapter(s) detected: {adapters}. TUN mode takes over system DNS and traffic; if the proxy app uses its own DNS/FakeIP, Windows and browser lookups may bypass Home even when system DNS points to Home.",
     nc_tun_mode_steps:"In v2rayN Settings → DNS Settings, set Direct DNS to Home ([::1]:53 when IPv6 DNS wins, otherwise 127.0.0.1:53; or localhost with system DNS pointed to Home), keep Remote DNS as your foreign DoH, save and restart the core.\nFor Clash/Mihomo TUN mode: disable its DNS hijack or point its nameserver/direct-nameserver to Home so the TUN DNS does not override system DNS; option names vary by proxy version.\nConfirm Windows system DNS points to Home (IPv4 127.0.0.1, IPv6 ::1), then click “Run checkup again”; browsing should increase “Are devices actually using Home?” query count.\nIf the TUN app forces its own DNS and cannot point to Home, Home cannot participate in browser resolution in that mode; switch to system-proxy split routing (with proxy Direct DNS set to Home) or deploy Home on OpenWrt + Passwall/OpenClash for unified split routing.",
@@ -3766,6 +3807,70 @@ function renderNcDeployCard() {
   const info = ncListenInfo(rep, state.networkSystem);
   sub.textContent = t("nc_deploy_card_sub", { scope: ncDeployScope(rep, state.networkSystem), listen: info.listen || "—", port: info.port || "—" });
 }
+function renderNcPasswallCard() {
+  const card = $("#ncPasswallCard"), sub = $("#ncPasswallSub"), btn = $("#ncPasswallBtn"), status = $("#ncPasswallStatus");
+  if (!card) return;
+  const sys = state.networkSystem, owrt = sys && sys.openwrt_setup;
+  const show = sys && sys.platform === "openwrt" && owrt && owrt.passwall_installed;
+  card.hidden = !show;
+  if (!show) return;
+  const direct = owrt.mode === "direct";
+  const ready = direct && owrt.passwall_proxy_ready;
+  const modeLabel = owrt.mode === "direct" ? t("nc_pw_mode_direct") : owrt.mode === "dnsmasq" ? t("nc_pw_mode_dnsmasq") : t("nc_pw_mode_unknown");
+  let desc = t("nc_pw_desc_other", { mode: modeLabel });
+  if (ready) desc = t("nc_pw_desc_ready");
+  else if (direct) desc = t("nc_pw_desc_direct_no_proxy");
+  if (sub) sub.textContent = desc;
+  const busy = state.networkFixBusy === "openwrt_passwall_oneclick";
+  if (btn) {
+    btn.disabled = ready || busy;
+    btn.textContent = ready ? t("nc_pw_btn_ready") : (busy ? t("nc_pw_btn_busy") : t("nc_pw_btn"));
+  }
+  if (status) status.textContent = busy ? t("nc_pw_restarting") : "";
+}
+async function waitForHomeRestartAndReload() {
+  const started = Date.now();
+  let sawDown = false;
+  await new Promise(r => setTimeout(r, 1200));
+  while (Date.now() - started < 18000) {
+    try {
+      const r = await fetch("/api/health", { cache: "no-store" });
+      if (r.ok) {
+        if (sawDown) { location.reload(); return; }
+      } else {
+        sawDown = true;
+      }
+    } catch (_) {
+      sawDown = true;
+    }
+    await new Promise(r => setTimeout(r, 500));
+  }
+  location.reload();
+}
+async function ncPasswallOneClick() {
+  if (state.networkFixBusy) return;
+  state.networkFixBusy = "openwrt_passwall_oneclick";
+  renderNcPasswallCard();
+  const status = $("#ncPasswallStatus");
+  try {
+    const res = await api("/api/network/fix", { method: "POST", body: { action: "openwrt_passwall_oneclick" } });
+    if (res.restart_required) {
+      if (status) status.textContent = t("nc_pw_restarting");
+      toast(t("nc_pw_restart_toast"), "info");
+      await waitForHomeRestartAndReload();
+      return;
+    }
+    state.networkFixBusy = "";
+    toast(t("nc_pw_done", { n: res.proxy_changed || 0 }), "ok");
+    try { state.networkSystem = await api("/api/system"); } catch (_) {}
+    await loadNetworkCheckup(true);
+  } catch (err) {
+    if (!(err && err.status === 401)) toast(errText(err), "err");
+  } finally {
+    if (state.networkFixBusy === "openwrt_passwall_oneclick") state.networkFixBusy = "";
+    renderNcPasswallCard();
+  }
+}
 function renderNcWizardList() {
   const list = $("#ncWizardList"), checks = state.networkWizardChecks || [];
   if (!list) return;
@@ -3870,6 +3975,7 @@ async function openNcDeployGuide() {
   modal.style.display = "flex";
   try { state.networkSystem = await api("/api/system"); } catch (_) { state.networkSystem = null; }
   renderNcDeployCard();
+  renderNcPasswallCard();
   renderNcDeployGuide();
 }
 function closeNcDeployGuide() {
@@ -3902,7 +4008,11 @@ function renderNcDeployGuide() {
   const logCmd = "logread -e nsgogogo";
   if (platform === "openwrt") {
     const mode = (sys.openwrt_setup && sys.openwrt_setup.mode) || (((rep.checks || []).find(c => c.id === "openwrt_setup") || {}).data || {}).mode || "unknown";
-    let inner = p(t("nc_deploy_owrt_current", { mode }));
+    let inner = "";
+    if (sys.openwrt_setup && sys.openwrt_setup.passwall_installed) {
+      inner += '<div class="banner info" style="margin-bottom:8px"><span>' + esc(t("nc_deploy_pw_hint")) + '</span></div>';
+    }
+    inner += p(t("nc_deploy_owrt_current", { mode }));
     if (mode === "dnsmasq") inner += p(t("nc_deploy_owrt_dnsmasq", { port }));
     else if (mode === "direct") inner += p(t("nc_deploy_owrt_direct", { port }));
     else {
@@ -3971,6 +4081,7 @@ function renderNetworkCheckup() {
     wizBtn.textContent = fixCount ? t("nc_wiz_btn_n", { n: fixCount }) : t("nc_wiz_btn");
   }
   renderNcDeployCard();
+  renderNcPasswallCard();
   const verdict = $("#ncVerdict");
   if (verdict) {
     if ((s.warn || 0) === 0 && (s.issue || 0) === 0) verdict.textContent = t("nc_verdict_ok");
@@ -4017,8 +4128,12 @@ async function loadNetworkCheckup(silent) {
     }
   }
   try {
-    const res = await api("/api/network/checkup");
+    const [res, sys] = await Promise.all([
+      api("/api/network/checkup"),
+      api("/api/system").catch(() => null),
+    ]);
     state.networkReport = res.report;
+    if (sys) state.networkSystem = sys;
     renderNetworkCheckup();
   } catch (err) {
     if (err && err.status === 401) return;
@@ -5444,6 +5559,8 @@ function bindEvents() {
   if (ncDeployDone) ncDeployDone.addEventListener("click", closeNcDeployGuide);
   const ncDeployModal = $("#ncDeployModal");
   if (ncDeployModal) ncDeployModal.addEventListener("click", e => { if (e.target === ncDeployModal) closeNcDeployGuide(); });
+  const ncPasswallBtn = $("#ncPasswallBtn");
+  if (ncPasswallBtn) ncPasswallBtn.addEventListener("click", ncPasswallOneClick);
   const ncCopyBtn = $("#ncCopyBtn");
   if (ncCopyBtn) ncCopyBtn.addEventListener("click", copyNetworkReport);
   const ncCopyTodoBtn = $("#ncCopyTodoBtn");

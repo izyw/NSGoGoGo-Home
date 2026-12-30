@@ -169,3 +169,12 @@
   - OpenWrt：显示当前模式（`dnsmasq` / `direct` / `unknown`）与对应说明；`unknown` 时给出 apply/apply-direct 命令及 status/logread 排查命令；统一提示 DHCP DNS 与重连验证。
   - 所有命令/地址用 `data-copy` 复制按钮；不自动修改系统防火墙/路由器/DHCP，避免越权改网络。
 - 面板静态检查：JS `node --check` 通过；中英 i18n 键各 503、无重复、向导/引导用键两端齐全。真实页面验收与发布状态见 0.4.15 更新日志。
+
+
+## 0.4.17 新增：OpenWrt PassWall 一键接入卡片
+
+当 `/api/system.platform == "openwrt"` 且 `/etc/init.d/passwall` 存在时，体检页显示 `#ncPasswallCard`：
+- 描述状态：非直连（`dnsmasq`/`unknown`）、直连但国外 DoH 代理未配齐、或已接入；按钮在已接入或执行中禁用。
+- 点击 `#ncPasswallBtn` 调用 `POST /api/network/fix {"action":"openwrt_passwall_oneclick"}`：后端把 `settings.upstreams` 中 `group=foreign && protocol=doh` 的项全部写为 `proxy=socks5h://127.0.0.1:1070` 并保存（热重载）；若 `nsgg-dns-preempt.nft` 尚不存在，则后台 `sh -c "(sleep 1; nsgogogo-home-setup apply-direct) > /tmp/nsgogogo-home-passwall-oneclick.log 2>&1"` 并返回 `restart_required=true`。
+- 前端收到 `restart_required=true` 后显示 `正在切换并重启 Home…`，轮询 `/api/health`：检测到服务中断后再恢复即 `location.reload()`（最长 18 秒兜底）；不重启（已直连）则提示设置的 DoH 数量并刷新体检。
+- 已直连且代理齐全时不再允许误点；单向只配置国外 DoH，国内与非 DoH 上游保持不变。相关单测：`passwall_oneclick_sets_only_foreign_doh_proxies`；i18n `nc_pw_*` 中英各 15 键齐全（总数 518/518）。

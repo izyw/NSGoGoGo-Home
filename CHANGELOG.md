@@ -1,3 +1,14 @@
+## 0.4.17 - 2026-12-30
+
+- **OpenWrt + PassWall 一键接入**：网络体检页在检测到 OpenWrt 已安装 PassWall 时显示「检测到 PassWall：一键接入」卡片。点击后后端 `POST /api/network/fix {"action":"openwrt_passwall_oneclick"}`：
+  - 将该 Home 设置中所有 `foreign` 且协议为 `doh` 的上游统一设为 `proxy = "socks5h://127.0.0.1:1070"`（仅改 DoH，不碰国内上游/非 DoH 上游）；
+  - 若尚未启用直连模式，后台延迟 1 秒执行 `nsgogogo-home-setup apply-direct`（Home 改为监听 LAN:53、dnsmasq 只监听 127.0.0.1:53、加载 `nsgg_dns_preempt` nft 优先链）；前端显示「正在切换并重启 Home」，通过轮询 `/api/health` 等 Home 重启完成后自动刷新（需重新登录一次，账号密码不变）；
+  - 若已是直连模式则只保存代理设置并热重载，不重启；全部完成后面板显示「已接入 PassWall」并禁用按钮。
+- 全局部署引导 OpenWrt 分支检测到 PassWall 时新增提示：优先使用一键接入按钮，手动命令仅作后备。
+- `/api/system.openwrt_setup` 增加 `passwall_installed` 与 `passwall_proxy_ready` 字段；新增单测 `passwall_oneclick_sets_only_foreign_doh_proxies`（160 → **161 passed**）；中英 i18n 各新增 15 键（503 → 518/518）。
+- 实测：OpenWrt 24.10.4 + `luci-app-passwall 26.12.26-r1` 环境浏览器点击一键接入通过（卡片→重启→重登→mode=direct/proxy_ready=true、国外 DoH 1070、国内不变、LAN DNS 正常→卡片「已接入」）。
+- 文档：新增 `docs/openwrt-passwall-oneclick-0.4.17.md`；`openwrt/README.openwrt.md` 增加「最简三步」；`docs/network-checkup.md` 补充说明。
+
 ## 0.4.16 - 2026-12-30
 
 - **修复 OpenWrt `.ipk` 安装包格式（严重）**：`openwrt/mk-ipk.py` 原先输出 Debian 风格 ar 归档，OpenWrt 23.05/24.10 的 opkg 直接报 `Malformed package file`，无法安装；改为官方使用的 GNU tar.gz 外壳（`./debian-binary`、`./data.tar.gz`、`./control.tar.gz`，根目录项与顺序对齐官方包），并从 control 中移除空的 `Depends:` 字段（实测 OpenWrt 24.10 opkg 解析空 Depends 会段错误）、`Installed-Size` 改为字节。

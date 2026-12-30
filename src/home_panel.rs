@@ -5,6 +5,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -1730,6 +1731,7 @@ async fn handle_network_fix(req: &Req, state: &HomePanelState) -> HttpResponse {
         "enable_optimistic" => fix_enable_optimistic(state),
         "apply_cn_cdn" => fix_apply_cn_cdn(state),
         "enable_filter_aaaa" => fix_enable_filter_aaaa(state),
+        "openwrt_passwall_oneclick" => fix_openwrt_passwall_oneclick(state).await,
         _ => api_error(400, "invalid_action", "不支持的修复动作"),
     }
 }
@@ -2069,6 +2071,110 @@ async fn handle_experience_check(req: &Req, state: &HomePanelState) -> HttpRespo
     json_resp(200, &json!({"ok": true, "report": report}))
 }
 
+
+/// 把国外 DoH 上游统一设为走 PassWall 本机 Socks 端口（1070）。
+/// 返回 (国外 DoH 数量, 被修改的数量, 不支持代理的国外其它协议数量)。
+fn configure_passwall_proxy_settings(settings: &mut HomeSettings) -> (usize, usize, usize) {
+    let mut foreign_doh = 0usize;
+    let mut changed = 0usize;
+    let mut unsupported = 0usize;
+    for up in settings.upstreams.iter_mut().filter(|u| u.group == "foreign") {
+        if up.protocol.eq_ignore_ascii_case("doh") {
+            foreign_doh += 1;
+            if up.proxy.trim() != "socks5h://127.0.0.1:1070" {
+                up.proxy = "socks5h://127.0.0.1:1070".to_string();
+                changed += 1;
+            }
+        } else {
+            unsupported += 1;
+        }
+    }
+    (foreign_doh, changed, unsupported)
+}
+
+async fn fix_openwrt_passwall_oneclick(state: &HomePanelState) -> HttpResponse {
+    if crate::autostart::platform() != "openwrt" {
+        return api_error(400, "not_openwrt", "仅 OpenWrt 支持 PassWall 一键接入");
+    }
+    if !Path::new("/etc/init.d/passwall").exists() {
+        return api_error(400, "passwall_not_found", "未检测到 PassWall，请先安装并启用 PassWall");
+    }
+    if !Path::new("/usr/bin/nsgogogo-home-setup").exists() {
+        return api_error(400, "setup_not_found", "未找到 nsgogogo-home-setup 脚本");
+    }
+    let _guard = state.settings_guard.lock().await;
+    let mut settings = match load_settings(state) {
+        Ok(settings) => settings,
+        Err(err) => return api_error(500, "settings_invalid", &err),
+    };
+    let (foreign_doh, proxy_changed, unsupported_foreign) =
+        configure_passwall_proxy_settings(&mut settings);
+    if foreign_doh == 0 {
+        return api_error(
+            400,
+            "no_foreign_doh",
+            "没有国外 DoH 上游可设置代理，请先在上游 DNS 页添加国外 DoH 上游",
+        );
+    }
+    if proxy_changed > 0
+        && let Err(resp) = persist_settings(state, &settings).await
+    {
+        return resp;
+    }
+    let direct_before = Path::new("/etc/nsgogogo-home/nsgg-dns-preempt.nft").exists();
+    drop(_guard);
+    let mut restart_required = false;
+    if !direct_before {
+        // 后台延迟 1 秒执行 apply-direct：先让 HTTP 响应返回，随后脚本会切换 Home 监听并重启服务。
+        let cmd = "(sleep 1; /usr/bin/nsgogogo-home-setup apply-direct) >/tmp/nsgogogo-home-passwall-oneclick.log 2>&1";
+        match Command::new("/bin/sh")
+            .arg("-c")
+            .arg(cmd)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+        {
+            Ok(_) => restart_required = true,
+            Err(err) => {
+                return api_error(
+                    500,
+                    "apply_direct_failed",
+                    &format!("无法启动直连模式切换：{err}"),
+                );
+            }
+        }
+    }
+    info!(
+        foreign_doh,
+        proxy_changed,
+        unsupported_foreign,
+        direct_before,
+        restart_required,
+        "网络体检：已执行 PassWall 一键接入"
+    );
+    let message = if restart_required {
+        "已设置国外 DoH 走 PassWall 1070，正在切换直连模式并重启 Home，请稍候"
+    } else {
+        "已设置国外 DoH 走 PassWall 1070（直连模式已生效）"
+    };
+    json_resp(
+        200,
+        &json!({
+            "ok": true,
+            "action": "openwrt_passwall_oneclick",
+            "changed": proxy_changed > 0 || restart_required,
+            "proxy_changed": proxy_changed,
+            "foreign_doh": foreign_doh,
+            "unsupported_foreign": unsupported_foreign,
+            "direct_before": direct_before,
+            "direct": !restart_required,
+            "restart_required": restart_required,
+            "message": message,
+        }),
+    )
+}
+
 fn openwrt_setup_json(state: &HomePanelState) -> Value {
     if crate::autostart::platform() != "openwrt" {
         return Value::Null;
@@ -2085,7 +2191,27 @@ fn openwrt_setup_json(state: &HomePanelState) -> Value {
     } else {
         "unknown"
     };
-    json!({ "mode": mode })
+    let passwall_installed = Path::new("/etc/init.d/passwall").exists();
+    let passwall_proxy_ready = if passwall_installed {
+        load_settings(state).map(|settings| {
+            let foreign: Vec<_> = settings
+                .upstreams
+                .iter()
+                .filter(|u| u.group == "foreign" && u.protocol.eq_ignore_ascii_case("doh"))
+                .collect();
+            !foreign.is_empty()
+                && foreign
+                    .iter()
+                    .all(|u| u.proxy.trim() == "socks5h://127.0.0.1:1070")
+        }).unwrap_or(false)
+    } else {
+        false
+    };
+    json!({
+        "mode": mode,
+        "passwall_installed": passwall_installed,
+        "passwall_proxy_ready": passwall_proxy_ready,
+    })
 }
 
 fn handle_queries_export(req: &Req, state: &HomePanelState) -> HttpResponse {
@@ -3434,6 +3560,35 @@ mod tests {
         assert_eq!(txt.to_ascii(), "_dmarc.example.com.");
         assert!(normalize_panel_query_name("bad domain", RecordType::A).is_none());
         assert!(normalize_panel_query_name("", RecordType::A).is_none());
+    }
+
+    #[test]
+    fn passwall_oneclick_sets_only_foreign_doh_proxies() {
+        let mut settings = HomeSettings::default();
+        // 加一个国外非 DoH 上游，确认不会被写入代理
+        settings.upstreams.push(HomeUpstream {
+            id: "foreign_udp".into(),
+            name: "foreign_udp".into(),
+            group: "foreign".into(),
+            protocol: "udp".into(),
+            address: "8.8.8.8:53".into(),
+            bootstrap: "8.8.8.8:53".into(),
+            ecs: false,
+            proxy: String::new(),
+        });
+        let (doh, changed, unsupported) = configure_passwall_proxy_settings(&mut settings);
+        assert!(doh >= 2);
+        assert_eq!(changed, doh);
+        assert_eq!(unsupported, 1);
+        for up in &settings.upstreams {
+            if up.group == "foreign" && up.protocol == "doh" {
+                assert_eq!(up.proxy, "socks5h://127.0.0.1:1070");
+            } else {
+                assert!(up.proxy.is_empty(), "non foreign-DoH upstream must stay unchanged");
+            }
+        }
+        let (_, changed_again, _) = configure_passwall_proxy_settings(&mut settings);
+        assert_eq!(changed_again, 0);
     }
 
 }
