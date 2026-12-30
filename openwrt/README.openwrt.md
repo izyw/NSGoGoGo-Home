@@ -118,6 +118,7 @@ nsgogogo-home-setup revert-direct   # 恢复执行前的配置
   - `revert-direct` 与重新 `apply-direct` 均正常。
 - **重要**：旧版 ar 格式 `.ipk` 在 24.10 的 opkg 会报 `Malformed package file`；0.4.16 已改为 OpenWrt 新 tar.gz 格式并修复空 `Depends` 字段导致的 opkg 段错误。若从旧版本手动安装，请使用 0.4.16 及以后。
 - 升级已验证：0.4.15 `apply-direct` → `opkg install 0.4.16` 后自动沿用直连模式；`--force-reinstall` 或先卸载再装会回到默认转发模式，需再执行一次 `apply-direct`。
+- Release 0.4.16 的一行在线安装脚本在同一环境复测通过：识别 `aarch64_generic`、下载 ipk、SHA-256 校验、opkg 安装成功；重新 `apply-direct` 后 DNS / PassWall TCP / Home DoH 经 PassWall 1070 均正常。
 - 测试环境缺少 `kmod-nft-tproxy` / `kmod-nft-socket`，UDP TPROXY 未覆盖；PassWall 的 TCP 代理与 DNS 链路已验证。详细记录见 `docs/openwrt-passwall-test-0.4.16.md`（仓库内）。
 
 ## 安装

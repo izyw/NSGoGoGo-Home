@@ -7,7 +7,7 @@
 - **OpenWrt 24.10.4** `armsr/armv8` rootfs（aarch64_generic），真实 OpenWrt procd/ubus/uci/opkg/fw4/nftables/dnsmasq-full 2.93-r1，跑在独立网络命名空间（Docker 容器，独立 LAN/WAN veth，不触碰宿主机网络）：LAN `192.168.99.1/24`，WAN `172.31.0.2/24`；LAN 客户端 `192.168.99.2`。
 - **PassWall**：`luci-app-passwall 26.12.26-r1`（Openwrt-Passwall feed），`xray-core 26.12.22-r1`，`ipt2socks 1.1.4-r3`，`chinadns-ng 2025.08.09-r1`，`dnsmasq-full 2.93-r1`，`microsocks` 等。
 - **代理测试节点**：PassWall 新增一个 `Socks` 节点指向宿主机 `172.31.0.1:1080` 的本地 SOCKS5 测试服务（记录每次 CONNECT 目标）；可直连外网（Cloudflare/Google DoH、example.com 等），模拟真实机场节点的 TCP 转发路径。
-- **NSGoGoGo Home 0.4.16** ipk（aarch64_generic，新 tar.gz 格式；功能验证时使用同版本控制脚本的测试构建，最终包在发布构建中复测）。
+- **NSGoGoGo Home 0.4.16** ipk（aarch64_generic，新 tar.gz 格式；功能验证时使用同版本控制脚本的测试构建，最终包在发布构建及在线安装中复测）。
 
 ## 发现并修复的安装问题
 
@@ -46,3 +46,15 @@
 - 测试容器内核**缺少 `kmod-nft-tproxy` / `kmod-nft-socket`**，PassWall 日志出现对应警告；TCP REDIRECT、TCP 代理、DNS 分流/代理已验证，**UDP TPROXY（如 UDP 代理）未在本次验证**。真实 OpenWrt 应确保 PassWall 所需内核模块（`kmod-nft-tproxy`、`kmod-nft-socket` 等）已安装，否则仅 TCP 场景可用。
 - 测试使用本地 SOCKS5 测试服务模拟机场节点，未使用真实第三方机场节点；验证的是 PassWall 到节点的本地 Socks 出站与防火墙/路由链路。
 - 未在本次测试 OpenWrt 25.12 apk 软件源安装路径；24.10 的 `opkg` ipk 路径已修复并验证。OpenWrt 25+ 继续使用 tar.gz 安装脚本（`install-online.sh` 会自动选择）。
+
+## 发布后在线安装复测（最终 0.4.16 包）
+
+在已安装 PassWall（同前）的 OpenWrt 24.10.4 容器中，先 `opkg remove nsgogogo-home`，再执行官方一行命令：
+
+```sh
+wget -qO- https://raw.githubusercontent.com/izyw/NSGoGoGo-Home/main/openwrt/install-online.sh | sh
+```
+
+- 输出显示检测到 `DISTRIB_ARCH=aarch64_generic`、程序包架构 `aarch64`，下载 Release 的 `nsgogogo-home_0.4.16-1_aarch64_generic.ipk` 与 `.sha256`，SHA-256 校验通过，`opkg install` 成功；服务 running，`/api/health` = 0.4.16。
+- 再次执行 `nsgogogo-home-setup apply-direct` 并重启 PassWall 后：LAN 客户端 DNS（baidu/example.com）由 Home 返回 NOERROR；`LAN_HTTP=200` 经 PassWall 代理；HomeSettings 中 Cloudflare 上游代理设置保留，测试 SOCKS 日志再次出现 `CONNECT 172.31.0.2 -> cloudflare-dns.com:443`、`-> 104.20.23.154:80`、`-> 8.8.8.8:443`。
+- 结论：Release 0.4.16 的在线安装脚本、ipk、直连模式、PassWall 组合链路全部通过。
