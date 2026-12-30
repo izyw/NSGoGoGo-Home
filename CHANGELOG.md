@@ -1,3 +1,9 @@
+## 0.4.18 - 2026-12-30
+
+- **修复上游/全局延迟 P50/P95/P99 量化异常**：原 `LatencyHistogram` 只有 19 个稀疏桶（...50、100、200、500…ms），`quantile_ms` 直接返回命中的桶上界，导致 50–100ms 的样本 P50/P95/P99 全显示 100ms（如成功 2 次平均 68.7ms 却 P50=P95=P99=100ms），看起来都是 50 的整数倍，甚至分位数高于均值。
+- 直方图改为 **279 个细粒度桶**（`LazyLock` 构建）：亚毫秒保留 0.01/0.02/0.05/0.1/0.2/0.3/0.5/0.75/1ms；2–100ms 每 1ms 一桶；105–500ms 每 5ms；525–2000ms 每 25ms；2100–5000ms 每 100ms；10s 兜底桶。内存开销每个直方图约 2.2KB（上游统计与全局指标合计可忽略）。
+- 新增单测 `histogram_has_fine_resolution_in_typical_upstream_range`（67.2/70.4ms → P50/P95/P99 落在 68–71ms，不再出现 100ms；60.3ms → 61ms）；`cargo test --locked` **162 passed**；Linux clippy 0。文档 `docs/latency-percentile-fix-0.4.18.md`。
+
 ## 0.4.17 - 2026-12-30
 
 - **OpenWrt + PassWall 一键接入**：网络体检页在检测到 OpenWrt 已安装 PassWall 时显示「检测到 PassWall：一键接入」卡片。点击后后端 `POST /api/network/fix {"action":"openwrt_passwall_oneclick"}`：

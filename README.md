@@ -8,14 +8,14 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MITNC--1.0%20(No%20Claude)-red.svg" alt="License: MITNC-1.0"></a>
   <img src="https://img.shields.io/badge/Rust-1.88%2B-orange.svg" alt="Rust 1.88+">
   <img src="https://img.shields.io/badge/platform-Linux%20%7C%20OpenWrt%20%7C%20Windows-lightgrey.svg" alt="Linux / OpenWrt / Windows">
-  <img src="https://img.shields.io/badge/tests-161%20passed-brightgreen.svg" alt="161 tests passed">
+  <img src="https://img.shields.io/badge/tests-162%20passed-brightgreen.svg" alt="162 tests passed">
 </p>
 
 面向家庭与小型局域网的 DNS 转发网关：局域网设备把 DNS 指向本机（UDP/TCP 53），
 本机按国内 / 国外域名分流，默认通过 **DoH / DoH3 / DoT / DoQ** 加密转发，也支持显式添加 **UDP / TCP** 明文上游（国内运营商 DNS 直连最快），
 并提供带账号登录、中英文切换、查询统计、查询日志和自动更新的可视化管理面板。
 
-- 版本：0.4.17
+- 版本：0.4.18
 - 可执行文件：`NSGoGoGo-Home`
 - 配置文件：`/etc/nsgogogo-home/config.toml`
 - 数据目录：`/var/lib/nsgogogo-home`
@@ -23,6 +23,7 @@
 - Windows x64：`NSGoGoGo-Home.exe`（小型启动窗口 + 全网页管理；`%LOCALAPPDATA%\NSGoGoGo Home\config.toml`；0.4.6 起支持 `--install-service` 注册开机前后台 DNS 服务，登录前也可解析，详见 `docs/windows.md`）
 - 发布包：Linux x86_64/aarch64 静态 tar.gz、Windows x64 zip、OpenWrt x86_64/aarch64/armv7 ipk 与 tar.gz
 - 0.4.5 重点：首次登录强制改密；Windows 端口被占用自动回退 `127.0.0.1`；设置页「高级工具」折叠、更新页去掉重复清单格式；WSL Ubuntu 24.04（沙箱+systemd）与 OpenWrt 25.12.7 x86_64 用户态覆盖；Windows 真机实测托盘/隐藏恢复/服务重启/0.4.4→0.4.5 自更新。
+- 0.4.18 重点：修复上游延迟 P50/P95/P99 显示异常（原 19 个稀疏直方图桶直接返回桶上界，50–100ms 样本全显示 100ms、甚至高于平均值）；改为 279 个细粒度桶（2–100ms 1ms 精度、100–500ms 5ms、0.5–2s 25ms、2–5s 100ms，保留亚毫秒缓存桶），P50/P95/P99 恢复真实级别；新增回归单测，162 passed。
 - 0.4.17 重点：网络体检页新增「检测到 PassWall：一键接入」卡片：自动把国外 DoH 上游统一设为 `socks5h://127.0.0.1:1070` 并后台切换为 `apply-direct` 直连模式（nft 优先收回 LAN:53），Home 自动重启/页面自动重连；把 OpenWrt + PassWall 配置从多条 SSH 命令缩减为「装完 → 面板点一次按钮 → PassWall 选节点开主开关」。
 - 0.4.16 重点：修复 OpenWrt 24.10/23.05 opkg 的 `.ipk` 包格式（由旧 ar 归档改为 OpenWrt 新版 GNU tar.gz 外壳，并修复空 Depends 字段导致 opkg 段错误、Installed-Size 单位），实测 OpenWrt 24.10.4 armsr/armv8 安装成功，并与 PassWall 26.12.26-r1 + Xray 26.12.22 直连模式配合完成局域网 DNS、国内/国外分流和国外 DoH 经 PassWall 1070 代理验证。
 - 0.4.15 重点：网络体检新增「一键优化向导」与「全局部署引导」：向导列出当前可自动修复项（可逐项勾选，默认全选可取消）顺序执行并显示每项结果后自动重新体检；全局部署引导按当前平台给出 OpenWrt 路由器部署命令、Windows/Linux 本机作为局域网 DNS 的步骤与防火墙命令、以及 Linux 小主机方案；都在面板体检页，不需要用户自己记命令。

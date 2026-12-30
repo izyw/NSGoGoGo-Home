@@ -1,17 +1,30 @@
+use std::sync::LazyLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use serde::Serialize;
 
-/// 固定桶延迟直方图（毫秒），用于不引入额外依赖地估算 P50/P95/P99。
-pub const LATENCY_BUCKETS_MS: [f64; 19] = [
-    0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 0.75, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0,
-    1000.0, 2000.0, 5000.0,
-];
+/// 细粒度固定桶延迟直方图（毫秒），用于不引入额外依赖地估算 P50/P95/P99。
+///
+/// 旧版在 50/100/200/500ms 处只有稀疏桶，分位数直接返回桶上界，导致 50–100ms 的样本
+/// 全部显示 P50=100ms（甚至大于平均值）。现在 1–100ms 用 1ms 桶，100ms 以上逐步放宽，
+/// 保留低延迟缓存路径的亚毫秒桶，避免分位数看起来像“50 的整数倍”。
+pub const LATENCY_BUCKET_COUNT: usize = 279;
+pub static LATENCY_BUCKETS_MS: LazyLock<Vec<f64>> = LazyLock::new(|| {
+    let mut buckets = Vec::with_capacity(LATENCY_BUCKET_COUNT);
+    buckets.extend_from_slice(&[0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0]);
+    buckets.extend((2..=100).map(|v| v as f64));
+    buckets.extend((105..=500).step_by(5).map(|v| v as f64));
+    buckets.extend((525..=2000).step_by(25).map(|v| v as f64));
+    buckets.extend((2100..=5000).step_by(100).map(|v| v as f64));
+    buckets.push(10_000.0);
+    debug_assert_eq!(buckets.len(), LATENCY_BUCKET_COUNT);
+    buckets
+});
 
 #[derive(Debug)]
 pub struct LatencyHistogram {
-    counts: [AtomicU64; LATENCY_BUCKETS_MS.len()],
+    counts: [AtomicU64; LATENCY_BUCKET_COUNT],
     total: AtomicU64,
     sum_us: AtomicU64,
 }
@@ -35,7 +48,7 @@ impl LatencyHistogram {
         let index = LATENCY_BUCKETS_MS
             .iter()
             .position(|bound| ms <= *bound)
-            .unwrap_or(LATENCY_BUCKETS_MS.len());
+            .unwrap_or(LATENCY_BUCKET_COUNT);
         if index < self.counts.len() {
             self.counts[index].fetch_add(1, Ordering::Relaxed);
         }
@@ -283,10 +296,30 @@ mod tests {
         h.observe_ms(30.0);
         let s = h.snapshot();
         assert_eq!(s.count, 6);
-        // 排序后 0.005,0.015,0.12,0.5,3,30；P50 是第 3 个样本，落在 0.25ms 桶；P95 落在 50ms 桶。
+        // 排序后 0.005,0.015,0.12,0.5,3,30；P50 是第 3 个样本（0.12ms），P95 是第 6 个（30ms）。
         assert!(s.p50_ms > 0.1 && s.p50_ms <= 0.25);
-        assert!(s.p95_ms >= 30.0);
+        assert!(s.p95_ms >= 30.0 && s.p95_ms < 35.0);
         assert!(s.avg_ms > 0.0);
+    }
+
+    #[test]
+    fn histogram_has_fine_resolution_in_typical_upstream_range() {
+        // 回归：两个 ~68ms 样本曾因稀疏桶（50/100ms）被报成 P50/P95/P99=100ms，且大于平均值。
+        let h = LatencyHistogram::default();
+        h.observe_ms(67.2);
+        h.observe_ms(70.4);
+        let s = h.snapshot();
+        assert_eq!(s.count, 2);
+        assert!((67.0..=71.0).contains(&s.p50_ms), "p50={}", s.p50_ms);
+        assert!((67.0..=71.0).contains(&s.p95_ms), "p95={}", s.p95_ms);
+        assert!((67.0..=71.0).contains(&s.p99_ms), "p99={}", s.p99_ms);
+        assert!(s.p50_ms <= s.avg_ms + 1.5);
+        assert!(s.p50_ms < 100.0);
+        // 50ms 整数倍不再是唯一输出；60.3ms 在 1ms 桶内给出 61ms。
+        let h2 = LatencyHistogram::default();
+        h2.observe_ms(60.3);
+        let s2 = h2.snapshot();
+        assert!(s2.p50_ms > 60.0 && s2.p50_ms <= 61.0, "p50={}", s2.p50_ms);
     }
 
     #[test]
