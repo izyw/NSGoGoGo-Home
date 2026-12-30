@@ -96,6 +96,13 @@ for ARCH in "$@"; do
     python3 "$ROOT/openwrt/mk-ipk.py" \
       --repo "$ROOT" --binary "$BIN" --version "$VERSION" \
       --openwrt-arch "$OWRT_ARCH" --out "$IPK"
+    # 防回归：OpenWrt 23.05/24.10 只接受 tar.gz 外壳的 ipk（首成员 ./debian-binary）
+    python3 - "$IPK" <<'PY'
+import gzip, sys
+first = gzip.open(sys.argv[1], "rb").read(64)
+if not first.startswith(b"./debian-binary"):
+    raise SystemExit(f"invalid OpenWrt ipk format: {sys.argv[1]}")
+PY
     (cd "$DIST" && sha256sum "nsgogogo-home_${VERSION}-1_${OWRT_ARCH}.ipk" > "nsgogogo-home_${VERSION}-1_${OWRT_ARCH}.ipk.sha256")
   done
 done

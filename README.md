@@ -15,7 +15,7 @@
 本机按国内 / 国外域名分流，默认通过 **DoH / DoH3 / DoT / DoQ** 加密转发，也支持显式添加 **UDP / TCP** 明文上游（国内运营商 DNS 直连最快），
 并提供带账号登录、中英文切换、查询统计、查询日志和自动更新的可视化管理面板。
 
-- 版本：0.4.15
+- 版本：0.4.16
 - 可执行文件：`NSGoGoGo-Home`
 - 配置文件：`/etc/nsgogogo-home/config.toml`
 - 数据目录：`/var/lib/nsgogogo-home`
@@ -23,6 +23,7 @@
 - Windows x64：`NSGoGoGo-Home.exe`（小型启动窗口 + 全网页管理；`%LOCALAPPDATA%\NSGoGoGo Home\config.toml`；0.4.6 起支持 `--install-service` 注册开机前后台 DNS 服务，登录前也可解析，详见 `docs/windows.md`）
 - 发布包：Linux x86_64/aarch64 静态 tar.gz、Windows x64 zip、OpenWrt x86_64/aarch64/armv7 ipk 与 tar.gz
 - 0.4.5 重点：首次登录强制改密；Windows 端口被占用自动回退 `127.0.0.1`；设置页「高级工具」折叠、更新页去掉重复清单格式；WSL Ubuntu 24.04（沙箱+systemd）与 OpenWrt 25.12.7 x86_64 用户态覆盖；Windows 真机实测托盘/隐藏恢复/服务重启/0.4.4→0.4.5 自更新。
+- 0.4.16 重点：修复 OpenWrt 24.10/23.05 opkg 的 `.ipk` 包格式（由旧 ar 归档改为 OpenWrt 新版 GNU tar.gz 外壳，并修复空 Depends 字段导致 opkg 段错误、Installed-Size 单位），实测 OpenWrt 24.10.4 armsr/armv8 安装成功，并与 PassWall 26.12.26-r1 + Xray 26.12.22 直连模式配合完成局域网 DNS、国内/国外分流和国外 DoH 经 PassWall 1070 代理验证。
 - 0.4.15 重点：网络体检新增「一键优化向导」与「全局部署引导」：向导列出当前可自动修复项（可逐项勾选，默认全选可取消）顺序执行并显示每项结果后自动重新体检；全局部署引导按当前平台给出 OpenWrt 路由器部署命令、Windows/Linux 本机作为局域网 DNS 的步骤与防火墙命令、以及 Linux 小主机方案；都在面板体检页，不需要用户自己记命令。
 - 0.4.14 重点：新增可选的「热点站点保持热缓存」（默认关闭，设置页手动开关）：对 2 分钟内访问≥3 次的站点在 TTL 最后 5%（至少 2 秒）后台刷新，只返回新鲜结果；办公室 mock 上游实测回访 46ms→1–2ms、32 秒内上游查询 5→6 次。DoH3 完成评估（仅 AliDNS 支持、热查询差异在噪声内，不新增预设/默认切换）。详见 `docs/feature-evaluation-keephot-doh3-0.4.14.md`。
 - 0.4.13 重点：网络体检新增「IPv6 连通性 / AAAA 过滤」自动诊断与一键开启 `filter_aaaa`（仅当测试站有 AAAA 且 IPv6 TCP 超时时提示）；「国内 CDN 优化」预设扩充 Apple 子域/静态 CDN 与 download.microsoft.com（办公室真机 A/B 主文档 TTFB 明显下降；tv.apple.com 国内 404 未加入）。

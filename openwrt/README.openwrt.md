@@ -107,6 +107,19 @@ nsgogogo-home-setup revert-direct   # 恢复执行前的配置
 - **每个上游独立代理**：DoH 上游面板提供「代理方式」下拉：不用代理（直连）/ 用 Passwall（`socks5h://127.0.0.1:1070`）/ 用 OpenClash（`7893`）/ 用 Clash / Mihomo / FlClash / CMFA（`7890`）/ 用 Clash Verge（`7897`）/ 用 v2rayN（`10808`）/ 自定义；配置该字段后该上游只走代理解析/连接（不会回退直连或系统代理）。当前仅 DoH 上游支持代理，UDP/TCP/DoT/DoQ 暂不支持。
 - 配置示例：国内加入运营商 UDP 直连 + 保留一个 DoH 兜底；国外 DoH 在面板选「用 Passwall / 用 OpenClash」等代理预设（对应 `proxy = "socks5h://127.0.0.1:1070"` / `7893`），不依赖系统代理，也不会回退直连。
 
+## 实测兼容性（0.4.16）
+
+2026-12-30 在 **OpenWrt 24.10.4（armsr/armv8，aarch64_generic）** 上实测：
+
+- `.ipk` 修复后可由 `opkg install` 正常安装；`postinst` 配置 dnsmasq（`127.0.0.1#5335`、`noresolv=1`、`addsubnet=32,128`），Home 服务运行，LAN 客户端 DNS 查询正常且 ECS 还原真实客户端 IP。
+- 同机安装 **PassWall 26.12.26-r1 + Xray-core 26.12.22**：
+  - 直接 `apply`（dnsmasq 转发）时 PassWall 会把 LAN:53 劫持到自己的 dnsmasq/ChinaDNS-NG（并自动把系统 dnsmasq 的 `127.0.0.1#5335` 作为直连 DNS，仍能解析但多一层链路）。
+  - 推荐执行 `nsgogogo-home-setup apply-direct`：Home 通过 nft `priority dstnat -2` 接管 LAN:53，直接按 Home 规则分流；PassWall 仍正常代理 LAN TCP；Home 国外 DoH 上游设为 `socks5h://127.0.0.1:1070` 后，实测经 PassWall 节点成功连接 Cloudflare DoH。
+  - `revert-direct` 与重新 `apply-direct` 均正常。
+- **重要**：旧版 ar 格式 `.ipk` 在 24.10 的 opkg 会报 `Malformed package file`；0.4.16 已改为 OpenWrt 新 tar.gz 格式并修复空 `Depends` 字段导致的 opkg 段错误。若从旧版本手动安装，请使用 0.4.16 及以后。
+- 升级已验证：0.4.15 `apply-direct` → `opkg install 0.4.16` 后自动沿用直连模式；`--force-reinstall` 或先卸载再装会回到默认转发模式，需再执行一次 `apply-direct`。
+- 测试环境缺少 `kmod-nft-tproxy` / `kmod-nft-socket`，UDP TPROXY 未覆盖；PassWall 的 TCP 代理与 DNS 链路已验证。详细记录见 `docs/openwrt-passwall-test-0.4.16.md`（仓库内）。
+
 ## 安装
 
 ### 方式一：一键在线安装（推荐）

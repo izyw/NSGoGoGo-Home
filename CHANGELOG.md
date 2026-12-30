@@ -1,3 +1,9 @@
+## 0.4.16 - 2026-12-30
+
+- **修复 OpenWrt `.ipk` 安装包格式（严重）**：`openwrt/mk-ipk.py` 原先输出 Debian 风格 ar 归档，OpenWrt 23.05/24.10 的 opkg 直接报 `Malformed package file`，无法安装；改为官方使用的 GNU tar.gz 外壳（`./debian-binary`、`./data.tar.gz`、`./control.tar.gz`，根目录项与顺序对齐官方包），并从 control 中移除空的 `Depends:` 字段（实测 OpenWrt 24.10 opkg 解析空 Depends 会段错误）、`Installed-Size` 改为字节。
+- **OpenWrt 24.10.4 + PassWall 实测**：在 armsr/armv8 aarch64_generic 上安装 `nsgogogo-home_0.4.16-1_aarch64_generic.ipk` 成功（procd 运行、面板 :3000、dnsmasq 转发 127.0.0.1#5335、ECS 还原真实客户端 IP）。与 PassWall 26.12.26-r1 + Xray 26.12.22 同机运行：默认 `apply` 时 PassWall 会把 LAN:53 重定向到自己的 dnsmasq/ChinaDNS-NG，并自动把系统 dnsmasq 的上游 `127.0.0.1#5335` 作为直连 DNS（Home 仍可收到带 ECS 的查询）；按推荐执行 `apply-direct` 后 Home 经 nft priority -2 接管 LAN:53，Home 直接按国内/国外分流解析，PassWall 仍正常代理 LAN TCP（SOCKS 节点测试命中）且 Home 国外 DoH（Cloudflare）配置 `socks5h://127.0.0.1:1070` 后成功经 PassWall 节点转发；`revert-direct` / 再次 `apply-direct` 均正常。测试环境缺少 kmod-nft-tproxy/kmod-nft-socket，PassWall UDP TPROXY 未能验证（TCP REDIRECT/代理和 DNS 正常）。
+- 文档新增 `docs/openwrt-passwall-test-0.4.16.md`；OpenWrt 文档补充实测说明；Rust 单测仍 160（本次仅改打包脚本和文档）；版本号 0.4.16。
+
 ## 0.4.15 - 2026-12-27
 
 - **网络体检页新增「一键优化向导」**：主按钮显示可自动修复项数量；弹窗列出体检可修复项（标题、说明、动作，复选框默认全选可取消），按顺序调用既有 `/api/network/fix` 执行（单步失败自动重试一次）并逐项显示处理中/完成/失败/需重启；完成后自动重新体检并汇总结果。不新增后端接口，复用 5 个既有修复动作（运营商下发 DNS、保留最快 2 个国内上游、国内 CDN 预设、IPv6 AAAA 过滤、乐观缓存），乐观缓存可取消勾选；热点缓存仍在设置页单独开关。

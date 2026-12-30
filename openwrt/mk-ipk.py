@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""构建 OpenWrt .ipk 包（ar + control.tar.gz + data.tar.gz），无外部打包工具依赖。"""
+"""构建 OpenWrt .ipk 包（tar.gz 外壳 + control.tar.gz + data.tar.gz）。
+
+OpenWrt 23.05/24.10 的 opkg 使用新版 tar.gz 包格式（外层 tar.gz 包含
+./debian-binary、./control.tar.gz、./data.tar.gz），不是旧式 ar 归档。
+"""
 import argparse
 import io
 import os
@@ -16,7 +20,7 @@ def add_file(tar: tarfile.TarFile, arcname: str, data: bytes, mode: int, mtime: 
     info.mode = mode
     info.mtime = mtime
     info.uid = info.gid = 0
-    info.uname = info.gname = "root"
+    info.uname = info.gname = ""
     tar.addfile(info, io.BytesIO(data))
 
 
@@ -26,13 +30,13 @@ def add_dir(tar: tarfile.TarFile, arcname: str, mode: int, mtime: int) -> None:
     info.mode = mode
     info.mtime = mtime
     info.uid = info.gid = 0
-    info.uname = info.gname = "root"
+    info.uname = info.gname = ""
     tar.addfile(info)
 
 
 def make_tar_gz(path: pathlib.Path, entries: list[tuple[str, str, object, int]], mtime: int) -> None:
     """entries: (arcname, kind, content(bytes) or None for dir, mode). kind: 'file'|'dir'"""
-    with tarfile.open(path, "w:gz", compresslevel=9) as tar:
+    with tarfile.open(path, "w:gz", compresslevel=9, format=tarfile.GNU_FORMAT) as tar:
         for arcname, kind, content, mode in entries:
             if kind == "dir":
                 add_dir(tar, arcname, mode, mtime)
@@ -40,26 +44,13 @@ def make_tar_gz(path: pathlib.Path, entries: list[tuple[str, str, object, int]],
                 add_file(tar, arcname, bytes(content), mode, mtime)  # type: ignore[arg-type]
 
 
-def ar_package(out: pathlib.Path, members: list[tuple[str, bytes]], mtime: int) -> None:
-    buf = bytearray(b"!<arch>\n")
-    for name, data in members:
-        if len(name) > 15:
-            raise ValueError(f"ar member name too long: {name}")
-        header = (
-            f"{name:<16}"
-            f"{mtime:<12}"
-            f"{0:<6}"
-            f"{0:<6}"
-            f"{0o100644:<8o}"
-            f"{len(data):<10}"
-            "`\n"
-        ).encode("ascii")
-        assert len(header) == 60
-        buf.extend(header)
-        buf.extend(data)
-        if len(data) % 2 == 1:
-            buf.extend(b"\n")
-    out.write_bytes(bytes(buf))
+def ipk_package(out: pathlib.Path, members: list[tuple[str, bytes]], mtime: int) -> None:
+    """OpenWrt opkg 期望的外层为 GNU tar.gz（不含根目录项），成员顺序同官方包。"""
+    with tarfile.open(out, "w:gz", compresslevel=9, format=tarfile.GNU_FORMAT) as tar:
+        for name, data in members:
+            if len(name) > 99:
+                raise ValueError(f"ipk member name too long: {name}")
+            add_file(tar, "./" + name, data, 0o644, mtime)
 
 
 def main() -> None:
@@ -87,6 +78,7 @@ def main() -> None:
 
     # data.tar.gz
     data_entries: list[tuple[str, str, object, int]] = [
+        ("./", "dir", None, 0o755),
         ("./usr", "dir", None, 0o755),
         ("./usr/bin", "dir", None, 0o755),
         ("./usr/bin/nsgogogo-home", "file", binary_bytes, 0o755),
@@ -104,19 +96,19 @@ def main() -> None:
         ("./etc/nsgogogo-home/data", "dir", None, 0o750),
     ]
     installed_bytes = sum(len(x[2]) for x in data_entries if x[1] == "file")
-    installed_kb = max(1, (installed_bytes + 1023) // 1024)
-
+    # OpenWrt 24.10 opkg 的 control 解析器遇到空 "Depends: " 字段会段错误，
+    # 因此仅在确实有依赖时才输出该字段；Installed-Size 按 OpenWrt 约定用字节数。
+    depends_line = "Depends: libc\n"
     control_text = f"""Package: nsgogogo-home
 Version: {args.version}-1
-Depends: 
-Source: nsgogogo-home
+{depends_line}Source: nsgogogo-home
 SourceName: nsgogogo-home
 License: MIT + NO CLAUDE License (MITNC-1.0)
 Section: net
 SourceDateEpoch: {mtime}
 Maintainer: NSGoGoGo Home maintainers
 Architecture: {args.openwrt_arch}
-Installed-Size: {installed_kb}
+Installed-Size: {installed_bytes}
 Priority: optional
 Description: NSGoGoGo Home - encrypted DNS gateway for home and small LANs
  Standalone LAN DNS forwarder (via dnsmasq) with encrypted upstreams
@@ -128,6 +120,7 @@ Description: NSGoGoGo Home - encrypted DNS gateway for home and small LANs
     conffiles_bytes = b"/etc/nsgogogo-home/config.toml\n"
 
     control_entries: list[tuple[str, str, object, int]] = [
+        ("./", "dir", None, 0o755),
         ("./control", "file", control_text.encode("utf-8"), 0o644),
         ("./postinst", "file", postinst_bytes, 0o755),
         ("./prerm", "file", prerm_bytes, 0o755),
@@ -140,16 +133,16 @@ Description: NSGoGoGo Home - encrypted DNS gateway for home and small LANs
         control_tar = tmp_path / "control.tar.gz"
         make_tar_gz(data_tar, data_entries, mtime)
         make_tar_gz(control_tar, control_entries, mtime)
-        ar_package(
+        ipk_package(
             out,
             [
                 ("debian-binary", b"2.0\n"),
-                ("control.tar.gz", control_tar.read_bytes()),
                 ("data.tar.gz", data_tar.read_bytes()),
+                ("control.tar.gz", control_tar.read_bytes()),
             ],
             mtime,
         )
-    print(f"ipk: {out} ({out.stat().st_size} bytes, arch={args.openwrt_arch}, installed~{installed_kb}KB)")
+    print(f"ipk: {out} ({out.stat().st_size} bytes, arch={args.openwrt_arch}, installed~{installed_bytes} bytes)")
 
 
 if __name__ == "__main__":
