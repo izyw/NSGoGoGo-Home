@@ -250,9 +250,12 @@ html[data-theme="dark"] .btn-primary{background:linear-gradient(135deg,#3b82f6,#
 .detail-box .ans-row{display:flex;flex-wrap:wrap;gap:8px;font-family:var(--mono);font-size:12px;align-items:baseline}
 .detail-box .ans-row .val{word-break:break-all}
 .detail-meta{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:11.5px;color:var(--muted)}
-.trace-box{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 10px;background:var(--bg);border:1px solid var(--border);border-radius:8px;font-size:11.5px;color:var(--muted)}
+.trace-box{display:block;padding:8px 10px;background:var(--bg);border:1px solid var(--border);border-radius:8px;font-size:11.5px;color:var(--muted)}
 .trace-box b{color:var(--text);font-weight:600}
 .trace-box .trace-title{color:var(--text);font-weight:650}
+.trace-plain-list{margin:6px 0 0;padding-left:18px;line-height:1.75;color:var(--text)}
+.trace-plain-time{margin-top:4px;color:var(--muted)}
+.trace-raw{margin-top:6px;color:var(--muted);font-family:var(--mono);font-size:11px;word-break:break-all}
 /* ---------- Upstreams ---------- */
 .page-actions{display:flex;align-items:center;gap:14px;justify-content:space-between;flex-wrap:wrap}
 .page-actions p{font-size:12.5px;color:var(--muted);max-width:720px}
@@ -842,6 +845,9 @@ details.card>summary{outline:none}
               <option value="" data-i18n="all">全部</option>
               <option value="upstream" data-i18n="src_upstream">上游</option>
               <option value="cache" data-i18n="src_cache">缓存</option>
+              <option value="local_filter" data-i18n="src_local_filter">本地过滤</option>
+              <option value="local_hosts" data-i18n="src_local_hosts">本机记录</option>
+              <option value="local_forward" data-i18n="src_local_forward">本地网络</option>
               <option value="refused" data-i18n="src_refused">拒绝</option>
               <option value="error" data-i18n="src_error">错误</option>
             </select>
@@ -1546,12 +1552,53 @@ const I18N = {
     top_domains:"热门域名", top_clients:"客户端排行", query_breakdown:"查询分布", qtypes:"查询类型", rcodes:"响应状态", top_basis:"最近 {n} 条记录",
     upstream_status:"DNS 状态", manage_upstreams:"管理上游", no_data:"暂无数据",
     q_search:"域名搜索", q_search_ph:"例如 baidu.com", q_client:"客户端 IP", q_type:"类型", q_rcode:"响应码", q_source:"解析来源", all:"全部",
-    src_upstream:"上游", src_cache:"缓存", src_refused:"拒绝", src_error:"错误", q_auto:"自动刷新", refresh:"刷新", export_csv:"导出当前结果 CSV",
+    src_upstream:"上游", src_cache:"缓存", src_refused:"拒绝", src_error:"错误", src_local_filter:"本地过滤", src_local_hosts:"本机记录", src_local_forward:"本地网络", q_auto:"自动刷新", refresh:"刷新", export_csv:"导出当前结果 CSV",
     col_time:"时间", col_client:"客户端", col_domain:"域名", col_type:"类型", col_rcode:"响应码", col_latency:"耗时", col_source:"解析来源", col_answer:"应答",
     query_meta:"缓冲 {buffer} 条 · 筛选后 {total} 条 · 显示最近 {shown} 条", query_meta_off:"查询日志未启用", query_geo_note:"地理位置查询已关闭", query_empty:"暂无匹配的解析记录，请确认设备已把 DNS 指向本机。",
     query_no_log:"查询日志未启用：请在 config.toml 的 [query_log] 中设置 enabled = true 并重启服务。",
     query_answers:"应答记录", query_no_answers:"无应答记录", query_error:"错误", query_truncated:"应答过多，仅显示前 {n} 条", query_domain:"域名", query_source:"解析来源", query_latency:"耗时",
     query_trace:"决策追踪", trace_rule:"规则", trace_group:"分组", trace_upstream:"上游", trace_selection:"选择", trace_hedge:"Hedge", trace_fallback:"Fallback", trace_cache_ms:"缓存耗时", trace_upstream_ms:"上游耗时", trace_total_ms:"总耗时",
+    trace_rule_filter_aaaa:"已按你的设置过滤 IPv6 记录（AAAA），直接返回空结果，没有向外部 DNS 查询",
+    trace_rule_hosts:"命中本机 hosts 记录，直接返回结果",
+    trace_rule_local_forward:"这是本地域名，已交给路由器本地 DNS 解析",
+    trace_rule_domestic:"匹配到国内域名规则，使用国内 DNS 解析",
+    trace_rule_override_domestic:"你手动指定这个域名走国内 DNS",
+    trace_rule_override_foreign:"你手动指定这个域名走国外 DNS",
+    trace_rule_default_domestic:"没有命中特殊规则，按默认使用国内 DNS",
+    trace_rule_default_foreign:"没有命中特殊规则，按默认使用国外 DNS",
+    trace_rule_fallback_domestic:"走备用国内 DNS 规则",
+    trace_rule_cache:"这次结果来自缓存",
+    trace_rule_invalid:"请求无效，已被拒绝",
+    trace_rule_other:"按当前规则处理",
+    trace_sel_local_filter:"本机直接处理，没有访问外部 DNS",
+    trace_sel_local_hosts:"由本机 hosts 直接回答",
+    trace_sel_local_forward:"由路由器本地 DNS 回答",
+    trace_sel_local_forward_error:"路由器本地 DNS 查询失败",
+    trace_sel_error:"请求处理失败或被拒绝",
+    trace_sel_cache:"直接命中缓存",
+    trace_sel_stale:"缓存刚过期，先返回上一次的结果",
+    trace_sel_singleflight:"同一域名刚才已在查询，这里复用了那次结果",
+    trace_sel_fastest:"多个上游同时查询，采用了最先返回的结果",
+    trace_sel_positive:"多个上游同时查询，采用了最快返回的有效结果",
+    trace_sel_negative:"上游返回了空结果或“域名不存在”",
+    trace_sel_hedge_primary:"同时启动了备用线路，主线路先返回",
+    trace_sel_hedge_secondary:"主线路较慢，改用了备用线路的结果",
+    trace_sel_primary:"从主线路查询",
+    trace_sel_tunnel_fallback:"主线路失败，已切换到备用线路",
+    trace_sel_other:"由 DNS 引擎自动选择结果",
+    trace_plain_upstream:"使用上游：{upstream}",
+    trace_plain_upstream_group:"使用上游：{upstream}（{group}）",
+    trace_plain_hedge_on:"同时查询了备用分组",
+    trace_plain_fallback_on:"主分组失败后使用了备用分组",
+    trace_plain_other:"这次查询按默认流程处理",
+    trace_time_local:"耗时：本机直接处理，几乎不耗时",
+    trace_time_total:"总耗时：{total}",
+    trace_time_upstream:"总耗时：{total}（其中查询上游 {upstream}）",
+    trace_time_cache:"总耗时：{total}（其中查缓存 {cache}）",
+    trace_raw_title:"查看排查用的原始字段",
+    trace_group_domestic:"国内 DNS",
+    trace_group_foreign:"国外 DNS",
+    trace_group_local:"本机/本地网络",
     up_intro:"国内网站走「国内 DNS」，其它网站走「国外 DNS」；一般保持默认即可。点「添加 DNS」可增加线路（支持 DoH / DoH3 / DoT / DoQ 和普通 UDP / TCP），系统会自动择优。",
     reset_defaults:"恢复默认 DNS", add_upstream:"添加 DNS", up_domestic:"国内 DNS", up_domestic_sub:"国内网站用这一组", up_foreign:"国外 DNS", up_foreign_sub:"其它网站用这一组",
     up_hotreload:"保存后约 3 秒内自动热重载，无需重启服务；每个分组至少保留一个上游。",
@@ -1566,7 +1613,7 @@ const I18N = {
     up_quick_title:"一键添加推荐 DNS", up_quick_sub:"不知道选什么就保持默认。点一下即可添加。「运营商下发 DNS（由路由器转发）」是路由器/光猫本地 DNS 地址，由路由器把查询转给宽带运营商 DNS；不是公共 DNS，不保证最快。", up_quick_exists:"列表里已有这个上游", up_quick_added:"已添加，正在热重载",
     up_advanced_summary:"高级选项（引导 IP / ECS，一般不用改）",
     q_clear:"清空筛选", q_load_more:"加载更多", q_paused_expand:"展开详情时已暂停自动刷新", q_no_more:"已显示全部",
-    q_trace_toggle:"查看技术细节（决策追踪）",
+    q_trace_toggle:"查看这次查询的说明",
     upd_advanced:"高级：自定义更新源", upd_rules_sub:"决定哪些网站走「国内 DNS」；内置规则已覆盖常见国内网站，一般不用动",
     cfg_cache_clear:"清空缓存", cfg_cache_clear_confirm_title:"清空 DNS 缓存", cfg_cache_clear_confirm_body:"将立即清空所有缓存条目（含乐观缓存）和失败短缓存，下一次查询会重新访问上游。确定继续吗？",
     cfg_cache_cleared:"已清空缓存（{n} 条）", cfg_cache_stats:"当前缓存 {n} 条 · 约 {size}", cfg_cache_stats_unknown:"当前缓存统计不可用",
@@ -2067,12 +2114,53 @@ const I18N = {
     top_domains:"Top domains", top_clients:"Top clients", query_breakdown:"Query breakdown", qtypes:"Query types", rcodes:"Response codes", top_basis:"latest {n} records",
     upstream_status:"DNS status", manage_upstreams:"Manage upstreams", no_data:"No data yet",
     q_search:"Domain search", q_search_ph:"e.g. baidu.com", q_client:"Client IP", q_type:"Type", q_rcode:"RCODE", q_source:"Resolved via", all:"All",
-    src_upstream:"Upstream", src_cache:"Cache", src_refused:"Refused", src_error:"Error", q_auto:"Auto refresh", refresh:"Refresh", export_csv:"Export filtered CSV",
+    src_upstream:"Upstream", src_cache:"Cache", src_refused:"Refused", src_error:"Error", src_local_filter:"Local filter", src_local_hosts:"Local hosts", src_local_forward:"Local network", q_auto:"Auto refresh", refresh:"Refresh", export_csv:"Export filtered CSV",
     col_time:"Time", col_client:"Client", col_domain:"Domain", col_type:"Type", col_rcode:"RCODE", col_latency:"Latency", col_source:"Source", col_answer:"Answer",
     query_meta:"{buffer} buffered · {total} matched · showing latest {shown}", query_meta_off:"Query log disabled", query_geo_note:"Geo lookup disabled", query_empty:"No matching queries yet. Make sure a device uses this box as its DNS server.",
     query_no_log:"Query log is disabled: set enabled = true under [query_log] in config.toml and restart.",
     query_answers:"Answers", query_no_answers:"No answer records", query_error:"Error", query_truncated:"Too many answers; only first {n} shown", query_domain:"Domain", query_source:"Source", query_latency:"Latency",
     query_trace:"Decision trace", trace_rule:"Rule", trace_group:"Group", trace_upstream:"Upstream", trace_selection:"Selection", trace_hedge:"Hedge", trace_fallback:"Fallback", trace_cache_ms:"Cache", trace_upstream_ms:"Upstream", trace_total_ms:"Total",
+    trace_rule_filter_aaaa:"Filtered IPv6 (AAAA) records per your setting and returned an empty answer; no external DNS query was sent",
+    trace_rule_hosts:"Matched a local hosts record and answered locally",
+    trace_rule_local_forward:"This is a local domain; forwarded to the router's local DNS",
+    trace_rule_domestic:"Matched the China domain rules; resolved with domestic DNS",
+    trace_rule_override_domestic:"You manually set this domain to use domestic DNS",
+    trace_rule_override_foreign:"You manually set this domain to use foreign DNS",
+    trace_rule_default_domestic:"No special rule matched; using domestic DNS by default",
+    trace_rule_default_foreign:"No special rule matched; using foreign DNS by default",
+    trace_rule_fallback_domestic:"Used the fallback domestic DNS rule",
+    trace_rule_cache:"This answer came from cache",
+    trace_rule_invalid:"Invalid request; rejected",
+    trace_rule_other:"Handled by the current rule",
+    trace_sel_local_filter:"Handled locally; no external DNS query",
+    trace_sel_local_hosts:"Answered directly by local hosts",
+    trace_sel_local_forward:"Answered by the router's local DNS",
+    trace_sel_local_forward_error:"Router local DNS lookup failed",
+    trace_sel_error:"Request failed or was rejected",
+    trace_sel_cache:"Direct cache hit",
+    trace_sel_stale:"Cache just expired; returned the previous answer first",
+    trace_sel_singleflight:"The same domain was already being queried; reused that result",
+    trace_sel_fastest:"Queried several upstreams and used the first answer returned",
+    trace_sel_positive:"Queried several upstreams and used the fastest useful answer",
+    trace_sel_negative:"Upstream returned an empty answer or NXDOMAIN",
+    trace_sel_hedge_primary:"Backup group was also queried; primary answered first",
+    trace_sel_hedge_secondary:"Primary was slow; used the backup group's answer",
+    trace_sel_primary:"Queried the primary group",
+    trace_sel_tunnel_fallback:"Primary path failed; switched to the backup path",
+    trace_sel_other:"DNS engine picked the answer automatically",
+    trace_plain_upstream:"Upstream used: {upstream}",
+    trace_plain_upstream_group:"Upstream used: {upstream} ({group})",
+    trace_plain_hedge_on:"Backup group was queried in parallel",
+    trace_plain_fallback_on:"Backup group was used after the primary failed",
+    trace_plain_other:"Handled by the default flow",
+    trace_time_local:"Time: handled locally, almost instant",
+    trace_time_total:"Total time: {total}",
+    trace_time_upstream:"Total time: {total} (upstream {upstream})",
+    trace_time_cache:"Total time: {total} (cache {cache})",
+    trace_raw_title:"Show raw fields for troubleshooting",
+    trace_group_domestic:"domestic DNS",
+    trace_group_foreign:"foreign DNS",
+    trace_group_local:"local / LAN",
     up_intro:"Domestic sites use Domestic DNS; all others use Foreign DNS. Defaults usually work. Click “Add DNS” to add servers (DoH / DoH3 / DoT / DoQ or plain UDP / TCP); Home picks healthy fast ones automatically.",
     reset_defaults:"Restore default DNS", add_upstream:"Add DNS", up_domestic:"Domestic DNS", up_domestic_sub:"Used for domestic sites", up_foreign:"Foreign DNS", up_foreign_sub:"Used for all other sites",
     up_hotreload:"Changes apply automatically within ~3 seconds without restarting; keep at least one upstream per group.",
@@ -2087,7 +2175,7 @@ const I18N = {
     up_quick_title:"One-click recommended DNS", up_quick_sub:"If unsure, keep the defaults. Click to add. “ISP-issued DNS (forwarded by router)” is the local DNS address on your router/modem; the router forwards queries to your ISP DNS — not a public DNS, not guaranteed to be fastest.", up_quick_exists:"This upstream already exists", up_quick_added:"Added; hot-reloading now",
     up_advanced_summary:"Advanced (bootstrap IP / ECS; usually leave unchanged)",
     q_clear:"Clear filters", q_load_more:"Load more", q_paused_expand:"Auto-refresh paused while details are expanded", q_no_more:"All entries shown",
-    q_trace_toggle:"Show technical details (decision trace)",
+    q_trace_toggle:"What happened with this query?",
     upd_advanced:"Advanced: custom update source", upd_rules_sub:"Decides which sites use Domestic DNS; built-in rules cover common Chinese sites",
     cfg_cache_clear:"Clear cache", cfg_cache_clear_confirm_title:"Clear DNS cache", cfg_cache_clear_confirm_body:"All cached entries (including optimistic cache) and short failure cache will be cleared immediately; the next lookup will go upstream again. Continue?",
     cfg_cache_cleared:"Cache cleared ({n} entries)", cfg_cache_stats:"{n} entries cached · about {size}", cfg_cache_stats_unknown:"Cache statistics unavailable",
@@ -3015,10 +3103,104 @@ function rcodeBadge(rcode) {
 }
 function sourceBadge(src, sourceKey) {
   const s = sourceKey || src;
-  const key = { upstream: "src_upstream", cache: "src_cache", refused: "src_refused", error: "src_error" }[s];
+  const key = { upstream: "src_upstream", cache: "src_cache", refused: "src_refused", error: "src_error", local_filter: "src_local_filter", local_hosts: "src_local_hosts", local_forward: "src_local_forward" }[s];
   const label = key ? t(key) : s;
-  const cls = s === "cache" ? "green" : (s === "upstream" ? "blue" : (s === "refused" ? "gray" : "red"));
+  const cls = s === "cache" ? "green" : (s === "upstream" ? "blue" : ((s === "local_filter" || s === "local_hosts" || s === "local_forward") ? "purple" : (s === "refused" ? "gray" : "red")));
   return '<span class="badge ' + cls + '">' + esc(label) + '</span>';
+}
+function traceGroupLabel(group) {
+  const g = String(group || "");
+  const k = g.toLowerCase();
+  if (k === "domestic") return t("trace_group_domestic");
+  if (k === "foreign") return t("trace_group_foreign");
+  if (k === "local") return t("trace_group_local");
+  return g;
+}
+function traceRuleText(rule) {
+  const k = {
+    filter_aaaa: "trace_rule_filter_aaaa",
+    hosts: "trace_rule_hosts",
+    local_forward: "trace_rule_local_forward",
+    domestic_suffix: "trace_rule_domestic",
+    override_domestic: "trace_rule_override_domestic",
+    override_foreign: "trace_rule_override_foreign",
+    default_domestic: "trace_rule_default_domestic",
+    default_foreign: "trace_rule_default_foreign",
+    fallback_domestic: "trace_rule_fallback_domestic",
+    cache: "trace_rule_cache",
+    invalid: "trace_rule_invalid",
+  }[rule];
+  return k ? t(k) : t("trace_rule_other");
+}
+function traceSelectionText(selection) {
+  const sel = String(selection || "");
+  const simple = {
+    local_filter: "trace_sel_local_filter",
+    local_hosts: "trace_sel_local_hosts",
+    local_forward: "trace_sel_local_forward",
+    local_forward_error: "trace_sel_local_forward_error",
+    error: "trace_sel_error",
+    cache_hit: "trace_sel_cache",
+    servfail_cache: "trace_sel_cache",
+    stale_immediate: "trace_sel_stale",
+    stale_verify_fallback: "trace_sel_stale",
+    stale_failure_fallback: "trace_sel_stale",
+    stale_fallback_after_error: "trace_sel_stale",
+    singleflight_cache: "trace_sel_singleflight",
+  }[sel];
+  if (simple) return t(simple);
+  if (sel.startsWith("hedge:primary:")) return t("trace_sel_hedge_primary");
+  if (sel.startsWith("hedge:secondary:")) return t("trace_sel_hedge_secondary");
+  if (sel.startsWith("primary:")) return t("trace_sel_primary");
+  if (sel.startsWith("tunnel_fallback:")) return t("trace_sel_tunnel_fallback");
+  const rest = sel.replace(/^(hedge:[a-z]+:|primary:|tunnel_fallback:)/, "");
+  if (rest === "fastest") return t("trace_sel_fastest");
+  if (rest.startsWith("consensus:positive")) return t("trace_sel_positive");
+  if (rest.startsWith("consensus:")) return t("trace_sel_negative");
+  if (rest.startsWith("balanced:positive") || rest.startsWith("prefer_positive:positive")) return t("trace_sel_positive");
+  if (rest.startsWith("balanced:negative") || rest.startsWith("prefer_positive:negative")) return t("trace_sel_negative");
+  return t("trace_sel_other");
+}
+function tracePlainHtml(tr) {
+  const lines = [];
+  if (tr.rule) lines.push(traceRuleText(tr.rule));
+  if (tr.upstream) {
+    const g = traceGroupLabel(tr.group);
+    lines.push(g ? t("trace_plain_upstream_group", { upstream: tr.upstream, group: g }) : t("trace_plain_upstream", { upstream: tr.upstream }));
+  }
+  if (tr.selection) {
+    const skip = (tr.rule === "filter_aaaa" && tr.selection === "local_filter")
+      || (tr.rule === "hosts" && tr.selection === "local_hosts")
+      || (tr.rule === "local_forward" && tr.selection.startsWith("local_forward"))
+      || (tr.rule === "cache" && (tr.selection === "cache_hit" || tr.selection.startsWith("stale_")));
+    if (!skip) lines.push(traceSelectionText(tr.selection));
+  }
+  if (tr.hedge) lines.push(t("trace_plain_hedge_on"));
+  if (tr.fallback && !String(tr.selection || "").startsWith("hedge:secondary:")) lines.push(t("trace_plain_fallback_on"));
+  let timeText = "";
+  if (tr.total_ms != null) {
+    const total = Number(tr.total_ms) || 0;
+    if (total < 0.05 && tr.upstream == null) timeText = t("trace_time_local");
+    else if (tr.upstream_ms != null && Number(tr.upstream_ms) > 0) timeText = t("trace_time_upstream", { total: fmtMs(total), upstream: fmtMs(tr.upstream_ms) });
+    else if (tr.cache_ms != null && Number(tr.cache_ms) > 0 && total >= 1) timeText = t("trace_time_cache", { total: fmtMs(total), cache: fmtMs(tr.cache_ms) });
+    else timeText = t("trace_time_total", { total: fmtMs(total) });
+  }
+  const raw = [];
+  if (tr.rule) raw.push(t("trace_rule") + "=" + tr.rule);
+  if (tr.selection) raw.push(t("trace_selection") + "=" + tr.selection);
+  if (tr.group) raw.push(t("trace_group") + "=" + tr.group);
+  if (tr.upstream) raw.push(t("trace_upstream") + "=" + tr.upstream);
+  if (tr.hedge) raw.push("hedge=1");
+  if (tr.fallback) raw.push("fallback=1");
+  if (tr.cache_ms != null) raw.push("cache_ms=" + tr.cache_ms);
+  if (tr.upstream_ms != null) raw.push("upstream_ms=" + tr.upstream_ms);
+  if (tr.total_ms != null) raw.push("total_ms=" + tr.total_ms);
+  let html = '<details class="trace-box"><summary class="trace-title">' + esc(t("q_trace_toggle")) + '</summary><div class="trace-plain">';
+  html += '<ul class="trace-plain-list">' + (lines.length ? lines : [t("trace_plain_other")]).map(x => '<li>' + esc(x) + '</li>').join("") + '</ul>';
+  if (timeText) html += '<div class="trace-plain-time">' + esc(timeText) + '</div>';
+  if (raw.length) html += '<details style="margin-top:6px"><summary>' + esc(t("trace_raw_title")) + '</summary><div class="trace-raw">' + esc(raw.join(" · ")) + '</div></details>';
+  html += '</div></details>';
+  return html;
 }
 function renderQueries() {
   const data = state.queries; if (!data) return;
@@ -3062,19 +3244,7 @@ function renderQueries() {
     let detail = '<div class="detail-box">';
     detail += '<div class="detail-meta"><span>' + esc(t("query_domain")) + ': <b class="mono">' + esc(e.qname) + '</b></span><span>' + esc(t("query_source")) + ': ' + sourceBadge(e.source, e.source) + '</span><span>' + esc(t("query_latency")) + ': ' + esc(fmtMs(e.latency_ms)) + '</span><span>RCODE: ' + esc(e.rcode) + '</span></div>';
     if (e.error) detail += '<div class="form-error" style="margin:0">' + esc(t("query_error")) + ': ' + esc(e.error) + '</div>';
-    if (e.trace) {
-      const tr = e.trace, parts = [];
-      if (tr.rule) parts.push(esc(t("trace_rule")) + ': <b class="mono">' + esc(tr.rule) + '</b>');
-      if (tr.group) parts.push(esc(t("trace_group")) + ': <b>' + esc(tr.group) + '</b>');
-      if (tr.upstream) parts.push(esc(t("trace_upstream")) + ': <b class="mono">' + esc(tr.upstream) + '</b>');
-      if (tr.selection) parts.push(esc(t("trace_selection")) + ': <b class="mono">' + esc(tr.selection) + '</b>');
-      parts.push(esc(t("trace_hedge")) + ': <b>' + t(tr.hedge ? "lan_ecs_on" : "lan_ecs_off") + '</b>');
-      parts.push(esc(t("trace_fallback")) + ': <b>' + t(tr.fallback ? "lan_ecs_on" : "lan_ecs_off") + '</b>');
-      if (tr.cache_ms != null) parts.push(esc(t("trace_cache_ms")) + ': <b>' + esc(fmtMs(tr.cache_ms)) + '</b>');
-      if (tr.upstream_ms != null) parts.push(esc(t("trace_upstream_ms")) + ': <b>' + esc(fmtMs(tr.upstream_ms)) + '</b>');
-      if (tr.total_ms != null) parts.push(esc(t("trace_total_ms")) + ': <b>' + esc(fmtMs(tr.total_ms)) + '</b>');
-      detail += '<details class="trace-box"><summary class="trace-title">' + esc(t("q_trace_toggle")) + '</summary><div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px">' + parts.map(x => '<span>' + x + '</span>').join('') + '</div></details>';
-    }
+    if (e.trace) detail += tracePlainHtml(e.trace);
     detail += '<div><b style="font-size:12px">' + esc(t("query_answers")) + '</b></div>';
     if (e.answers && e.answers.length) {
       for (const a of e.answers) {
@@ -4769,12 +4939,16 @@ async function runDnsTest() {
       return;
     }
     const tr = res.trace || {};
-    const source = res.cache_hit ? t("cfg_dns_test_source_cache") : t("cfg_dns_test_source_upstream");
-    let html = '<div><b>' + esc(t("cfg_dns_test_ok", { rcode: res.rcode, ms: fmtMs(res.latency_ms), source, rule: tr.rule || "—" })) + '</b></div>';
+    const traceSource = tr.rule === "filter_aaaa" || tr.selection === "local_filter" ? t("src_local_filter")
+      : ((tr.rule === "hosts" || tr.selection === "local_hosts") ? t("src_local_hosts")
+      : ((tr.rule === "local_forward" || String(tr.selection || "").startsWith("local_forward")) ? t("src_local_forward")
+      : (res.cache_hit ? t("cfg_dns_test_source_cache") : t("cfg_dns_test_source_upstream"))));
+    const ruleText = tr.rule ? traceRuleText(tr.rule) : "—";
+    let html = '<div><b>' + esc(t("cfg_dns_test_ok", { rcode: res.rcode, ms: fmtMs(res.latency_ms), source: traceSource, rule: ruleText })) + '</b></div>';
     const meta = [];
-    if (tr.group) meta.push(t("trace_group") + ": " + tr.group);
-    if (tr.upstream) meta.push(t("trace_upstream") + ": " + tr.upstream);
-    if (tr.selection) meta.push(t("trace_selection") + ": " + tr.selection);
+    if (tr.group) meta.push(traceGroupLabel(tr.group));
+    if (tr.upstream) meta.push(t("trace_plain_upstream", { upstream: tr.upstream }));
+    if (tr.selection) meta.push(traceSelectionText(tr.selection));
     if (meta.length) html += '<div class="muted small" style="margin-top:4px">' + esc(meta.join(" · ")) + '</div>';
     if (res.answers && res.answers.length) {
       html += '<div style="margin-top:6px;line-height:1.8">' + res.answers.map(a =>

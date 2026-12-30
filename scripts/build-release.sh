@@ -81,7 +81,7 @@ for ARCH in "$@"; do
   install -m 644 "$ROOT/assets/logo.svg" "$STAGE/docs/logo.svg"
   install -m 755 "$ROOT/scripts/experience-browser.mjs" "$STAGE/scripts/experience-browser.mjs"
   [ -f "$ROOT/scripts/dns-latency-bench.mjs" ] && install -m 755 "$ROOT/scripts/dns-latency-bench.mjs" "$STAGE/scripts/dns-latency-bench.mjs"
-  for doc in design.md verification.md dependency-patches.md performance-cache-wire-0.2.0.md windows.md unified-config-panel.md diagnostics-and-cache.md experience-check.md network-checkup.md wsl-linux-openwrt-test.md hedge-domestic-0.4.6.md feature-evaluation-keephot-doh3-0.4.14.md one-click-wizard-deploy-guide-0.4.15.md openwrt-passwall-test-0.4.16.md openwrt-passwall-oneclick-0.4.17.md latency-percentile-fix-0.4.18.md; do
+  for doc in design.md verification.md dependency-patches.md performance-cache-wire-0.2.0.md windows.md unified-config-panel.md diagnostics-and-cache.md experience-check.md network-checkup.md wsl-linux-openwrt-test.md hedge-domestic-0.4.6.md feature-evaluation-keephot-doh3-0.4.14.md one-click-wizard-deploy-guide-0.4.15.md openwrt-passwall-test-0.4.16.md openwrt-passwall-oneclick-0.4.17.md latency-percentile-fix-0.4.18.md query-detail-plain-language-0.4.19.md; do
     [ -f "$ROOT/docs/$doc" ] && install -m 644 "$ROOT/docs/$doc" "$STAGE/docs/$doc"
   done
 

@@ -766,6 +766,37 @@ fn push_entry_shared(entries: &Mutex<VecDeque<QueryEntry>>, max_entries: usize, 
     guard.push_back(entry);
 }
 
+/// 把本地处理/缓存等 trace 选择映射为解析来源标签，避免本地过滤/本机 hosts 被误标成“上游”。
+fn source_from_trace(trace: Option<&QueryTrace>) -> Option<&'static str> {
+    let trace = trace?;
+    let rule = trace.rule.as_deref().unwrap_or("");
+    let selection = trace.selection.as_deref().unwrap_or("");
+    if rule == "filter_aaaa" || selection == "local_filter" {
+        return Some("local_filter");
+    }
+    if rule == "hosts" || selection == "local_hosts" {
+        return Some("local_hosts");
+    }
+    if rule == "local_forward" || selection.starts_with("local_forward") {
+        return Some("local_forward");
+    }
+    if rule == "cache"
+        || matches!(
+            selection,
+            "cache_hit"
+                | "stale_verify_fallback"
+                | "stale_immediate"
+                | "stale_failure_fallback"
+                | "servfail_cache"
+                | "stale_fallback_after_error"
+                | "singleflight_cache"
+        )
+    {
+        return Some("cache");
+    }
+    None
+}
+
 #[allow(clippy::too_many_arguments)]
 fn build_query_entry(
     next_id: &AtomicU64,
@@ -785,10 +816,11 @@ fn build_query_entry(
 ) -> QueryEntry {
     let qname = normalize_name(&qname.to_string());
     let qtype = qtype.to_string();
+    let trace_source = source_from_trace(trace.as_ref());
     let (rcode, source, error, answers, answers_truncated) = match rcode {
         Some(code) => (
             format!("{code:?}").to_ascii_uppercase(),
-            if cache_hit { "cache" } else { "upstream" },
+            trace_source.unwrap_or(if cache_hit { "cache" } else { "upstream" }),
             None,
             format_compact_answers(answers),
             answers_truncated,
@@ -1318,6 +1350,39 @@ mod tests {
         assert!(trace.get("hedge").is_none());
         assert_eq!(trace["upstream_ms"], 11.5);
         assert_eq!(trace["total_ms"], 12.0);
+    }
+
+    #[test]
+    fn trace_source_classifies_local_and_cache_entries() {
+        let mk = |rule: &str, selection: &str| QueryTrace {
+            rule: Some(rule.to_string()),
+            selection: Some(selection.to_string()),
+            ..Default::default()
+        };
+        assert_eq!(
+            source_from_trace(Some(&mk("filter_aaaa", "local_filter"))),
+            Some("local_filter")
+        );
+        assert_eq!(
+            source_from_trace(Some(&mk("hosts", "local_hosts"))),
+            Some("local_hosts")
+        );
+        assert_eq!(
+            source_from_trace(Some(&mk("local_forward", "local_forward"))),
+            Some("local_forward")
+        );
+        assert_eq!(
+            source_from_trace(Some(&mk("cache", "cache_hit"))),
+            Some("cache")
+        );
+        assert_eq!(
+            source_from_trace(Some(&mk("domestic_suffix", "stale_immediate"))),
+            Some("cache")
+        );
+        assert_eq!(
+            source_from_trace(Some(&mk("domestic_suffix", "balanced:positive"))),
+            None
+        );
     }
 
 }
